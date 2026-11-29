@@ -61,6 +61,13 @@ namespace CinemaBooking.UI
             return true;
         }
 
+        // the box the cursor starts in: the email box, or the password box when the email is already filled in
+        // (this is the empty first version, it fails until the tests are green)
+        public static int BoxToFocus(string prefilled_email)
+        {
+            return BOX_EMAIL;
+        }
+
         // puts the messages of the wrong boxes together, one line each
         private static string JoinMessages(string[] messages)
         {
