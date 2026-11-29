@@ -563,7 +563,7 @@ Divyesh's tests for the ShowingAdminService. File: `ShowingAdminServiceTests.cs`
 
 ### Merge sort and binary search (card 423, red first)
 
-Written before the code (card 424, Kushal). File: `tests/CinemaBooking.Tests/SortHelperTests.cs`, 20 test methods that run as 22 tests (BSRCH-04 has 3 inputs). They run on the stub in `Algorithms/SortHelper.cs`. The red run on 22 Nov 2026 (commit 399fec1) gave 22 tests, 8 passed, 14 failed. Green run on 2026-11-29 on `dev` (Kushal's code, card 424): 22 tests, 22 passed, 0 failed, 0 skipped, screenshot `docs/testing/screenshots/sorthelper-green.png`. Screenshot: `docs/testing/screenshots/sorthelper-red.png`.
+Written before the code (card 424, Kushal). File: `tests/CinemaBooking.Tests/SortHelperTests.cs`, 20 test methods that run as 22 tests (BSRCH-04 has 3 inputs). They run on the stub in `Algorithms/SortHelper.cs`. The red run on 22 Nov 2026 (commit 399fec1) gave 22 tests, 8 passed, 14 failed. Green run on 2026-11-29 on `dev` (Kushal's code, card 424): 22 tests, 22 passed, 0 failed, 0 skipped, screenshot `docs/testing/screenshots/423-sort-search-green.png`. Screenshot: `docs/testing/screenshots/sorthelper-red.png`.
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
