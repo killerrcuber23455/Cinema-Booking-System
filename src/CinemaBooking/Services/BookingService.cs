@@ -75,6 +75,13 @@ namespace CinemaBooking.Services
                 error_message = "this showing does not exist";
                 return false;
             }
+
+            //a showing that has started (or starts this minute) cannot be booked, the film page shows it as "started"
+            if (showing.StartsAt <= _now())
+            {
+                error_message = "this showing has already started";
+                return false;
+            }
             SeatGrid grid = showing.SeatGrid;
 
             //check every seat before booking any, so a taken seat refuses the whole booking

@@ -196,7 +196,7 @@ public class BookingConcurrencyTests
         FakeDatabase database = new FakeDatabase();
         ShowingTable showings = new ShowingTable();
         showings.CreateShowing(SHOWING_ID, 1, 1, new DateTime(2026, 12, 1, 18, 0, 0), 10m, ROWS, SEATS_PER_ROW);
-        BookingService service = new BookingService(database, showings);
+        BookingService service = new BookingService(database, showings, () => new DateTime(2026, 11, 1));
 
         Attempt[] attempts = BookTogether(service, seats_per_thread);
 
