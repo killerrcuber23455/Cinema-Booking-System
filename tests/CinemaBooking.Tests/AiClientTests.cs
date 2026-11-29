@@ -18,6 +18,7 @@ public class AiClientTests
     private const string GOOD_JSON = """{"choices":[{"message":{"role":"assistant","content":"Dune is on at 18:00"}}]}""";
 
     private const string NO_KEY_MESSAGE = "the AI assistant is off: no API key in appsettings.json";
+    private const string NO_ENDPOINT_MESSAGE = "the AI assistant is off: no valid Endpoint in appsettings.json";
     private const string BUSY_MESSAGE = "the AI is busy, please wait a minute and try again";
     private const string TIMEOUT_MESSAGE = "the AI did not answer within 20 seconds, please try again";
     private const string NO_NETWORK_MESSAGE = "the AI could not be reached, check the internet connection";
@@ -195,5 +196,24 @@ public class AiClientTests
         AiReply reply = await MakeClient(handler, KEY).AskAsync(OneMessage(), cancel_source.Token);
 
         Assert.AreEqual(STOPPED_MESSAGE, reply.ErrorMessage);
+    }
+
+
+    // AICLIENT-20
+    [TestMethod]
+    public async Task AskAsync_BadEndpoint_IsRefusedAndSendsNothing()
+    {
+        string[] bad_endpoints = new string[] { "", "   ", "not a web address", "ftp://example.com/ai" };
+
+        for (int index = 0; index < bad_endpoints.Length; index++)
+        {
+            FakeHttpHandler handler = new FakeHttpHandler(HttpStatusCode.OK, GOOD_JSON);
+            AiClient client = new AiClient(bad_endpoints[index], MODEL, KEY, handler);
+
+            AiReply reply = await client.AskAsync(OneMessage(), CancellationToken.None);
+
+            Assert.AreEqual(NO_ENDPOINT_MESSAGE, reply.ErrorMessage);
+            Assert.AreEqual(0, handler.CallCount);
+        }
     }
 }
