@@ -219,14 +219,15 @@ namespace CinemaBooking.UI
         }
 
         // the sign in form, the notice is a good message above the boxes like "account created"
-        private void ShowSignIn(string notice)
+        private void ShowSignIn(string notice, string email = "")
         {
             ShowForm(new LoginForm(
                 _auth_service,
                 SignedIn,
                 ShowSignUp,
                 ShowHome,
-                notice), LoginInput.BOX_COUNT);
+                notice,
+                email), LoginInput.BOX_COUNT);
         }
 
         // the sign up form, after it works the sign in form opens with a notice
@@ -234,7 +235,7 @@ namespace CinemaBooking.UI
         {
             ShowForm(new SignUpForm(
                 _auth_service,
-                email => ShowSignIn(AuthText.AccountCreatedNotice(email)),
+                email => ShowSignIn(AuthText.AccountCreatedNotice(email), email),
                 () => ShowSignIn("")), SignUpInput.BOX_COUNT);
         }
 
@@ -246,7 +247,7 @@ namespace CinemaBooking.UI
                 email =>
                 {
                     btnFirstAdmin.Visible = false;
-                    ShowSignIn(AuthText.AdminCreatedNotice(email));
+                    ShowSignIn(AuthText.AdminCreatedNotice(email), email);
                 },
                 ShowHome), FirstAdminInput.BOX_COUNT);
         }

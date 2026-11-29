@@ -62,10 +62,15 @@ namespace CinemaBooking.UI
         }
 
         // the box the cursor starts in: the email box, or the password box when the email is already filled in
-        // (this is the empty first version, it fails until the tests are green)
+        // (after sign up the email is kept, so the user only types the password)
         public static int BoxToFocus(string prefilled_email)
         {
-            return BOX_EMAIL;
+            if ((prefilled_email ?? "").Trim() == "")
+            {
+                return BOX_EMAIL;
+            }
+
+            return BOX_PASSWORD;
         }
 
         // puts the messages of the wrong boxes together, one line each

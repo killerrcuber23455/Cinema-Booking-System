@@ -25,6 +25,9 @@ namespace CinemaBooking.UI
         // a good message above the boxes, like "account created", it can be empty
         private readonly string _notice;
 
+        // the email to put in the email box when the form opens, empty for none (after sign up the email is kept)
+        private readonly string _prefilled_email;
+
         private readonly TextBox txtEmail = new TextBox();
         private readonly TextBox txtPassword = new TextBox();
 
@@ -40,13 +43,14 @@ namespace CinemaBooking.UI
         private bool _is_busy;
 
         public LoginForm(AuthService auth_service, Action<Role, Member?, string> signed_in,
-            Action go_sign_up, Action go_back, string notice = "")
+            Action go_sign_up, Action go_back, string notice = "", string prefilled_email = "")
         {
             _auth_service = auth_service;
             _signed_in = signed_in;
             _go_sign_up = go_sign_up;
             _go_back = go_back;
             _notice = notice;
+            _prefilled_email = prefilled_email ?? "";
 
             BuildPage();
         }
@@ -70,6 +74,10 @@ namespace CinemaBooking.UI
 
             txtPassword.UseSystemPasswordChar = true;
             _box_messages[LoginInput.BOX_PASSWORD] = FormParts.AddRow(this, "Password", txtPassword, LoginInput.BOX_PASSWORD, "Your password");
+
+            // the email kept from sign up goes in the box, and the cursor starts where something is still missing
+            txtEmail.Text = _prefilled_email;
+            ActiveControl = LoginInput.BoxToFocus(_prefilled_email) == LoginInput.BOX_PASSWORD ? txtPassword : txtEmail;
 
             // pressing Enter in the password box is the same as clicking sign in
             txtPassword.KeyDown += (sender, e) =>
