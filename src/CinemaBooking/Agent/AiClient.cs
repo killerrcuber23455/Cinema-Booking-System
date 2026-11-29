@@ -18,6 +18,7 @@ namespace CinemaBooking.Agent
         private const string PLACEHOLDER_KEY = "FAKE-API-KEY-REPLACE-ME";
 
         private const string NO_KEY_MESSAGE = "the AI assistant is off: no API key in appsettings.json";
+        private const string NO_ENDPOINT_MESSAGE = "the AI assistant is off: no valid Endpoint in appsettings.json";
         private const string BUSY_MESSAGE = "the AI is busy, please wait a minute and try again";
         private const string TIMEOUT_MESSAGE = "the AI did not answer within 20 seconds, please try again";
         private const string NO_NETWORK_MESSAGE = "the AI could not be reached, check the internet connection";
@@ -44,6 +45,12 @@ namespace CinemaBooking.Agent
             {
                 return AiReply.Fail(NO_KEY_MESSAGE);
             }
+
+            if (!HasValidEndpoint())
+            {
+                return AiReply.Fail(NO_ENDPOINT_MESSAGE);
+            }
+
             if (cancel_token.IsCancellationRequested)
             {
                 return AiReply.Fail(STOPPED_MESSAGE);
@@ -171,6 +178,20 @@ namespace CinemaBooking.Agent
             }
 
             return _api_key.Trim() != PLACEHOLDER_KEY;
+        }
+
+
+        // true only when the endpoint is a full http or https web address
+        private bool HasValidEndpoint()
+        {
+            Uri? endpoint_uri;
+
+            if (!Uri.TryCreate(_endpoint, UriKind.Absolute, out endpoint_uri))
+            {
+                return false;
+            }
+
+            return endpoint_uri.Scheme == Uri.UriSchemeHttps || endpoint_uri.Scheme == Uri.UriSchemeHttp;
         }
     }
 }
