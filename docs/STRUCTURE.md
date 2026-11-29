@@ -116,7 +116,7 @@ The windows. They only read input and show results. No rules, no SQL, no hash ta
 | File | What it does | Owner |
 | --- | --- | --- |
 | `IAiClient.cs` | the interface the agent talks to, so tests can use a fake client (card 372) | Shankar |
-| `AiReply.cs`, `AiMessage.cs` | the reply and the message the AI client returns and sends | Shankar |
+| `AiReply.cs` | the reply the AI client returns (the messages it sends are Kushal's `Models/AgentMessage.cs`) | Shankar |
 | `AiClient.cs` | calls the AI model's web API with HttpClient; key read from config | Shankar |
 | `AgentLoop.cs` | reads the request, decides which service to call | Shankar |
 | `Tools.cs` | the arms: call our search, member and booking services | Shankar |
