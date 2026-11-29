@@ -123,4 +123,25 @@ public class MembersPageRulesTests
         Assert.AreEqual("Type an email to find a member", MemberLine.FindHint("   "));
         Assert.AreEqual("", MemberLine.FindHint("ann@x.com"));
     }
+
+    // the line that says how many members there are
+
+    [TestMethod]
+    public void CountText_NoMembers_SaysNoMembersYet()
+    {
+        Assert.AreEqual("No members yet", MemberLine.CountText(0));
+    }
+
+    [TestMethod]
+    public void CountText_OneMember_IsSingular()
+    {
+        Assert.AreEqual("1 member", MemberLine.CountText(1));
+    }
+
+    [TestMethod]
+    public void CountText_ManyMembers_IsPlural()
+    {
+        Assert.AreEqual("2 members", MemberLine.CountText(2));
+        Assert.AreEqual("30 members", MemberLine.CountText(30));
+    }
 }
