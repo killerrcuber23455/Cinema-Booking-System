@@ -164,7 +164,7 @@ namespace CinemaBooking.UI
             }
 
             FillList(result.Value.Members);
-            ShowInfo(result.Value.Members.Length == 0 ? "No members yet" : result.Value.Members.Length + " members");
+            ShowInfo(MemberLine.CountText(result.Value.Members.Length));
         }
 
         // finds one member by email and shows only that member in the list

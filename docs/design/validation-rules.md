@@ -30,7 +30,7 @@ Card 394. This table lists every field of the three model classes, the rule it m
 | --- | --- | --- |
 | Id | positive number (greater than 0) | member id should be a positive number |
 | Name | not empty or spaces only, max 100 characters | name cannot be empty and must be 100 characters or fewer |
-| Email (empty or too long) | not empty or spaces only, max 100 characters | email cant be empty and must be 100 characters or fewer |
+| Email (empty or too long) | not empty or spaces only, max 100 characters | email cannot be empty and must be 100 characters or fewer |
 | Email (shape) | exactly one @ that is not the first character; a dot after the @ with at least one character between them; at least one character after the last dot; no spaces | email must look like name@site.com |
 | Phone | required; 7 to 15 digits; only digits, spaces, + or - allowed | phone must have 7 to 15 digits and only digits, spaces, + or - |
 | Tier | one of Standard, Silver, Gold | tier must be Standard, Silver or Gold |
@@ -46,7 +46,7 @@ Card 394. This table lists every field of the three model classes, the rule it m
 | ShowingId | positive number (greater than 0) | showing id should be a positive number |
 | MemberId | null (guest booking) or a positive number | member id should be a positive number or empty(null) for a guest |
 | GuestName | only checked when MemberId is null; then same rule as Member Name | guest name cannot be empty and must be 100 characters or fewer |
-| GuestEmail | only checked when MemberId is null; then same rule as Member Email | guest email cant be empty and must be 100 characters or fewer, or: guest email must look like name@site.com |
+| GuestEmail | only checked when MemberId is null; then same rule as Member Email | guest email cannot be empty and must be 100 characters or fewer, or: guest email must look like name@site.com |
 | GuestPhone | only checked when MemberId is null; then same rule as Member Phone | guest phone must have 7 to 15 digits and only digits, spaces, + or - |
 | Seats (count) | at least 1 seat | a booking needs at least 1 seat |
 | Seats (code) | each code is a capital letter followed by digits, no leading zero (C5 and A12 pass; c5, C, 5C, C05 and C0 fail) | seat code must be a letter then a number, for example C5 |
