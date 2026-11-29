@@ -99,3 +99,15 @@ Bug raised on 22 Nov: HT-45, a guest can load the film file (security, role chec
 Not a bug: on 22 Nov the "loaded 10 films, skipped 2" message looked cut off once. On 23 Nov it showed in full every time, so no bug was raised.
 
 To do when accounts and booking are merged: run HT-06 to 09, 12, 13, 16 to 18, 30, 32 to 41 again, plus the skipped HT-01, 02, 11, 44.
+
+## Row done for Akilesh's test plan (card 336)
+
+Agreed with Akilesh on 28 Nov 2026: Irwin runs ROLE-33 by hand on the real window, Akilesh writes the automatic rows and merges this row into `test-plan.md`. LOGIN-16 to LOGIN-24 are Not applicable (no role choice in the sign-in window, decided by Divyesh on 29 Nov 2026).
+
+Build tested: `feature/divyesh` at `31adb6e`, Debug build, local development database `CinemaBooking` with the accounts made on 27 Nov (admin@test.com, staff1@test.com, customer test@test.com).
+
+| Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID | Screenshot |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| ROLE-33 | Security | Manual | Roles / Members page | The Members page opens only for Staff and Admin (RegisterMember has no role check in the service) | Customer, Staff and Admin accounts; signed in on the real window (card 342) | Customer: look for Members. Staff: open Members; register with all boxes blank; then name blank, email "abc", phone "abcdefgh"; then Role Test, roletest@test.com, 57123456. Admin: look for Members | Only the valid member is saved (list goes from 1 to 2 members) | Customer: no Members button. Staff: page opens; a red message under each wrong box; a valid member is saved | Customer: menu shows only Films and My bookings, no Members. Staff: Members page opens with the list, Find and Show all. All blank: a red message under name, email and phone, nothing saved. Wrong values: "name cannot be empty...", "email must look like name@site.com", "phone must have 7 to 15 digits...", nothing saved (still 1 member). Valid: "Member registered: roletest@test.com", Role Test listed, 2 members. Admin: Members is in the menu | Pass | 29 Nov 2026 | Irwin | - | ROLE-33-customer.png, ROLE-33-staff-page.png, ROLE-33-blank.png, ROLE-33-wrong.png, ROLE-33-saved.png, ROLE-33-admin.png |
+
+Small text points seen during ROLE-33 (not failures of the test, sent to Divyesh): the blank email message says "email cant be empty" (missing apostrophe, "can't" or "cannot"), and the count under the list says "1 members" for one member.
