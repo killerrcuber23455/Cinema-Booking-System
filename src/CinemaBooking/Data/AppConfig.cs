@@ -1,7 +1,6 @@
 // reads the connection string and the ai settings from appsettings.json (owner: kushal, ai settings: shankar)
 using System;
 using System.IO;
-using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace CinemaBooking.Data
@@ -84,7 +83,6 @@ namespace CinemaBooking.Data
             using (JsonDocument document = JsonDocument.Parse(json_text))
             {
                 JsonElement ai_section;
-                
                 if (!document.RootElement.TryGetProperty("Ai", out ai_section) || ai_section.ValueKind != JsonValueKind.Object)
                 {
                     return;
