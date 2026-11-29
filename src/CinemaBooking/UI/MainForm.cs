@@ -62,6 +62,9 @@ namespace CinemaBooking.UI
         private readonly HashTable<int, Film> _films = new HashTable<int, Film>();
         private readonly FilmService _film_service;
         private readonly CatalogStore _catalog_store;
+
+        // posters and card thumbnails kept between page changes, freed when the window closes (card 445)
+        private readonly PosterCache _poster_cache = new PosterCache(FilmBrowseForm.LoadPoster);
         private readonly ShowingService _showing_service;
         private readonly ShowingAdminService _showing_admin_service;
         private readonly ScreenService _screen_service;
@@ -104,6 +107,7 @@ namespace CinemaBooking.UI
             _showing_table = showing_table;
             _film_service = new FilmService(_films);
             _catalog_store = new CatalogStore(database, _films, showing_table, _film_service);
+            FormClosed += (sender, e) => _poster_cache.Dispose();
             _showing_admin_service = new ShowingAdminService(showing_table, FilmExists);
             _showing_store = new ShowingStore(database, _showing_admin_service, showing_table);
             _member_service = new MemberService(database);
@@ -387,7 +391,7 @@ namespace CinemaBooking.UI
         // the films page, it only gets the film service, never the hash table (card 347)
         private Control MakeFilmsPage()
         {
-            return new FilmBrowseForm(_film_service, _catalog_store, _current_role, OpenFilmDetail);
+            return new FilmBrowseForm(_film_service, _catalog_store, _current_role, _poster_cache, OpenFilmDetail);
         }
 
         // the detail page of the film that was clicked (card 402), with the showings of that film
