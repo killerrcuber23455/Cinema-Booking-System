@@ -1,4 +1,4 @@
-// reads the connection string from appsettings.json (owner: kushal)
+// reads the connection string and the ai settings from appsettings.json (owner: kushal, ai settings: shankar)
 using System;
 using System.IO;
 using System.Text.Json;
@@ -60,6 +60,13 @@ namespace CinemaBooking.Data
 
                 return result;
             }
+        }
+        // stub for card 372, the real code comes in the green step(owner: shankar)
+        public void GetAiSettings(out string endpoint, out string model_name, out string api_key)
+        {
+            endpoint = "not built";
+            model_name = "not built";
+            api_key = "not built";
         }
     }
 }
