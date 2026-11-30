@@ -30,10 +30,19 @@ namespace CinemaBooking.Services
         private readonly IDatabase _database;
         private readonly ShowingTable _showing_table;
 
+        //the clock, given so a test can fix the time. the real program uses the computer clock
+        private readonly Func<DateTime> _now;
+
         public BookingService(IDatabase database, ShowingTable showing_table)
+            : this(database, showing_table, () => DateTime.Now)
+        {
+        }
+
+        public BookingService(IDatabase database, ShowingTable showing_table, Func<DateTime> now)
         {
             _database = database;
             _showing_table = showing_table;
+            _now = now;
         }
 
         //book seats
@@ -64,6 +73,13 @@ namespace CinemaBooking.Services
             if (showing == null)
             {
                 error_message = "this showing does not exist";
+                return false;
+            }
+
+            //a showing that has started (or starts this minute) cannot be booked, the film page shows it as "started"
+            if (showing.StartsAt <= _now())
+            {
+                error_message = "this showing has already started";
                 return false;
             }
             SeatGrid grid = showing.SeatGrid;

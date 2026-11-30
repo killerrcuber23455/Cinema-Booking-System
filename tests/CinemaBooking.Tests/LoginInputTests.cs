@@ -149,4 +149,28 @@ public class LoginInputTests
         Assert.AreEqual(2, messages.Length);
         Assert.AreNotEqual("", messages[LoginInput.BOX_EMAIL]);
     }
+
+    [TestMethod]
+    public void BoxToFocus_NoEmailYet_IsTheEmailBox()
+    {
+        Assert.AreEqual(LoginInput.BOX_EMAIL, LoginInput.BoxToFocus(""));
+    }
+
+    [TestMethod]
+    public void BoxToFocus_EmailAlreadyFilled_IsThePasswordBox()
+    {
+        Assert.AreEqual(LoginInput.BOX_PASSWORD, LoginInput.BoxToFocus("anna@site.com"));
+    }
+
+    [TestMethod]
+    public void BoxToFocus_OnlySpaces_IsTheEmailBox()
+    {
+        Assert.AreEqual(LoginInput.BOX_EMAIL, LoginInput.BoxToFocus("   "));
+    }
+
+    [TestMethod]
+    public void BoxToFocus_NullText_IsTheEmailBox()
+    {
+        Assert.AreEqual(LoginInput.BOX_EMAIL, LoginInput.BoxToFocus(null!));
+    }
 }

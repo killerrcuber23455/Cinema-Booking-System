@@ -133,7 +133,8 @@ namespace CinemaBooking.UI
                 lblTitle.Text = SettingsRules.TitleFor(section);
                 lblTitle.Font = UiTheme.CARD_TITLE_FONT;
                 lblTitle.ForeColor = UiTheme.TEXT;
-                lblTitle.BackColor = UiTheme.CARD;
+                // transparent, so the label shows the card behind it and not a box of a slightly different shade
+                lblTitle.BackColor = Color.Transparent;
                 lblTitle.SetBounds(CARD_INNER, CARD_INNER, CARD_WIDTH - (2 * CARD_INNER), TITLE_HEIGHT - 4);
                 card.Controls.Add(lblTitle);
             }
@@ -147,7 +148,7 @@ namespace CinemaBooking.UI
             Label lblLine = new Label();
             lblLine.Text = text;
             lblLine.ForeColor = colour;
-            lblLine.BackColor = UiTheme.CARD;
+            lblLine.BackColor = Color.Transparent;
             lblLine.AutoEllipsis = true;
             lblLine.SetBounds(CARD_INNER, CARD_INNER + top, CARD_WIDTH - (2 * CARD_INNER), LINE_HEIGHT - 4);
             card.Controls.Add(lblLine);

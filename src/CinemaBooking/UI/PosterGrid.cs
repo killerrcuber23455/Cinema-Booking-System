@@ -30,7 +30,7 @@ namespace CinemaBooking.UI
         // how far the hover light moves to its target each tick
         private const float HOVER_EASE = 0.25f;
 
-        private readonly Func<Film, Image?> _poster_for;
+        private readonly PosterCache _cache;
         private readonly Action<Film> _open_film;
         private readonly System.Windows.Forms.Timer _timer = new System.Windows.Forms.Timer();
         private readonly bool _is_animated = SystemInformation.UIEffectsEnabled;
@@ -56,12 +56,12 @@ namespace CinemaBooking.UI
         private int _top_room;
         private int _thumb_width = -1;
 
-        public PosterGrid(Func<Film, Image?> poster_for, Action<Film> open_film)
+        public PosterGrid(PosterCache cache, Action<Film> open_film)
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint
                 | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
 
-            _poster_for = poster_for;
+            _cache = cache;
             _open_film = open_film;
             BackColor = UiTheme.BACKGROUND;
             TabStop = true;
@@ -126,6 +126,7 @@ namespace CinemaBooking.UI
             if (_card_width != _thumb_width)
             {
                 DropThumbs();
+                _cache.ForgetThumbs();
                 _thumbs = new Bitmap?[_films.Length];
                 _thumb_width = _card_width;
             }
@@ -149,30 +150,35 @@ namespace CinemaBooking.UI
                 return _thumbs[index];
             }
 
-            Image? poster = _poster_for(_films[index]);
-
-            if (poster == null || _card_width <= 0 || _poster_height <= 0)
+            if (_card_width <= 0 || _poster_height <= 0)
             {
                 return null;
             }
 
-            Bitmap thumb = new Bitmap(_card_width, _poster_height);
-            using (Graphics graphics = Graphics.FromImage(thumb))
-            {
-                graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                graphics.Clear(UiTheme.CARD);
-                graphics.DrawImage(poster, FilmHero.CoverRect(poster.Size, new Rectangle(0, 0, _card_width, _poster_height)));
-            }
-
+            Bitmap? thumb = _cache.Thumb(_films[index].PosterFile, _card_width, _poster_height, MakeThumb);
             _thumbs[index] = thumb;
             return thumb;
         }
 
+        // the small copy of a poster, cropped to fill the card
+        private static Bitmap MakeThumb(Image poster, int width, int height)
+        {
+            Bitmap thumb = new Bitmap(width, height);
+            using (Graphics graphics = Graphics.FromImage(thumb))
+            {
+                graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                graphics.Clear(UiTheme.CARD);
+                graphics.DrawImage(poster, FilmHero.CoverRect(poster.Size, new Rectangle(0, 0, width, height)));
+            }
+
+            return thumb;
+        }
+
+        // the cache owns the small copies, the grid only lets go of its references
         private void DropThumbs()
         {
             for (int index = 0; index < _thumbs.Length; index++)
             {
-                _thumbs[index]?.Dispose();
                 _thumbs[index] = null;
             }
         }

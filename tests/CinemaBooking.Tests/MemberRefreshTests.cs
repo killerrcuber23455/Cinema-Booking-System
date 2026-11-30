@@ -24,7 +24,7 @@ public class MemberRefreshTests
         _database = new FakeDatabase();
         ShowingTable showings = new ShowingTable();
         showings.CreateShowing(SHOWING_ID, 1, 1, new DateTime(2026, 12, 1, 18, 0, 0), 250m, 8, 12);
-        _booking_service = new BookingService(_database, showings);
+        _booking_service = new BookingService(_database, showings, () => new DateTime(2026, 11, 1));
         _member_service = new MemberService(_database);
 
         _member_id = _database.SaveMember(new Member(0, "Ann", "ann@x.com", "5712 3456", Tier.Standard, 0, 0, new DateTime(2026, 1, 1)));

@@ -17,6 +17,17 @@ namespace CinemaBooking.UI
                 + "  -  " + points_text;
         }
 
+        // the line above the list: how many members there are, one member is singular
+        public static string CountText(int count)
+        {
+            if (count == 0)
+            {
+                return "No members yet";
+            }
+
+            return count == 1 ? "1 member" : count + " members";
+        }
+
         // an empty find box gets a hint, a box with an email gets no hint (an empty text)
         public static string FindHint(string email)
         {

@@ -38,8 +38,8 @@ namespace CinemaBooking.UI
         // called with the film the user clicked, the main window opens its detail page (card 402)
         private readonly Action<Film> _open_film;
 
-        // each poster is read from its file once while the page is open, the banner and the grid share it
-        private readonly Dictionary<int, Image?> _posters = new Dictionary<int, Image?>();
+        // the posters are kept by the main window, so coming back to this page does not read the files again
+        private readonly PosterCache _cache;
 
         // the genre chosen now, empty means all genres, and the sort chosen now
         private string _genre = "";
@@ -61,14 +61,15 @@ namespace CinemaBooking.UI
         private readonly List<ChipButton> _genre_chips = new List<ChipButton>();
         private readonly List<ChipButton> _sort_chips = new List<ChipButton>();
 
-        public FilmBrowseForm(FilmService film_service, CatalogStore catalog_store, Role role, Action<Film> open_film)
+        public FilmBrowseForm(FilmService film_service, CatalogStore catalog_store, Role role, PosterCache cache, Action<Film> open_film)
         {
             _film_service = film_service;
             _catalog_store = catalog_store;
             _role = role;
             _open_film = open_film;
+            _cache = cache;
             _hero = new FilmHero(PosterFor, open_film);
-            _grid = new PosterGrid(PosterFor, open_film);
+            _grid = new PosterGrid(cache, open_film);
 
             DoubleBuffered = true;
             BuildPage();
@@ -246,17 +247,10 @@ namespace CinemaBooking.UI
             }
         }
 
-        // the poster of a film, read from its file the first time it is needed
+        // the poster of a film, shared with the cache so the next visit does not read the file again
         private Image? PosterFor(Film film)
         {
-            if (_posters.TryGetValue(film.Id, out Image? found))
-            {
-                return found;
-            }
-
-            Image? poster = LoadPoster(film.PosterFile);
-            _posters[film.Id] = poster;
-            return poster;
+            return _cache.Poster(film.PosterFile);
         }
 
         // asks the user which film file to load, so the file name is never typed in the code
@@ -444,21 +438,6 @@ namespace CinemaBooking.UI
             }
         }
 
-        // the page frees its posters when the main window opens another page
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-            {
-                foreach (Image? poster in _posters.Values)
-                {
-                    poster?.Dispose();
-                }
-
-                _posters.Clear();
-            }
-
-            base.Dispose(disposing);
-        }
 
         // a scrolling area that draws off screen first, so the page does not flicker while it scrolls
         internal class SmoothScrollPanel : Panel

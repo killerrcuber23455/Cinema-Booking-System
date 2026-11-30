@@ -56,11 +56,11 @@ namespace CinemaBooking.UI
         }
 
         // the lines the page shows, one under the other
-        // the discount line only appears when there is a discount
+        // the third line is the discount when there is one, otherwise it says the ticket is the standard price
         public string[] DescribeLines()
         {
             bool has_discount = DiscountAmount > 0m;
-            string[] lines = new string[has_discount ? 5 : 4];
+            string[] lines = new string[5];
             int next_line = 0;
 
             lines[next_line++] = "Seats: " + string.Join(", ", _seats);
@@ -70,6 +70,10 @@ namespace CinemaBooking.UI
             {
                 string percent = LoyaltyService.TierDiscountPercent(Tier).ToString("0", CultureInfo.InvariantCulture);
                 lines[next_line++] = Tier + " discount (" + percent + "%): -" + Money(DiscountAmount);
+            }
+            else
+            {
+                lines[next_line++] = "Standard ticket: no discount";
             }
 
             lines[next_line++] = "To pay: " + Money(AmountToPay);
