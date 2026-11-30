@@ -36,22 +36,23 @@ namespace CinemaBooking.UI
         // the smallest window: the first view of the card and the free space above and below it
         public const int MIN_WINDOW_HEIGHT = HOME_CARD_HEIGHT + (2 * WINDOW_MARGIN);
 
-        // stub for the red step
+        // the window height for a screen with this much room (in the same units as WINDOW_HEIGHT): the normal height,
+        // or less on a short screen, but never below the first view of the card
         public static int WindowHeightFor(int available_height)
         {
-            return 0;
+            return Math.Max(MIN_WINDOW_HEIGHT, Math.Min(WINDOW_HEIGHT, available_height));
         }
 
-        // stub for the red step
+        // the card height for a form in a window of this height: what the form needs, or less when the window is short
         public static int CardHeightFitted(int row_count, int window_height)
         {
-            return 0;
+            return Math.Min(CardHeightForForm(row_count), window_height - (2 * WINDOW_MARGIN));
         }
 
-        // stub for the red step
+        // true when the form needs more than the card can have in this window, so the form must scroll
         public static bool FormIsCut(int row_count, int window_height)
         {
-            return false;
+            return CardHeightForForm(row_count) > window_height - (2 * WINDOW_MARGIN);
         }
 
         // true when the card for this many rows fits inside the window, so the form needs no scroll bar

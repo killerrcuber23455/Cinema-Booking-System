@@ -70,6 +70,9 @@ namespace CinemaBooking.UI
         // the form open inside the card (sign in, sign up or first admin), null while the first view shows
         private Control? _form_view;
 
+        // the height of this window, less than the normal height on a short screen
+        private readonly int _window_height;
+
         // how the window ended: closed, a guest, or someone who signed in here
         public LandingOutcome Outcome { get; private set; } = LandingOutcome.Closed();
 
@@ -78,7 +81,10 @@ namespace CinemaBooking.UI
             _auth_service = auth_service;
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(WINDOW_WIDTH, WINDOW_HEIGHT);
+            MaximizeBox = false;
+            Rectangle room = Screen.FromPoint(Cursor.Position).WorkingArea;
+            _window_height = LandingLayout.WindowHeightFor(room.Height * 96 / DeviceDpi);
+            ClientSize = new Size(WINDOW_WIDTH, _window_height);
             BackColor = UiTheme.BACKGROUND;
             ForeColor = UiTheme.TEXT;
             Font = UiTheme.BODY_FONT;
@@ -197,7 +203,7 @@ namespace CinemaBooking.UI
         // puts the card in the middle of the window with the given height
         private void PlaceCard(int height)
         {
-            _card.SetBounds((WINDOW_WIDTH - CARD_WIDTH) / 2, (WINDOW_HEIGHT - height) / 2, CARD_WIDTH, height);
+            _card.SetBounds((WINDOW_WIDTH - CARD_WIDTH) / 2, (_window_height - height) / 2, CARD_WIDTH, height);
         }
 
         // a guest closes the window, the other buttons open their form inside the card
@@ -227,7 +233,7 @@ namespace CinemaBooking.UI
                 ShowSignUp,
                 ShowHome,
                 notice,
-                email), LoginInput.BOX_COUNT);
+                prefilled_email: email), LoginInput.BOX_COUNT);
         }
 
         // the sign up form, after it works the sign in form opens with a notice
@@ -270,10 +276,15 @@ namespace CinemaBooking.UI
                 part.Visible = false;
             }
 
-            int card_height = LandingLayout.CardHeightForForm(row_count);
+            int card_height = LandingLayout.CardHeightFitted(row_count, _window_height);
             PlaceCard(card_height);
             form.BackColor = _card.BackColor;
-            form.SetBounds((CARD_WIDTH - FORM_WIDTH) / 2, LandingLayout.FORM_TOP, FORM_WIDTH, LandingLayout.FormHeight(row_count));
+            form.SetBounds((CARD_WIDTH - FORM_WIDTH) / 2, LandingLayout.FORM_TOP, FORM_WIDTH,
+                card_height - LandingLayout.FORM_TOP - LandingLayout.FORM_BOTTOM_PADDING);
+            if (form is ScrollableControl scrollable)
+            {
+                scrollable.AutoScroll = LandingLayout.FormIsCut(row_count, _window_height);
+            }
             _card.Controls.Add(form);
             _form_view = form;
             form.Focus();
