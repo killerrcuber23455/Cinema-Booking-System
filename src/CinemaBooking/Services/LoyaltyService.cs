@@ -47,6 +47,20 @@ namespace CinemaBooking.Services
             return (int)Math.Floor(multiplied_points);
         }
 
+        //the lifetime points where a tier starts (the tier rules window shows these)
+        public static int PointsNeededFor(Tier tier)
+        {
+            if (tier == Tier.Gold) return GOLD_FROM_POINTS;
+            if (tier == Tier.Silver) return SILVER_FROM_POINTS;
+            return 0;
+        }
+
+        //how many rupees paid give one point
+        public static decimal RupeesPerPoint
+        {
+            get { return RUPEES_PER_POINT; }
+        }
+
         //the tier a member reaches from all points he ever earned
         public static Tier TierForLifetimePoints(int lifetime_points)
         {

@@ -1,4 +1,4 @@
-// tests GetTakenSeats, SaveShowing and LoadShowings against the separate test database (owner: kushal)
+// tests GetTakenSeats, SaveShowing, LoadShowings and DeleteShowing against the separate test database (owner: kushal)
 using CinemaBooking.Data;
 using CinemaBooking.DataStructures;
 using CinemaBooking.Models;
@@ -54,6 +54,11 @@ namespace CinemaBooking.Tests
             return _database.SaveBooking(booking);
         }
 
+        private int CountShowings()
+        {
+            return _database.LoadShowings(new ShowingTable());
+        }
+
         [TestMethod]
         public void SaveShowing_New_ReturnsTrue()
         {
@@ -78,7 +83,7 @@ namespace CinemaBooking.Tests
         public void GetTakenSeats_NoBookings_ReturnsEmpty()
         {
             _database.SaveShowing(MakeShowing(1, 18));
-            Assert.AreEqual(0, _database.GetTakenSeats(1).Length);
+            Assert.IsEmpty(_database.GetTakenSeats(1));
         }
 
         [TestMethod]
@@ -90,7 +95,7 @@ namespace CinemaBooking.Tests
 
             string[] taken = _database.GetTakenSeats(1);
 
-            Assert.AreEqual(2, taken.Length);
+            Assert.HasCount(2, taken);
             Assert.AreEqual("A1", taken[0]);
             Assert.AreEqual("C5", taken[1]);
         }
@@ -102,7 +107,7 @@ namespace CinemaBooking.Tests
             int id = SaveConfirmedBooking("T-0003", 1, "B2");
             _database.CancelBooking(id);
 
-            Assert.AreEqual(0, _database.GetTakenSeats(1).Length);
+            Assert.IsEmpty(_database.GetTakenSeats(1));
         }
 
         [TestMethod]
@@ -119,6 +124,74 @@ namespace CinemaBooking.Tests
             Assert.IsNotNull(grid);
             Assert.IsFalse(grid.IsSeatFree("D4"));
             Assert.IsTrue(grid.IsSeatFree("D5"));
+        }
+
+        [TestMethod]
+        public void DeleteShowing_ExistingShowing_ReturnsTrue()
+        {
+            _database.SaveShowing(MakeShowing(1, 18));
+
+            Assert.IsTrue(_database.DeleteShowing(1));
+        }
+
+        [TestMethod]
+        public void DeleteShowing_RemovesTheShowing()
+        {
+            _database.SaveShowing(MakeShowing(1, 18));
+
+            _database.DeleteShowing(1);
+
+            Assert.AreEqual(0, CountShowings());
+        }
+
+        [TestMethod]
+        public void DeleteShowing_UnknownId_ReturnsFalse()
+        {
+            _database.SaveShowing(MakeShowing(1, 18));
+
+            Assert.IsFalse(_database.DeleteShowing(99));
+            Assert.AreEqual(1, CountShowings());
+        }
+
+        [TestMethod]
+        public void DeleteShowing_ShowingWithBooking_ReturnsFalseAndKeepsIt()
+        {
+            _database.SaveShowing(MakeShowing(1, 18));
+            SaveConfirmedBooking("T-0005", 1, "A1");
+
+            Assert.IsFalse(_database.DeleteShowing(1));
+            Assert.AreEqual(1, CountShowings());
+        }
+
+        [TestMethod]
+        public void DeleteShowing_ShowingWithCancelledBooking_ReturnsFalse()
+        {
+            _database.SaveShowing(MakeShowing(1, 18));
+            int id = SaveConfirmedBooking("T-0006", 1, "B2");
+            _database.CancelBooking(id);
+
+            Assert.IsFalse(_database.DeleteShowing(1));
+        }
+
+        [TestMethod]
+        public void DeleteShowing_FreesTheScreenTime()
+        {
+            _database.SaveShowing(MakeShowing(1, 18));
+
+            _database.DeleteShowing(1);
+
+            Assert.IsTrue(_database.SaveShowing(MakeShowing(2, 18)));
+        }
+
+        [TestMethod]
+        public void DeleteShowing_BookingOnAnotherShowing_DoesNotBlock()
+        {
+            _database.SaveShowing(MakeShowing(1, 18));
+            _database.SaveShowing(MakeShowing(2, 20));
+            SaveConfirmedBooking("T-0007", 2, "C3");
+
+            Assert.IsTrue(_database.DeleteShowing(1));
+            Assert.AreEqual(1, CountShowings());
         }
     }
 }

@@ -1,4 +1,4 @@
-// reads the connection string from appsettings.json (owner: kushal)
+// reads the connection string and the ai settings from appsettings.json (owner: kushal, ai settings: shankar)
 using System;
 using System.IO;
 using System.Text.Json;
@@ -60,6 +60,58 @@ namespace CinemaBooking.Data
 
                 return result;
             }
+        }
+
+        // reads the "Ai" section: endpoint, model and api key (owner: shankar).
+        // a missing section or a missing value gives "", so the ai is simply off and the app keeps working.
+        // throws FileNotFoundException if the file is missing, the same as GetConnectionString.
+        public void GetAiSettings(out string endpoint, out string model_name, out string api_key)
+        {
+            endpoint = "";
+            model_name = "";
+            api_key = "";
+
+            if (!File.Exists(_file_path))
+            {
+                throw new FileNotFoundException(
+                    "appsettings.json was not found. Copy appsettings.example.json to appsettings.json and fill in your values.",
+                    _file_path);
+            }
+
+            string json_text = File.ReadAllText(_file_path);
+
+            using (JsonDocument document = JsonDocument.Parse(json_text))
+            {
+                JsonElement ai_section;
+                if (!document.RootElement.TryGetProperty("Ai", out ai_section) || ai_section.ValueKind != JsonValueKind.Object)
+                {
+                    return;
+                }
+
+                endpoint = ReadText(ai_section, "Endpoint");
+                model_name = ReadText(ai_section, "Model");
+                api_key = ReadText(ai_section, "ApiKey");
+            }
+        }
+
+        // the text of one setting, trimmed, or "" if it is missing or is not text (owner: shankar)
+        private static string ReadText(JsonElement section, string name)
+        {
+            JsonElement value;
+
+            if (!section.TryGetProperty(name, out value) || value.ValueKind != JsonValueKind.String)
+            {
+                return "";
+            }
+
+            string? text = value.GetString();
+
+            if (text == null)
+            {
+                return "";
+            }
+
+            return text.Trim();
         }
     }
 }

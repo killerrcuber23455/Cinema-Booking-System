@@ -62,7 +62,7 @@ namespace CinemaBooking.Models
         {
             if (string.IsNullOrWhiteSpace(email) || email.Length > MAX_EMAIL_LENGTH)
             {
-                error_message = "email cant be empty and must be " + MAX_EMAIL_LENGTH + " characters or fewer";
+                error_message = "email cannot be empty and must be " + MAX_EMAIL_LENGTH + " characters or fewer";
                 return false;
             }
             //finding index of @

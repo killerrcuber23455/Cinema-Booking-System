@@ -31,7 +31,87 @@ public class FakeDatabase : IDatabase
     private int _next_member_id = 1;
     private int _next_booking_id = 1;
 
+    // the screens by id, the same two screens that cinema.sql adds (8 rows by 12 seats)
+    private readonly HashTable<int, CinemaScreen> _screens = new HashTable<int, CinemaScreen>();
+
+    public FakeDatabase()
+    {
+        _screens.Add(1, new CinemaScreen(1, "Screen 1", 8, 12));
+        _screens.Add(2, new CinemaScreen(2, "Screen 2", 8, 12));
+    }
+
     // ---------- films ----------
+
+    // switches for tests: make the fake fail the way sql server can
+    public bool ThrowOnLoad { get; set; }
+    public bool FilmSaveFails { get; set; }
+    public bool ThrowOnSaveFilm { get; set; }
+    public bool FilmUpdateFails { get; set; }
+    public bool ThrowOnUpdateFilm { get; set; }
+    public bool FilmDeleteFails { get; set; }
+    public bool ThrowOnDeleteFilm { get; set; }
+    public bool ShowingSaveFails { get; set; }
+    public bool ThrowOnSaveShowing { get; set; }
+    public bool ThrowOnDeleteShowing { get; set; }
+    public bool ThrowOnLoadBookings { get; set; }
+
+    // the real Database.SaveFilm: false if the id is already used
+    public bool SaveFilm(Film film)
+    {
+        if (ThrowOnSaveFilm)
+        {
+            throw new InvalidOperationException("database is down");
+        }
+
+        if (FilmSaveFails)
+        {
+            return false;
+        }
+
+        return _films.Add(film.Id, film);
+    }
+
+    // the real Database.UpdateFilm: false if the id is not found
+    public bool UpdateFilm(Film film)
+    {
+        if (ThrowOnUpdateFilm)
+        {
+            throw new InvalidOperationException("database is down");
+        }
+
+        if (FilmUpdateFails || _films.Find(film.Id) == null)
+        {
+            return false;
+        }
+
+        _films.Remove(film.Id);
+        return _films.Add(film.Id, film);
+    }
+
+    // the real Database.DeleteFilm: false if the id is not found or a showing still uses the film
+    public bool DeleteFilm(int film_id)
+    {
+        if (ThrowOnDeleteFilm)
+        {
+            throw new InvalidOperationException("database is down");
+        }
+
+        if (FilmDeleteFails || _films.Find(film_id) == null)
+        {
+            return false;
+        }
+
+        Showing[] all_showings = _showings.ListAll();
+        for (int index = 0; index < all_showings.Length; index++)
+        {
+            if (all_showings[index].FilmId == film_id)
+            {
+                return false;
+            }
+        }
+
+        return _films.Remove(film_id);
+    }
 
     // only for tests: puts a film in the fake (the real database gets films from the sql script)
     public bool AddFilm(Film film)
@@ -39,15 +119,14 @@ public class FakeDatabase : IDatabase
         return _films.Add(film.Id, film);
     }
 
-    // saves a film, false if a film with that id is already saved (like the real database)
-    public bool SaveFilm(Film film)
-    {
-        return _films.Add(film.Id, film);
-    }
-
     // copies every film into the given table and returns how many were added
     public int LoadFilms(HashTable<int, Film> film_table)
     {
+        if (ThrowOnLoad)
+        {
+            throw new InvalidOperationException("database is down");
+        }
+
         Film[] all_films = _films.ListAll();
         int loaded = 0;
 
@@ -147,6 +226,11 @@ public class FakeDatabase : IDatabase
     // honest limit: the real database sorts newest first, the fake does not sort, so tests must not check the order
     public Booking[] GetBookingsForMember(int member_id)
     {
+        if (ThrowOnLoadBookings)
+        {
+            throw new InvalidOperationException("database is down");
+        }
+
         Booking[] all_bookings = _bookings.ListAll();
         ChainList<Booking> results = new ChainList<Booking>();
 
@@ -222,6 +306,16 @@ public class FakeDatabase : IDatabase
     // saves a showing, false if the id is used or the screen is already busy at that time
     public bool SaveShowing(Showing showing)
     {
+        if (ThrowOnSaveShowing)
+        {
+            throw new InvalidOperationException("database is down");
+        }
+
+        if (ShowingSaveFails)
+        {
+            return false;
+        }
+
         if (_showings.Find(showing.Id) != null)
         {
             return false;
@@ -239,6 +333,11 @@ public class FakeDatabase : IDatabase
     // puts every showing in the table with a new seat grid that has its taken seats marked
     public int LoadShowings(ShowingTable showing_table)
     {
+        if (ThrowOnLoad)
+        {
+            throw new InvalidOperationException("database is down");
+        }
+
         Showing[] all_showings = _showings.ListAll();
         int added = 0;
 
@@ -263,6 +362,80 @@ public class FakeDatabase : IDatabase
         return added;
     }
 
+    // the real Database.DeleteShowing: false if the id is not found or a booking (even a cancelled one) uses the showing
+    public bool DeleteShowing(int showing_id)
+    {
+        if (ThrowOnDeleteShowing)
+        {
+            throw new InvalidOperationException("database is down");
+        }
+
+        Showing? showing = _showings.Find(showing_id);
+        if (showing == null)
+        {
+            return false;
+        }
+
+        Booking[] all_bookings = _bookings.ListAll();
+        for (int index = 0; index < all_bookings.Length; index++)
+        {
+            if (all_bookings[index].ShowingId == showing_id)
+            {
+                return false;
+            }
+        }
+
+        _screen_times.Remove(ScreenTimeKey(showing.ScreenId, showing.StartsAt));
+        return _showings.Remove(showing_id);
+    }
+
+    // the real Database.SaveScreen: false if the screen is not valid,
+    // or the id is used, or the name is used (sql server ignores upper and lower case)
+    public bool SaveScreen(CinemaScreen screen)
+    {
+        string errors;
+        if (!screen.IsValid(out errors))
+        {
+            return false;
+        }
+
+        if (_screens.Find(screen.Id) != null)
+        {
+            return false;
+        }
+
+        CinemaScreen[] all_screens = _screens.ListAll();
+        for (int index = 0; index < all_screens.Length; index++)
+        {
+            if (string.Equals(all_screens[index].Name, screen.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+        }
+
+        // we store a copy, so changing the caller's object later does not change our data
+        return _screens.Add(screen.Id, new CinemaScreen(screen.Id, screen.Name, screen.RowCount, screen.SeatsPerRow));
+    }
+
+    // puts a copy of every screen in the given table and returns how many were added
+    public int LoadScreens(HashTable<int, CinemaScreen> screen_table)
+    {
+        CinemaScreen[] all_screens = _screens.ListAll();
+        int loaded = 0;
+
+        for (int index = 0; index < all_screens.Length; index++)
+        {
+            CinemaScreen stored = all_screens[index];
+            CinemaScreen copy = new CinemaScreen(stored.Id, stored.Name, stored.RowCount, stored.SeatsPerRow);
+
+            if (screen_table.Add(copy.Id, copy))
+            {
+                loaded++;
+            }
+        }
+
+        return loaded;
+    }
     // ---------- small helpers ----------
 
     // the key for one seat in one showing, for example "1:C5"
