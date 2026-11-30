@@ -44,12 +44,19 @@ namespace CinemaBooking.UI
         // shows a good news message as a toast in the main window
         private readonly Action<string> _show_toast;
 
-        public AdminShowingsForm(ShowingAdminService showing_admin_service, ShowingStore showing_store, Role role, Action<string> show_toast)
+        // the title of a film and the name of a screen from their ids, null when they are not known
+        private readonly Func<int, string?> _find_film_title;
+        private readonly Func<int, string?> _find_screen_name;
+
+        public AdminShowingsForm(ShowingAdminService showing_admin_service, ShowingStore showing_store, Role role, Action<string> show_toast,
+            Func<int, string?> find_film_title, Func<int, string?> find_screen_name)
         {
             _showing_admin_service = showing_admin_service;
             _showing_store = showing_store;
             _role = role;
             _show_toast = show_toast;
+            _find_film_title = find_film_title;
+            _find_screen_name = find_screen_name;
 
             BuildPage();
             FillList();
@@ -115,11 +122,8 @@ namespace CinemaBooking.UI
             for (int showing_index = 0; showing_index < _listed_showings.Length; showing_index++)
             {
                 Showing showing = _listed_showings[showing_index];
-                lstShowings.Items.Add(showing.Id
-                    + "  -  film " + showing.FilmId
-                    + ", screen " + showing.ScreenId
-                    + "  -  " + showing.StartsAt.ToString(ShowingInput.START_FORMAT, CultureInfo.InvariantCulture)
-                    + "  -  " + showing.Price.ToString("0.00", CultureInfo.InvariantCulture));
+                lstShowings.Items.Add(ShowingListLine.Describe(showing,
+                    _find_film_title(showing.FilmId), _find_screen_name(showing.ScreenId)));
             }
         }
 

@@ -415,7 +415,9 @@ namespace CinemaBooking.UI
                 return MakePlaceholderPage("Sign in as staff or an admin to manage showings.");
             }
 
-            return new AdminShowingsForm(_showing_admin_service, _showing_store, _current_role, ShowGoodToast);
+            return new AdminShowingsForm(_showing_admin_service, _showing_store, _current_role, ShowGoodToast,
+                film_id => _film_service.FindById(film_id)?.Title,
+                ScreenNames.For(_current_role, _screen_service));
         }
 
         // the page where a guest finds a booking with the reference and email and can cancel it
