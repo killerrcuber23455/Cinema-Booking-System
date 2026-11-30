@@ -42,4 +42,52 @@ public class LandingLayoutTests
             Assert.IsTrue(height <= LandingLayout.WINDOW_HEIGHT - (2 * LandingLayout.WINDOW_MARGIN), "rows " + row_count);
         }
     }
+
+    // a short screen or a large Windows scale: the window and the card are cut to fit, the form scrolls
+
+    [TestMethod]
+    public void WindowHeight_TallScreen_IsTheNormalHeight()
+    {
+        Assert.AreEqual(LandingLayout.WINDOW_HEIGHT, LandingLayout.WindowHeightFor(1000));
+    }
+
+    [TestMethod]
+    public void WindowHeight_ShortScreen_FitsTheScreen()
+    {
+        Assert.AreEqual(700, LandingLayout.WindowHeightFor(700));
+    }
+
+    [TestMethod]
+    public void WindowHeight_VeryShortScreen_KeepsTheFirstViewWhole()
+    {
+        Assert.AreEqual(LandingLayout.MIN_WINDOW_HEIGHT, LandingLayout.WindowHeightFor(300));
+    }
+
+    [TestMethod]
+    public void CardHeight_ShortWindow_StaysInsideTheWindow()
+    {
+        int card_height = LandingLayout.CardHeightFitted(SignUpInput.BOX_COUNT, 700);
+
+        Assert.AreEqual(700 - (2 * LandingLayout.WINDOW_MARGIN), card_height);
+    }
+
+    [TestMethod]
+    public void CardHeight_NormalWindow_IsWhatTheFormNeeds()
+    {
+        int card_height = LandingLayout.CardHeightFitted(SignUpInput.BOX_COUNT, LandingLayout.WINDOW_HEIGHT);
+
+        Assert.AreEqual(LandingLayout.CardHeightForForm(SignUpInput.BOX_COUNT), card_height);
+    }
+
+    [TestMethod]
+    public void SignUpForm_InAShortWindow_MustScroll()
+    {
+        Assert.IsTrue(LandingLayout.FormIsCut(SignUpInput.BOX_COUNT, 700));
+    }
+
+    [TestMethod]
+    public void SignUpForm_InTheNormalWindow_NeedsNoScrollBar()
+    {
+        Assert.IsFalse(LandingLayout.FormIsCut(SignUpInput.BOX_COUNT, LandingLayout.WINDOW_HEIGHT));
+    }
 }

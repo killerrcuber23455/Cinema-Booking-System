@@ -1,5 +1,9 @@
 // the sizes of the landing window and its card, so a form never needs a scroll bar (owner: divyesh)
-// the card is made as tall as its form needs. the window is made big enough for the tallest form (the sign up form).
+// the card is made as tall as its form needs. the window is made big enough for the tallest form (the sign up form),
+// but never taller than the screen has room for: on a small screen or at a large Windows scale the card is cut to fit
+// the window and the form gets a scroll bar, so the buttons stay reachable
+using System;
+
 namespace CinemaBooking.UI
 {
     public static class LandingLayout
@@ -27,6 +31,27 @@ namespace CinemaBooking.UI
         public static int CardHeightForForm(int row_count)
         {
             return FORM_TOP + FormHeight(row_count) + FORM_BOTTOM_PADDING;
+        }
+
+        // the smallest window: the first view of the card and the free space above and below it
+        public const int MIN_WINDOW_HEIGHT = HOME_CARD_HEIGHT + (2 * WINDOW_MARGIN);
+
+        // stub for the red step
+        public static int WindowHeightFor(int available_height)
+        {
+            return 0;
+        }
+
+        // stub for the red step
+        public static int CardHeightFitted(int row_count, int window_height)
+        {
+            return 0;
+        }
+
+        // stub for the red step
+        public static bool FormIsCut(int row_count, int window_height)
+        {
+            return false;
         }
 
         // true when the card for this many rows fits inside the window, so the form needs no scroll bar
