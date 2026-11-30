@@ -1052,24 +1052,39 @@ Planned from section 6 of `docs/design/ai-agent.md` (card 371, Shankar). They us
 | AGENT-44 | Security | Automatic | Agent | SQL injection text in a request | Agent built with a fake AI client (fixed answer, no API key, no network); TEST database with a showing and a member; the fake AI picks the search tool | Customer: "films'; DROP TABLE Films;--" | Films table still there | No error, no change, the text is only used as a search word |  | Not run |  | Akilesh |  |
 | AGENT-45 | Performance | Automatic | Agent | One request with the fake AI is fast | Agent built with a fake AI client (fixed answer, no API key, no network) and a FilmService holding 3 films | "find action films" with the fake AI | No data changed | Time in ms written in Actual result (our code only, not the AI) |  | Not run |  | Akilesh |  |
 
+#### Fake AI client (card 375, red then green)
+
+File: `tests/CinemaBooking.Tests/Fakes/FakeAiClient.cs` (our own fake, no mock library) and `tests/CinemaBooking.Tests/FakeAiClientTests.cs`. The agent tests use it instead of the real API. Red run: the tests did not compile because FakeAiClient did not exist (16 errors, `375-fake-ai-client-red.png`). Green run: total 8, passed 8, failed 0, skipped 0 (`375-fake-ai-client-green.png`). Commit 1cc9668. The rows AGENT-01 to AGENT-45 below still wait for Shankar's Tools and AgentLoop (cards 373 and 410) and for a way to return a tool call in AiReply.
+
+| Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| FAKEAI-01 | White-box | Automatic | Agent / Fake AI client | Replies come back in the order they were scripted (AskAsync_TwoReplies_GivenInOrder) | No database and no network; a FakeAiClient built with scripted AiReply values | Replies "first" and "second"; two calls | Nothing is stored or changed | Call 1 gives "first", call 2 gives "second" | As expected | Pass | 2026-11-30 | Akilesh | - |
+| FAKEAI-02 | Boundary/negative | Automatic | Agent / Fake AI client | When the replies run out the last one repeats (AskAsync_RepliesRunOut_LastOneRepeats) | No database and no network; a FakeAiClient built with scripted AiReply values | Replies "first" and "last"; three calls | Nothing is stored or changed | Call 3 gives "last" (used by the MAX_STEPS tests) | As expected | Pass | 2026-11-30 | Akilesh | - |
+| FAKEAI-03 | White-box | Automatic | Agent / Fake AI client | Every call is counted (AskAsync_EachCall_IsCounted) | No database and no network; a FakeAiClient built with scripted AiReply values | One reply; three calls | Nothing is stored or changed | CallCount is 3 | As expected | Pass | 2026-11-30 | Akilesh | - |
+| FAKEAI-04 | Boundary/negative | Automatic | Agent / Fake AI client | A fail reply is given back as it is (AskAsync_FailReply_IsGivenBack) | No database and no network; a FakeAiClient built with scripted AiReply values | Fail reply "the AI is busy, please wait a minute and try again" | Nothing is stored or changed | IsOk is false, ErrorMessage is that text | As expected | Pass | 2026-11-30 | Akilesh | - |
+| FAKEAI-05 | Boundary/negative | Automatic | Agent / Fake AI client | No scripted reply gives a fail reply (AskAsync_NoScriptedReply_ReturnsAFailReply) | No database and no network; a FakeAiClient built with scripted AiReply values | A fake with no replies; one call | Nothing is stored or changed | IsOk is false, no crash | As expected | Pass | 2026-11-30 | Akilesh | - |
+| FAKEAI-06 | Boundary/negative | Automatic | Agent / Fake AI client | Already cancelled token (AskAsync_AlreadyCancelled_ReturnsStoppedMessage) | No database and no network; a FakeAiClient built with scripted AiReply values | Token cancelled before the call | Nothing is stored or changed | IsOk is false, "the request was stopped" (same text as the real AiClient) | As expected | Pass | 2026-11-30 | Akilesh | - |
+| FAKEAI-07 | Boundary/negative | Automatic | Agent / Fake AI client | Cancelled while waiting (AskAsync_CancelledWhileWaiting_ReturnsStoppedMessage) | No database and no network; a FakeAiClient built with scripted AiReply values | Delay 5000 ms, token cancelled after 50 ms | Nothing is stored or changed | IsOk is false, "the request was stopped", the call does not wait the full 5 seconds | As expected | Pass | 2026-11-30 | Akilesh | - |
+| FAKEAI-08 | White-box | Automatic | Agent / Fake AI client | The last messages sent are kept (AskAsync_LastMessages_AreTheOnesSent) | No database and no network; a FakeAiClient built with scripted AiReply values | One call with an array of messages | Nothing is stored or changed | LastMessages is the same array that was sent | As expected | Pass | 2026-11-30 | Akilesh | - |
+
 ## 3. Summary
 
 Worked out on 30 Nov 2026. Update it after every run. It counts every row of the test-case table, including the data-side rows. The manual journeys J1 to J6 are steps, not rows, and are not counted.
 
 | Item | Count |
 |---|---|
-| Tests of type White-box | 185 |
+| Tests of type White-box | 188 |
 | Tests of type Black-box | 51 |
 | Tests of type Integration | 85 |
 | Tests of type System | 16 |
 | Tests of type Regression | 3 |
 | Tests of type Performance | 19 |
 | Tests of type Security | 56 |
-| Tests of type Boundary/negative | 200 |
-| Automatic tests | 590 |
+| Tests of type Boundary/negative | 205 |
+| Automatic tests | 598 |
 | Manual tests | 25 |
-| Total tests | 615 |
-| Passed | 399 |
+| Total tests | 623 |
+| Passed | 407 |
 | Failed | 0 |
 | Not run | 216 |
 | Of the Not run: Not applicable (LOGIN-16 to LOGIN-24, role choice at sign-in not built) | 9 |
