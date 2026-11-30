@@ -68,29 +68,31 @@ public class BookingSummaryTests
     // lines shown on the page
 
     [TestMethod]
-    public void DescribeLines_Guest_ShowsSeatsTicketsPriceAndTheSignInHint()
+    public void DescribeLines_Guest_ShowsSeatsTicketsStandardTicketPriceAndTheSignInHint()
     {
         BookingSummary summary = new BookingSummary(MakeShowing(), TWO_SEATS, null);
 
         string[] lines = summary.DescribeLines();
 
-        Assert.AreEqual(4, lines.Length);
+        Assert.AreEqual(5, lines.Length);
         Assert.AreEqual("Seats: A1, A2", lines[0]);
         Assert.AreEqual("Tickets: 2 x Rs 250.00 = Rs 500.00", lines[1]);
-        Assert.AreEqual("To pay: Rs 500.00", lines[2]);
-        Assert.AreEqual("Points to earn: none for guests, sign in to earn points", lines[3]);
+        Assert.AreEqual("Standard ticket: no discount", lines[2]);
+        Assert.AreEqual("To pay: Rs 500.00", lines[3]);
+        Assert.AreEqual("Points to earn: none for guests, sign in to earn points", lines[4]);
     }
 
     [TestMethod]
-    public void DescribeLines_StandardMember_HasNoDiscountLine()
+    public void DescribeLines_StandardMember_ShowsTheStandardTicketLineInsteadOfADiscount()
     {
         BookingSummary summary = new BookingSummary(MakeShowing(), TWO_SEATS, MakeMember(Tier.Standard));
 
         string[] lines = summary.DescribeLines();
 
-        Assert.AreEqual(4, lines.Length);
-        Assert.AreEqual("To pay: Rs 500.00", lines[2]);
-        Assert.AreEqual("Points to earn: 50", lines[3]);
+        Assert.AreEqual(5, lines.Length);
+        Assert.AreEqual("Standard ticket: no discount", lines[2]);
+        Assert.AreEqual("To pay: Rs 500.00", lines[3]);
+        Assert.AreEqual("Points to earn: 50", lines[4]);
     }
 
     [TestMethod]

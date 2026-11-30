@@ -1,18 +1,14 @@
-// all sql server code: reads films, saves and loads members and bookings (owner: kushal)
+// all sql server code for films, members, bookings, showings and seats (owner: kushal)
 using CinemaBooking.DataStructures;
 using CinemaBooking.Models;
 using Microsoft.Data.SqlClient;
 using System;
-using System.Data;
 
 namespace CinemaBooking.Data
 {
     // the only class that talks to sql server. every query uses parameters, never text joining.
     public class Database : IDatabase
     {
-        // sql server error numbers for a unique rule being broken
-        private const int UNIQUE_KEY_ERROR = 2627;
-        private const int UNIQUE_INDEX_ERROR = 2601;
 
         // the name of the unique rule that stops a seat being booked twice
         private const string SEAT_RULE_NAME = "uq_booked_seats_showing_seat";
@@ -54,7 +50,7 @@ namespace CinemaBooking.Data
         // checks whether a sql error means a unique rule was broken
         private static bool IsUniqueError(SqlException error)
         {
-            return error.Number == UNIQUE_KEY_ERROR || error.Number == UNIQUE_INDEX_ERROR;
+            return SqlErrors.IsUniqueError(error);
         }
 
         // makes a bigger array and copies the old items into it
@@ -158,6 +154,69 @@ namespace CinemaBooking.Data
                 catch (SqlException error)
                 {
                     if (IsUniqueError(error))
+                    {
+                        return false;
+                    }
+
+                    throw;
+                }
+            }
+        }
+
+
+
+        // updates an existing film, false if the id is not found
+        public bool UpdateFilm(Film film)
+        {
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "UPDATE films SET title = @title, genre = @genre, [year] = @year, " +
+                "duration_minutes = @duration_minutes, age_rating = @age_rating, " +
+                "description = @description, poster_file = @poster_file WHERE id = @id",
+                connection))
+            {
+                command.Parameters.AddWithValue("@id", film.Id);
+                command.Parameters.AddWithValue("@title", film.Title);
+                command.Parameters.AddWithValue("@genre", film.Genre);
+                command.Parameters.AddWithValue("@year", film.Year);
+                command.Parameters.AddWithValue("@duration_minutes", film.DurationMinutes);
+                command.Parameters.AddWithValue("@age_rating", film.AgeRating);
+                command.Parameters.AddWithValue("@description", film.Description ?? "");
+                command.Parameters.AddWithValue("@poster_file", film.PosterFile ?? "");
+
+                try
+                {
+                    return command.ExecuteNonQuery() > 0;
+                }
+                catch (SqlException error)
+                {
+                    if (SqlErrors.IsRuleError(error))
+                    {
+                        return false;
+                    }
+
+                    throw;
+                }
+            }
+        }
+
+        // deletes a film by id, false if it is not found or a showing still uses it
+        public bool DeleteFilm(int film_id)
+        {
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "DELETE FROM films WHERE id = @id", connection))
+            {
+                command.Parameters.AddWithValue("@id", film_id);
+
+                try
+                {
+                    return command.ExecuteNonQuery() > 0;
+                }
+                catch (SqlException error)
+                {
+                    // the foreign key from showings refuses the delete: a normal problem, not a crash
+                    if (SqlErrors.IsRuleError(error))
                     {
                         return false;
                     }
@@ -638,6 +697,100 @@ namespace CinemaBooking.Data
             }
 
             return added;
+        }
+
+
+        // saves a screen with the id it already has. returns false if the screen is not valid,
+        // or the id or the name is already used. never throws for those.
+        public bool SaveScreen(CinemaScreen screen)
+        {
+            string errors;
+            if (!screen.IsValid(out errors))
+            {
+                return false;
+            }
+
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "INSERT INTO screens (id, name, row_count, seats_per_row) " +
+                "VALUES (@id, @name, @row_count, @seats_per_row)",
+                connection))
+            {
+                command.Parameters.AddWithValue("@id", screen.Id);
+                command.Parameters.AddWithValue("@name", screen.Name);
+                command.Parameters.AddWithValue("@row_count", screen.RowCount);
+                command.Parameters.AddWithValue("@seats_per_row", screen.SeatsPerRow);
+
+                try
+                {
+                    command.ExecuteNonQuery();
+                    return true;
+                }
+                catch (SqlException error)
+                {
+                    // a used id or name, a size the table refuses or a name that is too long: a normal problem, not a crash
+                    if (SqlErrors.IsRuleError(error))
+                    {
+                        return false;
+                    }
+
+                    throw;
+                }
+            }
+        }
+
+        // reads every screen from the database and adds it to the hash table.
+        // returns how many screens were added.
+        public int LoadScreens(HashTable<int, CinemaScreen> screen_table)
+        {
+            int loaded = 0;
+
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "SELECT id, name, row_count, seats_per_row FROM screens", connection))
+            using (SqlDataReader reader = command.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    CinemaScreen screen = new CinemaScreen(
+                        reader.GetInt32(0),
+                        reader.GetString(1),
+                        reader.GetInt32(2),
+                        reader.GetInt32(3));
+
+                    if (screen_table.Add(screen.Id, screen))
+                    {
+                        loaded++;
+                    }
+                }
+            }
+
+            return loaded;
+        }
+        // deletes a showing by id. returns false if it is not found or it has bookings, never throws for those.
+        public bool DeleteShowing(int showing_id)
+        {
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "DELETE FROM showings WHERE id = @id", connection))
+            {
+                command.Parameters.AddWithValue("@id", showing_id);
+
+                try
+                {
+                    return command.ExecuteNonQuery() > 0;
+                }
+                catch (SqlException error)
+                {
+                    // the foreign key from bookings refuses the delete: a normal problem, not a crash
+                    if (SqlErrors.IsRuleError(error))
+                    {
+                        return false;
+                    }
+
+                    throw;
+                }
+            }
         }
     }
 }

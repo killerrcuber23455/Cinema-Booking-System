@@ -33,7 +33,6 @@ public class BookingConcurrencyTests
     private class FakeDatabase : IDatabase
     {
         private int _last_id = 0;
-
         // how many bookings were saved
         public int SaveCount
         {
@@ -53,6 +52,16 @@ public class BookingConcurrencyTests
         public int LoadFilms(HashTable<int, Film> film_table)
         {
             return 0;
+        }
+
+        public bool UpdateFilm(Film film)
+        {
+            return true;
+        }
+
+        public bool DeleteFilm(int film_id)
+        {
+            return true;
         }
 
         public int SaveMember(Member member)
@@ -96,6 +105,22 @@ public class BookingConcurrencyTests
         }
 
         public int LoadShowings(ShowingTable showing_table)
+        {
+            return 0;
+        }
+
+
+        public bool DeleteShowing(int showing_id)
+        {
+            return false;
+        }
+
+        public bool SaveScreen(CinemaScreen screen)
+        {
+            return false;
+        }
+
+        public int LoadScreens(HashTable<int, CinemaScreen> screen_table)
         {
             return 0;
         }
@@ -171,7 +196,7 @@ public class BookingConcurrencyTests
         FakeDatabase database = new FakeDatabase();
         ShowingTable showings = new ShowingTable();
         showings.CreateShowing(SHOWING_ID, 1, 1, new DateTime(2026, 12, 1, 18, 0, 0), 10m, ROWS, SEATS_PER_ROW);
-        BookingService service = new BookingService(database, showings);
+        BookingService service = new BookingService(database, showings, () => new DateTime(2026, 11, 1));
 
         Attempt[] attempts = BookTogether(service, seats_per_thread);
 

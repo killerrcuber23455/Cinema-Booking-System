@@ -1,19 +1,19 @@
-// the film detail page: poster, film details and the list of showings for one film (owner: divyesh)
-// it is a page shown inside the main window. it only shows what it is given, the showings come
-// from the ShowingService (card 402 waits for Shankar's GetShowingsForFilm)
+// the film detail page: the film banner at the top, then the showings of one film as cards (owner: divyesh)
+// UI upgrade step 3: the page fills the window from edge to edge and grows with it, in the same style as the films page.
+// it is a page shown inside the main window. it only shows what it is given, the showings come from the ShowingService
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using CinemaBooking.Models;
 
 namespace CinemaBooking.UI
 {
-    public class FilmDetailForm : UserControl
+    public class FilmDetailForm : UserControl, IFullBleedPage
     {
-        private const int POSTER_WIDTH = 260;
-        private const int POSTER_HEIGHT = 380;
-        private const int PAGE_PADDING = 8;
-        private const int SHOWING_ROW_HEIGHT = 52;
+        // sizes at the small step, they grow with the window step
+        private const int BASE_BACK_BAR_HEIGHT = 60;
+        private const int BASE_BOTTOM_ROOM = 48;
 
         private readonly Film _film;
 
@@ -23,144 +23,223 @@ namespace CinemaBooking.UI
         // called with the showing the user chose, the main window opens the seat map
         private readonly Action<Showing> _open_seat_map;
 
-        private readonly FlowLayoutPanel flpShowings = new FlowLayoutPanel();
+        private readonly FilmBrowseForm.SmoothScrollPanel pnlScroll = new FilmBrowseForm.SmoothScrollPanel();
+        private readonly Panel pnlBackBar = new Panel();
+        private readonly ChipButton btnBack = new ChipButton("Back to films");
+        private readonly FilmHero _hero;
+        private readonly Panel pnlShowings = new Panel();
+        private readonly Label lblHeading = new Label();
+        private readonly Label lblCount = new Label();
+        private readonly Label lblNone = new Label();
+        private readonly List<ShowingCard> _cards = new List<ShowingCard>();
+        private Image? _poster;
+        private float _step = -1f;
 
         public FilmDetailForm(Film film, Action go_back, Action<Showing> open_seat_map)
         {
             _film = film;
             _go_back = go_back;
             _open_seat_map = open_seat_map;
+
+            // the banner reads the poster once, the same picture is freed when the page closes
+            _poster = FilmBrowseForm.LoadPoster(film.PosterFile);
+            _hero = new FilmHero(PosterFor, ScrollToShowings);
+
+            DoubleBuffered = true;
             BuildPage();
             ShowShowings(new Showing[0]);
+            UpdateStep();
         }
 
-        // poster on the left, details and showings on the right
+        private Image? PosterFor(Film film)
+        {
+            return _poster;
+        }
+
+        // the back button on top, the banner under it and the showings under the banner
         private void BuildPage()
         {
-            BackColor = UiTheme.PANEL;
+            BackColor = UiTheme.BACKGROUND;
             ForeColor = UiTheme.TEXT;
             Font = UiTheme.BODY_FONT;
-            Padding = new Padding(PAGE_PADDING);
 
-            Button btnBack = new Button();
-            btnBack.Text = "< Back to films";
-            btnBack.FlatStyle = FlatStyle.Flat;
-            btnBack.FlatAppearance.BorderSize = 0;
-            btnBack.BackColor = UiTheme.CARD;
-            btnBack.ForeColor = UiTheme.TEXT;
-            btnBack.Cursor = Cursors.Hand;
-            btnBack.SetBounds(PAGE_PADDING, PAGE_PADDING, 140, 34);
+            pnlScroll.Dock = DockStyle.Fill;
+            pnlScroll.AutoScroll = true;
+            pnlScroll.BackColor = UiTheme.BACKGROUND;
+            DarkScroll.Apply(pnlScroll);
+
             btnBack.Click += (sender, e) => _go_back();
+            pnlBackBar.Dock = DockStyle.Top;
+            pnlBackBar.BackColor = UiTheme.BACKGROUND;
+            pnlBackBar.Controls.Add(btnBack);
 
-            PictureBox picPoster = new PictureBox();
-            picPoster.SetBounds(PAGE_PADDING, 56, POSTER_WIDTH, POSTER_HEIGHT);
-            picPoster.SizeMode = PictureBoxSizeMode.Zoom;
-            picPoster.BackColor = UiTheme.BACKGROUND;
+            _hero.Dock = DockStyle.Top;
+            _hero.SetFilms(new Film[] { _film });
 
-            Image? poster = FilmBrowseForm.LoadPoster(_film.PosterFile);
-            if (poster != null)
-            {
-                picPoster.Image = poster;
-            }
-            else
-            {
-                Label lblNoPoster = new Label();
-                lblNoPoster.Dock = DockStyle.Fill;
-                lblNoPoster.TextAlign = ContentAlignment.MiddleCenter;
-                lblNoPoster.ForeColor = UiTheme.TEXT_MUTED;
-                lblNoPoster.Text = _film.Title + "\n\n(no poster)";
-                picPoster.Controls.Add(lblNoPoster);
-            }
+            pnlShowings.Dock = DockStyle.Top;
+            pnlShowings.BackColor = UiTheme.BACKGROUND;
+            pnlShowings.Resize += (sender, e) => LayoutShowings();
 
-            int text_left = PAGE_PADDING + POSTER_WIDTH + 24;
+            lblHeading.Text = "Showings";
+            lblHeading.AutoSize = true;
+            lblHeading.ForeColor = UiTheme.TEXT;
+            lblHeading.BackColor = UiTheme.BACKGROUND;
 
-            Label lblTitle = new Label();
-            lblTitle.Font = UiTheme.TITLE_FONT;
-            lblTitle.AutoEllipsis = true;
-            lblTitle.Text = _film.Title;
-            lblTitle.SetBounds(text_left, 52, 600, 40);
+            lblCount.AutoSize = true;
+            lblCount.ForeColor = UiTheme.TEXT_FAINT;
+            lblCount.BackColor = UiTheme.BACKGROUND;
 
-            // age 0 means anyone can watch it
-            string age_text = _film.AgeRating == 0 ? "all ages" : "age " + _film.AgeRating + "+";
+            lblNone.ForeColor = UiTheme.TEXT_MUTED;
+            lblNone.BackColor = UiTheme.BACKGROUND;
+            lblNone.Text = "No showings for this film yet. Staff add them on the Showings page.";
+            lblNone.Visible = false;
 
-            Label lblFacts = new Label();
-            lblFacts.ForeColor = UiTheme.TEXT_MUTED;
-            lblFacts.Text = _film.Genre + " · " + _film.Year + " · " + _film.DurationMinutes + " min · " + age_text;
-            lblFacts.SetBounds(text_left, 96, 600, 24);
+            pnlShowings.Controls.Add(lblHeading);
+            pnlShowings.Controls.Add(lblCount);
+            pnlShowings.Controls.Add(lblNone);
 
-            Label lblDescription = new Label();
-            lblDescription.Text = _film.Description;
-            lblDescription.SetBounds(text_left, 128, 600, 90);
-
-            Label lblShowingsTitle = new Label();
-            lblShowingsTitle.Font = UiTheme.CARD_TITLE_FONT;
-            lblShowingsTitle.Text = "Showings";
-            lblShowingsTitle.SetBounds(text_left, 226, 300, 26);
-
-            flpShowings.FlowDirection = FlowDirection.TopDown;
-            flpShowings.WrapContents = false;
-            flpShowings.AutoScroll = true;
-            flpShowings.BackColor = UiTheme.PANEL;
-            flpShowings.SetBounds(text_left, 256, 600, 180);
-
-            Controls.Add(btnBack);
-            Controls.Add(picPoster);
-            Controls.Add(lblTitle);
-            Controls.Add(lblFacts);
-            Controls.Add(lblDescription);
-            Controls.Add(lblShowingsTitle);
-            Controls.Add(flpShowings);
+            // docked to the top in this order: the first added is placed last
+            pnlScroll.Controls.Add(pnlShowings);
+            pnlScroll.Controls.Add(_hero);
+            pnlScroll.Controls.Add(pnlBackBar);
+            Controls.Add(pnlScroll);
         }
 
-        // draws one row for each showing, the main window gives them in time order
+        // the button of the banner scrolls down to the showings
+        private void ScrollToShowings(Film film)
+        {
+            pnlScroll.ScrollControlIntoView(pnlShowings);
+        }
+
+        // the window crossed a size step: every part of the page grows or shrinks together
+        private void UpdateStep()
+        {
+            Form? window = FindForm();
+            float step = UiScale.StepFor(window != null ? window.ClientSize.Width : Width);
+
+            if (step == _step)
+            {
+                return;
+            }
+
+            _step = step;
+            _hero.SetStep(step);
+            btnBack.SetStep(step);
+
+            lblHeading.Font = FontCache.Scaled(FontCache.DISPLAY, UiTheme.SIZE_TITLE, step);
+            lblCount.Font = FontCache.Scaled(FontCache.MEDIUM, UiTheme.SIZE_BODY, step);
+            lblNone.Font = FontCache.Scaled(FontCache.REGULAR, UiTheme.SIZE_BODY, step);
+            pnlBackBar.Height = UiScale.Pixels(BASE_BACK_BAR_HEIGHT, step);
+
+            foreach (ShowingCard card in _cards)
+            {
+                card.ApplyStep(step);
+            }
+
+            LayoutBackBar();
+            LayoutShowings();
+        }
+
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            UpdateStep();
+        }
+
+        protected override void OnParentChanged(EventArgs e)
+        {
+            base.OnParentChanged(e);
+            UpdateStep();
+        }
+
+        private void LayoutBackBar()
+        {
+            float step = Math.Max(UiScale.SMALL_STEP, _step);
+            btnBack.Location = new Point(UiScale.Pixels(UiTheme.PAGE_SIDE_PADDING, step),
+                (pnlBackBar.Height - btnBack.Height) / 2);
+        }
+
+        // puts the heading and one card under the other, as wide as the page without the side space
+        private void LayoutShowings()
+        {
+            float step = Math.Max(UiScale.SMALL_STEP, _step);
+            int side = UiScale.Pixels(UiTheme.PAGE_SIDE_PADDING, step);
+            int width = pnlShowings.Width;
+
+            if (width <= 0)
+            {
+                return;
+            }
+
+            int top = UiScale.Pixels(UiTheme.SPACE_XL, step);
+            lblHeading.Location = new Point(side - 2, top);
+            lblCount.Location = new Point(lblHeading.Right + UiScale.Pixels(UiTheme.SPACE_M, step),
+                lblHeading.Bottom - lblCount.Height - UiScale.Pixels(3, step));
+
+            int y = lblHeading.Bottom + UiScale.Pixels(UiTheme.SPACE_L, step);
+            int card_width = Math.Max(200, width - (2 * side));
+
+            if (_cards.Count == 0)
+            {
+                lblNone.SetBounds(side, y, card_width, UiScale.Pixels(30, step));
+                y = lblNone.Bottom;
+            }
+
+            foreach (ShowingCard card in _cards)
+            {
+                card.SetBounds(side, y, card_width, card.Height);
+                y = card.Bottom + UiScale.Pixels(UiTheme.SPACE_M, step);
+            }
+
+            int height = y + UiScale.Pixels(BASE_BOTTOM_ROOM, step);
+            if (pnlShowings.Height != height)
+            {
+                pnlShowings.Height = height;
+            }
+        }
+
+        // draws one card for each showing, the main window gives them in time order
         public void ShowShowings(Showing[] showings)
         {
-            flpShowings.SuspendLayout();
-            flpShowings.Controls.Clear();
+            pnlShowings.SuspendLayout();
+
+            foreach (ShowingCard old_card in _cards)
+            {
+                pnlShowings.Controls.Remove(old_card);
+                old_card.Dispose();
+            }
+
+            _cards.Clear();
 
             for (int showing_index = 0; showing_index < showings.Length; showing_index++)
             {
-                flpShowings.Controls.Add(BuildShowingRow(showings[showing_index]));
+                ShowingCard card = new ShowingCard(showings[showing_index], _open_seat_map);
+
+                if (_step > 0)
+                {
+                    card.ApplyStep(_step);
+                }
+
+                _cards.Add(card);
+                pnlShowings.Controls.Add(card);
             }
 
-            if (showings.Length == 0)
-            {
-                Label lblNone = new Label();
-                lblNone.AutoSize = true;
-                lblNone.ForeColor = UiTheme.TEXT_MUTED;
-                lblNone.Text = "no showings for this film yet";
-                flpShowings.Controls.Add(lblNone);
-            }
-
-            flpShowings.ResumeLayout();
+            lblNone.Visible = showings.Length == 0;
+            lblCount.Text = showings.Length + (showings.Length == 1 ? " showing" : " showings");
+            pnlShowings.ResumeLayout();
+            LayoutShowings();
         }
 
-        // one row: the showing text and a button that opens the seat map
-        private RoundedPanel BuildShowingRow(Showing showing)
+        // the page frees its poster when the main window opens another page
+        protected override void Dispose(bool disposing)
         {
-            RoundedPanel pnlRow = new RoundedPanel();
-            pnlRow.BackColor = UiTheme.CARD;
-            pnlRow.Size = new Size(580, SHOWING_ROW_HEIGHT);
-            pnlRow.Margin = new Padding(0, 0, 0, 8);
+            if (disposing)
+            {
+                _poster?.Dispose();
+                _poster = null;
+            }
 
-            Label lblText = new Label();
-            lblText.Text = ShowingLabel.Describe(showing);
-            lblText.TextAlign = ContentAlignment.MiddleLeft;
-            lblText.SetBounds(12, 0, 400, SHOWING_ROW_HEIGHT);
-
-            Button btnChoose = new Button();
-            btnChoose.Text = "Choose seats";
-            btnChoose.FlatStyle = FlatStyle.Flat;
-            btnChoose.FlatAppearance.BorderSize = 0;
-            btnChoose.BackColor = UiTheme.ACCENT_RED;
-            btnChoose.ForeColor = UiTheme.TEXT;
-            btnChoose.Cursor = Cursors.Hand;
-            btnChoose.SetBounds(424, 9, 144, 34);
-            btnChoose.Click += (sender, e) => _open_seat_map(showing);
-
-            pnlRow.Controls.Add(lblText);
-            pnlRow.Controls.Add(btnChoose);
-            return pnlRow;
+            base.Dispose(disposing);
         }
     }
 }

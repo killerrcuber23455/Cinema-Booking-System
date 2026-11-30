@@ -6,14 +6,13 @@ using System;
 
 namespace CinemaBooking.Data
 {
+    // sql for the users and audit_log tables, used by the login service through IUserRepository
     public class UserRepository : IUserRepository
     {
-        // sql server error numbers for a unique rule being broken
-        private const int UNIQUE_KEY_ERROR = 2627;
-        private const int UNIQUE_INDEX_ERROR = 2601;
-
+        
         private readonly string _connection_string;
 
+        // reads the connection string from the config file
         public UserRepository(AppConfig config)
         {
             _connection_string = config.GetConnectionString();
@@ -50,6 +49,12 @@ namespace CinemaBooking.Data
             return email.Trim().ToLowerInvariant();
         }
 
+        // true when the database refused the data because of one of its rules
+        private static bool IsRuleError(SqlException error)
+        {
+            return SqlErrors.IsRuleError(error);
+        }
+
         // writes one audit row using a connection (and transaction) that is already open
         private static void InsertAudit(SqlConnection connection, SqlTransaction? transaction,
             int? user_id, string action, string details)
@@ -66,7 +71,7 @@ namespace CinemaBooking.Data
         }
 
         // saves a user and an audit row in one transaction. returns the new id,
-        // or -1 if the email is empty or already used
+        // or -1 if the email is empty or the database refuses the data (duplicate email, bad role, text too long, unknown member)
         public int SaveUser(string email, string password_hash, string salt, Role role, int? member_id)
         {
             if (string.IsNullOrWhiteSpace(email))
@@ -107,7 +112,7 @@ namespace CinemaBooking.Data
                 {
                     transaction.Rollback();
 
-                    if (error.Number == UNIQUE_KEY_ERROR || error.Number == UNIQUE_INDEX_ERROR)
+                    if (IsRuleError(error))
                     {
                         return -1;
                     }
@@ -157,7 +162,7 @@ namespace CinemaBooking.Data
         }
 
         // saves the failed login count and the lock time in one call. pass null to clear the lock.
-        // returns false if the user does not exist.
+        // returns false if the user does not exist or the database refuses the numbers (for example a negative count).
         public bool SetFailedAttempts(int user_id, int failed_attempts, DateTime? locked_until)
         {
             using (SqlConnection connection = OpenConnection())
@@ -169,7 +174,19 @@ namespace CinemaBooking.Data
                 command.Parameters.AddWithValue("@locked_until", locked_until.HasValue ? locked_until.Value : DBNull.Value);
                 command.Parameters.AddWithValue("@id", user_id);
 
-                return command.ExecuteNonQuery() > 0;
+                try
+                {
+                    return command.ExecuteNonQuery() > 0;
+                }
+                catch (SqlException error)
+                {
+                    if (IsRuleError(error))
+                    {
+                        return false;
+                    }
+
+                    throw;
+                }
             }
         }
 
@@ -199,6 +216,124 @@ namespace CinemaBooking.Data
                 command.Parameters.AddWithValue("@action", action);
 
                 return Convert.ToInt32(command.ExecuteScalar());
+            }
+        }
+
+        // returns true if at least one user has the role Admin
+        public bool HasAnyAdmin()
+        {
+
+
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "SELECT COUNT(*) FROM users WHERE role = @role", connection))
+            {
+                command.Parameters.AddWithValue("@role", Role.Admin.ToString());
+
+                return Convert.ToInt32(command.ExecuteScalar()) > 0;
+            }
+        }
+
+        // changes the role of a user and writes an audit row in one transaction.
+        // returns false if the user is not found, the role is not a real role, or the database refuses it
+        public bool SetRole(int user_id, Role role)
+        {
+            if (!Enum.IsDefined(role))
+            {
+                return false;
+            }
+
+            using (SqlConnection connection = OpenConnection())
+            using (SqlTransaction transaction = connection.BeginTransaction())
+            {
+                try
+                {
+                    int changed;
+
+                    using (SqlCommand command = new SqlCommand(
+                        "UPDATE users SET role = @role WHERE id = @id", connection, transaction))
+                    {
+                        command.Parameters.AddWithValue("@role", role.ToString());
+                        command.Parameters.AddWithValue("@id", user_id);
+                        changed = command.ExecuteNonQuery();
+                    }
+
+                    if (changed == 0)
+                    {
+                        transaction.Rollback();
+                        return false;
+                    }
+
+                    InsertAudit(connection, transaction, user_id, "role_changed", "role set to " + role);
+
+                    transaction.Commit();
+                    return true;
+                }
+                catch (SqlException error)
+                {
+                    transaction.Rollback();
+
+                    if (SqlErrors.IsRuleError(error))
+                    {
+                        return false;
+                    }
+
+                    throw;
+                }
+            }
+        }
+
+
+        // saves a new password hash and salt, clears the failed attempts and the lock, and writes
+        // a "password_changed" audit row (without the password or the hash) in one transaction.
+        // returns false if the user is not found, the hash or salt is empty, or the database refuses it
+        public bool UpdatePassword(int user_id, string password_hash, string salt)
+        {
+            if (string.IsNullOrWhiteSpace(password_hash) || string.IsNullOrWhiteSpace(salt))
+            {
+                return false;
+            }
+
+            using (SqlConnection connection = OpenConnection())
+            using (SqlTransaction transaction = connection.BeginTransaction())
+            {
+                try
+                {
+                    int changed;
+
+                    using (SqlCommand command = new SqlCommand(
+                        "UPDATE users SET password_hash = @password_hash, salt = @salt, " +
+                        "failed_attempts = 0, locked_until = NULL WHERE id = @id",
+                        connection, transaction))
+                    {
+                        command.Parameters.AddWithValue("@password_hash", password_hash);
+                        command.Parameters.AddWithValue("@salt", salt);
+                        command.Parameters.AddWithValue("@id", user_id);
+                        changed = command.ExecuteNonQuery();
+                    }
+
+                    if (changed == 0)
+                    {
+                        transaction.Rollback();
+                        return false;
+                    }
+
+                    InsertAudit(connection, transaction, user_id, "password_changed", "password changed");
+
+                    transaction.Commit();
+                    return true;
+                }
+                catch (SqlException error)
+                {
+                    transaction.Rollback();
+
+                    if (SqlErrors.IsRuleError(error))
+                    {
+                        return false;
+                    }
+
+                    throw;
+                }
             }
         }
     }

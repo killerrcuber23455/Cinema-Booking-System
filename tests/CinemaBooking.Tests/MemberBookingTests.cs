@@ -79,7 +79,7 @@ public class MemberBookingTests
         bool result = Member.IsValidEmail("", out string error_message);
 
         Assert.IsFalse(result);
-        Assert.AreEqual("email cant be empty and must be 100 characters or fewer", error_message);
+        Assert.AreEqual("email cannot be empty and must be 100 characters or fewer", error_message);
     }
 
     [TestMethod]

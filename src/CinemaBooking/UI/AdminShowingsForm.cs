@@ -18,6 +18,7 @@ namespace CinemaBooking.UI
         private const int LIST_HEIGHT = 330;
 
         private readonly ShowingAdminService _showing_admin_service;
+        private readonly ShowingStore _showing_store;
 
         // the role of the person using the page, the service refuses add and remove unless it is Staff or Admin
         private readonly Role _role;
@@ -29,6 +30,10 @@ namespace CinemaBooking.UI
         private readonly TextBox txtPrice = new TextBox();
         private readonly ListBox lstShowings = new ListBox();
         private readonly Label lblMessage = new Label();
+        private Button btnAdd = null!;
+
+        // true while the database call of an add runs, so the button cannot be clicked twice
+        private bool _is_busy;
 
         // the message under each box, in the same order as ShowingInput gives them
         private Label[] _box_labels = new Label[ShowingInput.BOX_COUNT];
@@ -36,10 +41,22 @@ namespace CinemaBooking.UI
         // the showings shown in the list, in the same order as the list lines
         private Showing[] _listed_showings = new Showing[0];
 
-        public AdminShowingsForm(ShowingAdminService showing_admin_service, Role role)
+        // shows a good news message as a toast in the main window
+        private readonly Action<string> _show_toast;
+
+        // the title of a film and the name of a screen from their ids, null when they are not known
+        private readonly Func<int, string?> _find_film_title;
+        private readonly Func<int, string?> _find_screen_name;
+
+        public AdminShowingsForm(ShowingAdminService showing_admin_service, ShowingStore showing_store, Role role, Action<string> show_toast,
+            Func<int, string?> find_film_title, Func<int, string?> find_screen_name)
         {
             _showing_admin_service = showing_admin_service;
+            _showing_store = showing_store;
             _role = role;
+            _show_toast = show_toast;
+            _find_film_title = find_film_title;
+            _find_screen_name = find_screen_name;
 
             BuildPage();
             FillList();
@@ -66,7 +83,7 @@ namespace CinemaBooking.UI
             _box_labels[ShowingInput.BOX_PRICE] = FormParts.AddRow(this, "Price", txtPrice, ShowingInput.BOX_PRICE);
 
             int button_top = FormParts.TopUnderRows(ShowingInput.BOX_COUNT);
-            Button btnAdd = FormParts.MakeButton("Add showing", UiTheme.ACCENT_RED);
+            btnAdd = FormParts.MakeButton("Add showing", UiTheme.ACCENT_RED);
             btnAdd.SetBounds(FormParts.PAGE_PADDING, button_top, 180, 40);
             btnAdd.Click += (sender, e) => ClickAdd();
             Controls.Add(btnAdd);
@@ -105,17 +122,19 @@ namespace CinemaBooking.UI
             for (int showing_index = 0; showing_index < _listed_showings.Length; showing_index++)
             {
                 Showing showing = _listed_showings[showing_index];
-                lstShowings.Items.Add(showing.Id
-                    + "  -  film " + showing.FilmId
-                    + ", screen " + showing.ScreenId
-                    + "  -  " + showing.StartsAt.ToString(ShowingInput.START_FORMAT, CultureInfo.InvariantCulture)
-                    + "  -  " + showing.Price.ToString("0.00", CultureInfo.InvariantCulture));
+                lstShowings.Items.Add(ShowingListLine.Describe(showing,
+                    _find_film_title(showing.FilmId), _find_screen_name(showing.ScreenId)));
             }
         }
 
-        // the boxes are checked by ShowingInput, the showing is added by ShowingAdminService, which also checks the role
-        private void ClickAdd()
+        // the boxes are checked by ShowingInput, the showing is added by ShowingStore, which also checks the role and saves it to the database
+        private async void ClickAdd()
         {
+            if (_is_busy)
+            {
+                return;
+            }
+
             lblMessage.Text = "";
 
             string[] messages = ShowingInput.CheckBoxes(txtId.Text, txtFilm.Text, txtScreen.Text,
@@ -136,16 +155,39 @@ namespace CinemaBooking.UI
                 return;
             }
 
-            if (!_showing_admin_service.AddShowing(input!.Id, input.FilmId, input.ScreenId, input.StartsAt,
-                    input.Price, _role, out error_message))
+            // the database call runs on a background thread so the window does not freeze, it must not touch any control
+            ShowingInput new_showing = input!;
+
+            _is_busy = true;
+            btnAdd.Enabled = false;
+            lblMessage.ForeColor = UiTheme.TEXT_MUTED;
+            lblMessage.Text = "Saving...";
+
+            CallResult<(bool Ok, string Error)> result = await BackgroundCall.RunAsync(() =>
             {
-                ShowError(error_message);
+                bool is_added = _showing_store.AddShowing(new_showing.Id, new_showing.FilmId, new_showing.ScreenId,
+                    new_showing.StartsAt, new_showing.Price, _role, out string add_error);
+                return (is_added, add_error);
+            });
+
+            _is_busy = false;
+            btnAdd.Enabled = true;
+
+            if (!result.IsOk)
+            {
+                ShowError(result.ErrorText);
+                return;
+            }
+
+            if (!result.Value.Ok)
+            {
+                ShowError(result.Value.Error);
                 return;
             }
 
             ClearBoxes();
             FillList();
-            ShowGood("Showing added: " + input.Id);
+            ShowGood("Showing added: " + new_showing.Id);
         }
 
         private void ClickRemove()
@@ -169,7 +211,7 @@ namespace CinemaBooking.UI
 
             string error_message;
 
-            if (!_showing_admin_service.RemoveShowing(showing.Id, _role, out error_message))
+            if (!_showing_store.RemoveShowing(showing.Id, _role, out error_message))
             {
                 ShowError(error_message);
                 return;
@@ -199,10 +241,11 @@ namespace CinemaBooking.UI
             lblMessage.Text = message.TrimEnd('\n');
         }
 
+        // a success is shown as a toast in the main window, so the red message area stays only for problems
         private void ShowGood(string message)
         {
-            lblMessage.ForeColor = UiTheme.TEXT_MUTED;
-            lblMessage.Text = message;
+            lblMessage.Text = "";
+            _show_toast(message);
         }
     }
 }

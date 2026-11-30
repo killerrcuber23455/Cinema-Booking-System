@@ -1,4 +1,4 @@
-﻿// a fake user repository that keeps users and audit rows in memory
+// a fake user repository that keeps users and audit rows in memory
 // so login can be tested without sql server (owner: shankar)
 using CinemaBooking.Data;
 using CinemaBooking.Models;
@@ -30,7 +30,7 @@ public class FakeUserRepository : IUserRepository
     // same rule as the real table: the email is trimmed and lowercase, and it must be unique
     private static string MakeEmailKey(string email)
     {
-        return email.Trim().ToLower();
+        return email.Trim().ToLowerInvariant();
     }
 
     public int SaveUser(string email, string password_hash, string salt, Role role, int? member_id)
@@ -88,5 +88,74 @@ public class FakeUserRepository : IUserRepository
     {
         AuditRows.Add(new AuditRow(user_id, action, details));
         return true;
+    }
+
+    // like the real SetRole: false if the user is not found or the role is not a real role,
+    // otherwise the role is changed and a "role_changed" audit row is written
+    public bool SetRole(int user_id, Role role)
+    {
+        if (!Enum.IsDefined(role))
+        {
+            return false;
+        }
+
+        for (int index = 0; index < _users.Count; index++)
+        {
+            if (_users[index].Id == user_id)
+            {
+                _users[index].Role = role;
+                AuditRows.Add(new AuditRow(user_id, "role_changed", role.ToString()));
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // a test sets this to true to act like the database refused the save
+    public bool FailUpdatePassword { get; set; }
+
+    // like the real UpdatePassword: false if the hash or salt is empty or the user is not found,
+    // otherwise the new hash and salt are saved, the failed attempts and the lock are cleared,
+    // and a "password_changed" audit row is written (without the password or the hash)
+    public bool UpdatePassword(int user_id, string password_hash, string salt)
+    {
+        if (FailUpdatePassword)
+        {
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(password_hash) || string.IsNullOrWhiteSpace(salt))
+        {
+            return false;
+        }
+
+        for (int index = 0; index < _users.Count; index++)
+        {
+            if (_users[index].Id == user_id)
+            {
+                _users[index].PasswordHash = password_hash;
+                _users[index].Salt = salt;
+                _users[index].FailedAttempts = 0;
+                _users[index].LockedUntil = null;
+                AuditRows.Add(new AuditRow(user_id, "password_changed", "password changed"));
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public bool HasAnyAdmin()
+    {
+        for (int index = 0; index < _users.Count; index++)
+        {
+            if (_users[index].Role == Role.Admin)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

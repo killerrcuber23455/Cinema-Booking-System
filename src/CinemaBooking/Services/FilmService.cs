@@ -4,6 +4,7 @@ using System.IO;
 using CinemaBooking.Data;
 using CinemaBooking.DataStructures;
 using CinemaBooking.Models;
+using CinemaBooking.Algorithms;
 
 namespace CinemaBooking.Services
 {
@@ -11,6 +12,13 @@ namespace CinemaBooking.Services
     {
         //each film is stored by its id in the hashtable
         private HashTable<int, Film> _films;
+
+        // the films sorted by title, built when the first exact find needs it and then reused (card 443)
+        // it is thrown away when a film is added or removed, and it is also built again when the table has a different
+        // number of films than the copy, for example after the start-up load that fills the table without AddFilm
+        private Film[]? _sorted_by_title;
+        private int _sorted_build_count;
+        private readonly object _sorted_lock = new object();
 
         //uses the table it is given so everyone shares the same films
         public FilmService(HashTable<int, Film> films)
@@ -50,6 +58,8 @@ namespace CinemaBooking.Services
                 return false;
             }
 
+            ForgetSortedCopy();
+
             error_message = "";
             return true;
         }
@@ -69,8 +79,17 @@ namespace CinemaBooking.Services
                 error_message = "No film with id " + film_id + " was found";
                 return false;
             }
+
+            ForgetSortedCopy();
             error_message = "";
             return true;
+        }
+
+        //finds one film by its id straight in the hash table, null if there is no such film
+        //the hash table is keyed by id, so this is one lookup and not a walk through every film
+        public Film? FindById(int film_id)
+        {
+            return _films.Find(film_id);
         }
 
         //search by title, partial and any case
@@ -163,39 +182,63 @@ namespace CinemaBooking.Services
             return genres.ListAll();
         }
 
-        //loads films from the file the user picked, so the file name is never written in the code (added by divyesh for card 347)
-        //returns false with a plain reason if the file cannot be read
-        public bool LoadFromFile(string file_path, out string message)
+        // returns all films sorted by "title", "year" or "rating" (merge sort, stable)
+        public Film[] SortFilms(string sort_by)
         {
-            if (string.IsNullOrWhiteSpace(file_path))
+            Film[] all_films = _films.ListAll();
+
+            return SortHelper.MergeSort(all_films, sort_by);
+        }
+
+        // how many times the sorted copy of the films has been built, so the tests can see that it is built once and reused
+        public int SortedCopyBuildCount
+        {
+            get
             {
-                message = "no film file was chosen";
-                return false;
+                lock (_sorted_lock)
+                {
+                    return _sorted_build_count;
+                }
+            }
+        }
+
+        // the next exact find builds the sorted copy again
+        private void ForgetSortedCopy()
+        {
+            lock (_sorted_lock)
+            {
+                _sorted_by_title = null;
+            }
+        }
+
+        // the sorted copy: built once with the merge sort, then reused until the films change
+        private Film[] GetSortedByTitle()
+        {
+            lock (_sorted_lock)
+            {
+                if (_sorted_by_title == null || _sorted_by_title.Length != _films.Count)
+                {
+                    _sorted_by_title = SortHelper.MergeSort(_films.ListAll(), "title");
+                    _sorted_build_count++;
+                }
+
+                return _sorted_by_title;
+            }
+        }
+
+        // finds one film by its exact title, any case, using binary search on the sorted copy. null if not found
+        // the sort is done once and reused, so each find is O(log n) and only the first one pays the O(n log n) sort
+        public Film? FindByExactTitle(string title)
+        {
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                return null;
             }
 
-            try
-            {
-                FileLoader file_loader = new FileLoader(file_path);
-                (int loaded, int skipped) = file_loader.LoadFilms(_films);
-                message = "loaded " + loaded + " films, skipped " + skipped + " rows from " + Path.GetFileName(file_path);
-                return true;
-            }
-            catch (FileNotFoundException)
-            {
-                message = "the film file was not found: " + Path.GetFileName(file_path);
-                return false;
-            }
-            catch (IOException)
-            {
-                //the file is open in another program, for example excel
-                message = "the film file could not be read, close it in other programs and try again";
-                return false;
-            }
-            catch (UnauthorizedAccessException)
-            {
-                message = "you do not have permission to read this film file";
-                return false;
-            }
+            Film[] sorted_films = GetSortedByTitle();
+            int index = SortHelper.BinarySearch(sorted_films, title.Trim());
+
+            return index == -1 ? null : sorted_films[index];
         }
     }
 }

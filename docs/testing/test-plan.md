@@ -366,7 +366,7 @@ Written first, before the CancelBooking rules were right. They run on the TEST d
 | CANCEL-11 | Integration | Automatic | Cancel booking | Cancelling twice | TEST database (CinemaBookingTest) with film 1, showing 1 and a member; the booking is Confirmed | The same cancel a second time | Booking stays Cancelled, points unchanged by the second call | Second one refused, a message | Second cancel refused: false with a message | Pass | 2026-11-18 | Akilesh | - |
 | CANCEL-12 | Integration | Automatic | Cancel booking | Seats are free again | TEST database (CinemaBookingTest) with film 1, showing 1 and a member; the booking is Confirmed | Book B11, then cancel it | Seat B11 free in the seat grid, no seat rows left for the booking | Seat grid free and no seats saved | Seat B11 free in the seat grid, 0 seats saved for the booking | Pass | 2026-11-18 | Akilesh | - |
 | CANCEL-13 | Integration | Automatic | Cancel booking | Points maths: 80 points, earned 10, used 0 | TEST database (CinemaBookingTest) with film 1, showing 1 and a member; the booking is Confirmed | Member 80 points and 80 lifetime points, booking earned 10 | Points 70, lifetime points 70 | Points are exactly 70, lifetime 70 | Points = 70 | Pass | 2026-11-19 | Akilesh | BUG-02 |
-| CANCEL-14 | Integration | Automatic | Cancel booking | Points used come back | TEST database (CinemaBookingTest) with film 1, showing 1 and a member; the booking is Confirmed | Member 80 points and 100 lifetime points, booking earned 10 and used 20 | Points 90, lifetime points 90 | Points are 90 (80 - 10 + 20), lifetime 90 (100 - 10) | Points = 90, lifetime points = 90 | Pass | 2026-11-22 | Akilesh | BUG-02 |
+| CANCEL-14 | Integration | Automatic | Cancel booking | Points used come back | TEST database (CinemaBookingTest) with film 1, showing 1 and a member; the booking is Confirmed | Member 80 points and 100 lifetime points, booking earned 10 and used 20 | Points 90, lifetime points 90 | Points are 90 (80 - 10 + 20), lifetime 90 (100 - 10) | Run 2026-11-19: Points = 80 (expected 90), Fail. Retest 2026-11-22: points 90, lifetime 90, Pass. The first failure was a test data error: lifetime points must stay at or above points, so the database refused the update (code 7e892a2, test 9757882) | Pass | 2026-11-22 | Akilesh | BUG-02 |
 | CANCEL-15 | Integration | Automatic | Cancel booking | Points never go below 0 | TEST database (CinemaBookingTest) with film 1, showing 1 and a member; the booking is Confirmed | Member 5 points and 5 lifetime, booking earned 10 | Points 0, lifetime points 0 | Points 0 and lifetime 0, never negative | Points = 0, not below zero | Pass | 2026-11-19 | Akilesh | BUG-02 |
 | CANCEL-16 | Integration | Automatic | Cancel booking | Tier is worked out again after a cancel | TEST database (CinemaBookingTest) with film 1, showing 1 and a member; the booking is Confirmed | Silver member, 105 lifetime points, booking earned 10 | Lifetime points 95, tier Standard | Tier goes back to Standard | Lifetime points 95, tier Standard | Pass | 2026-11-18 | Akilesh | - |
 | CANCEL-17 | Integration | Automatic | Cancel booking | Points cannot be saved | TEST database (CinemaBookingTest) with film 1, showing 1 and a member; the booking is Confirmed | Member with 100 points and 100 lifetime points, booking earned 10 and used 50, cancelled by Admin | Booking status Cancelled | true with the message: the booking was cancelled but the points could not be updated, please tell staff | Returned true with the message: the booking was cancelled but the points could not be updated, please tell staff | Pass | 2026-11-19 | Akilesh | BUG-03 |
@@ -563,7 +563,7 @@ Divyesh's tests for the ShowingAdminService. File: `ShowingAdminServiceTests.cs`
 
 ### Merge sort and binary search (card 423, red first)
 
-Written before the code (card 424, Kushal). File: `tests/CinemaBooking.Tests/SortHelperTests.cs`, 20 test methods that run as 22 tests (BSRCH-04 has 3 inputs). They run on the stub in `Algorithms/SortHelper.cs`. The red run on 22 Nov 2026 (commit 399fec1) gave 22 tests, 8 passed, 14 failed. Green run on 2026-11-29 on `dev` (Kushal's code, card 424): 22 tests, 22 passed, 0 failed, 0 skipped, screenshot `docs/testing/screenshots/423-sort-search-green.png`. Screenshot: `docs/testing/screenshots/sorthelper-red.png`.
+Written before the code (card 424, Kushal). File: `tests/CinemaBooking.Tests/SortHelperTests.cs`, 20 test methods that run as 22 tests (BSRCH-04 has 3 inputs). They run on the stub in `Algorithms/SortHelper.cs`. The red run on 22 Nov 2026 (commit 399fec1) gave 22 tests, 8 passed, 14 failed. Green run on 2026-11-29 on `dev` (Kushal's code, card 424): 22 tests, 22 passed, 0 failed, 0 skipped, screenshot `docs/testing/screenshots/sorthelper-green.png`. Screenshot: `docs/testing/screenshots/sorthelper-red.png`.
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -973,6 +973,33 @@ Retest after a bug fix: HASH-15 (BUG-04) failed on 12 Nov on the old `FilmHashTa
 
 In the code: every row marked Boundary/negative above (empty tables, missing IDs and emails, the same ID or email twice, negative ID, the 75% resize line, seats outside the grid, bad seat codes, a full grid, empty lists, null, very long text, a missing showing, a taken seat through the service). In the Database class: the DB rows in section 7 (not run, wait for the test database). In the windows: the hand tests in section 9 (cards 363 and 364).
 
+### AI client tests (card 372, Shankar)
+
+Written first (red), then the code (green). AICLIENT-01 to 13 and 20 are in AiClientTests.cs and use FakeHttpHandler, our own fake handler, so no real API, no real key and no network are used. AICLIENT-15 to 19 are in AppConfigAiTests.cs and use a temporary json file, never the real appsettings.json. AICLIENT-14 is the one manual call to the real API. They test the HTTP side under the agent; the agent loop tests are AGENT-01 to 22 (card 375).
+
+| Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| AICLIENT-01 | Black-box | Automatic | AI client | A good reply returns the text | AiClient with a fake handler (no network); fake answers 200 with a chat reply | Key "test-secret-123", one user message "what is on tonight?"; reply content "Dune is on at 18:00" | No data stored or changed | IsOk true, Text "Dune is on at 18:00" | IsOk true, Text "Dune is on at 18:00" | Pass | 2026-11-28 | Shankar | - |
+| AICLIENT-02 | Boundary/negative | Automatic | AI client | A blank key is refused before sending | AiClient with a fake handler that counts its calls | Key "  " (spaces only) | Fake call count stays 0 | "the AI assistant is off: no API key in appsettings.json", nothing sent | Message as expected, call count 0 | Pass | 2026-11-28 | Shankar | - |
+| AICLIENT-03 | Boundary/negative | Automatic | AI client | The placeholder key is refused before sending | AiClient with a fake handler that counts its calls | Key "FAKE-API-KEY-REPLACE-ME" (the value in appsettings.example.json) | Fake call count stays 0 | Same no-key message, nothing sent | Message as expected, call count 0 | Pass | 2026-11-28 | Shankar | - |
+| AICLIENT-04 | Security | Automatic | AI client | The key is sent in the Authorization header | AiClient with a fake handler that keeps the last request | Key "test-secret-123" | No data stored or changed | Header scheme "Bearer", value "test-secret-123" | Bearer, test-secret-123 | Pass | 2026-11-28 | Shankar | - |
+| AICLIENT-05 | Boundary/negative | Automatic | AI client | Server error status gives the real number | Fake handler answers status 500 with an empty body | Status 500 | No data stored or changed | IsOk false, "the AI service returned an error (status 500)" | Message as expected | Pass | 2026-11-28 | Shankar | - |
+| AICLIENT-06 | Boundary/negative | Automatic | AI client | Rate limit gives the busy message | Fake handler answers status 429 | Status 429 | No data stored or changed | "the AI is busy, please wait a minute and try again" | Message as expected | Pass | 2026-11-28 | Shankar | - |
+| AICLIENT-07 | Boundary/negative | Automatic | AI client | Timeout gives a clear message | Fake handler throws TaskCanceledException at once (like the 20 second limit running out); the caller did not cancel | No cancel | No data stored or changed | "the AI did not answer within 20 seconds, please try again", no crash | Message as expected | Pass | 2026-11-28 | Shankar | - |
+| AICLIENT-08 | Boundary/negative | Automatic | AI client | No network gives a clear message | Fake handler throws HttpRequestException | Error text "no such host" | No data stored or changed | "the AI could not be reached, check the internet connection", no crash | Message as expected | Pass | 2026-11-28 | Shankar | - |
+| AICLIENT-09 | Boundary/negative | Automatic | AI client | Empty reply body | Fake handler answers 200 with an empty body | Body "" | No data stored or changed | "the AI sent an answer we could not read" | Message as expected | Pass | 2026-11-28 | Shankar | - |
+| AICLIENT-10 | Boundary/negative | Automatic | AI client | Reply that is not valid JSON | Fake handler answers 200 with broken JSON | Body "{not json" | No data stored or changed | "the AI sent an answer we could not read", no crash | Message as expected | Pass | 2026-11-28 | Shankar | - |
+| AICLIENT-11 | Boundary/negative | Automatic | AI client | Valid JSON without the reply part | Fake handler answers 200 with JSON that has no choices | Body {"id":"abc"} | No data stored or changed | "the AI sent an answer we could not read" | Message as expected | Pass | 2026-11-28 | Shankar | - |
+| AICLIENT-12 | Security | Automatic | AI client | No error message ever contains the key | Five fake handlers, each with the key inside what it sends back: 401 body, 429 body, timeout text, network error text, broken JSON | Key "test-secret-123" | No data stored or changed | Every reply fails and no ErrorMessage contains the key | No message contains the key. Guard test: it also passed on the stub (red run) because the stub message had no key | Pass | 2026-11-28 | Shankar | - |
+| AICLIENT-13 | White-box | Automatic | AI client | The user cancels | Fake handler answers 200; the cancel token is cancelled before the call (like pressing Cancel) | Cancelled token | No data stored or changed | "the request was stopped" | Message as expected | Pass | 2026-11-28 | Shankar | - |
+| AICLIENT-14 | System | Manual | AI client | One real call returns an answer | Shankar's own Groq key, Endpoint https://api.groq.com/openai/v1/chat/completions and Model openai/gpt-oss-120b in his git-ignored appsettings.json; internet on; run once from a temporary test that was deleted afterwards | One user message "say hello in five words" | Key not in any committed file | A short text reply comes back from Groq, IsOk true | IsOk true, Groq replied "Hello and welcome, my friend!" in 854 ms. Earlier tries gave clear messages, no crash: status 405 (Endpoint still the example) and status 404 (llama-3.3-70b-versatile is enterprise-only now) | Pass | 2026-11-29 | Shankar | - |
+| AICLIENT-15 | White-box | Automatic | AI client / Config | GetAiSettings reads the Ai section | Temporary appsettings file with a full Ai section | ApiKey "test-key", Endpoint "https://example.com/ai", Model "test-model" | Temporary file deleted after the test | All three values read exactly | All three read | Pass | 2026-11-29 | Shankar | - |
+| AICLIENT-16 | Boundary/negative | Automatic | AI client / Config | No Ai section in the file | Temporary file with ConnectionStrings only | No Ai section | Temporary file deleted after the test | Endpoint, Model and ApiKey all "" (the AI is off, the app keeps working), no exception | All "" | Pass | 2026-11-29 | Shankar | - |
+| AICLIENT-17 | Boundary/negative | Automatic | AI client / Config | Ai values that are not text | Temporary file with the Ai section holding a number, true and null | ApiKey 123, Endpoint true, Model null | Temporary file deleted after the test | All three "", no exception | All "" | Pass | 2026-11-29 | Shankar | - |
+| AICLIENT-18 | Boundary/negative | Automatic | AI client / Config | The settings file is missing | A file path that does not exist | No file | No file created | FileNotFoundException, the same as GetConnectionString | FileNotFoundException | Pass | 2026-11-29 | Shankar | - |
+| AICLIENT-19 | Regression | Automatic | AI client / Config | GetConnectionString still works with an Ai section | Temporary file with ConnectionStrings and a full Ai section | CinemaDb "Server=test;Database=CinemaBookingTest;" | Temporary file deleted after the test | The connection string is read unchanged | Read unchanged. Guard test: it also passed on the stub (red run) because GetConnectionString was not touched | Pass | 2026-11-29 | Shankar | - |
+| AICLIENT-20 | Boundary/negative | Automatic | AI client | A blank or invalid Endpoint is refused before sending | AiClient with a good key and a fake handler that counts its calls | Endpoints "", "   ", "not a web address", "ftp://example.com/ai" | Fake call count stays 0 | "the AI assistant is off: no valid Endpoint in appsettings.json", nothing sent, no crash | Message as expected, call count 0. The red run showed the bug: InvalidOperationException ("an invalid request URI was provided") escaped AiClient | Pass | 2026-11-29 | Shankar | - |
+
 ### AI agent tests (card 375, red first)
 
 Planned from section 6 of `docs/design/ai-agent.md` (card 371, Shankar). They use our own FakeAiClient and never call the real API, and no mock library. Nothing is run yet: IAiClient comes with card 372, so the tests are written after it is pushed, red first. Planned file: `AgentTests.cs`. AGENT-43 to AGENT-45 are kept from my first draft.
@@ -1027,22 +1054,22 @@ Planned from section 6 of `docs/design/ai-agent.md` (card 371, Shankar). They us
 
 ## 3. Summary
 
-Worked out on 29 Nov 2026. Update it after every run. It counts every row of the test-case table, including the data-side rows. The manual journeys J1 to J6 are steps, not rows, and are not counted.
+Worked out on 30 Nov 2026. Update it after every run. It counts every row of the test-case table, including the data-side rows. The manual journeys J1 to J6 are steps, not rows, and are not counted.
 
 | Item | Count |
 |---|---|
-| Tests of type White-box | 183 |
-| Tests of type Black-box | 50 |
+| Tests of type White-box | 185 |
+| Tests of type Black-box | 51 |
 | Tests of type Integration | 85 |
-| Tests of type System | 15 |
-| Tests of type Regression | 2 |
+| Tests of type System | 16 |
+| Tests of type Regression | 3 |
 | Tests of type Performance | 19 |
-| Tests of type Security | 54 |
-| Tests of type Boundary/negative | 187 |
-| Automatic tests | 571 |
-| Manual tests | 24 |
-| Total tests | 595 |
-| Passed | 379 |
+| Tests of type Security | 56 |
+| Tests of type Boundary/negative | 200 |
+| Automatic tests | 590 |
+| Manual tests | 25 |
+| Total tests | 615 |
+| Passed | 399 |
 | Failed | 0 |
 | Not run | 216 |
 | Of the Not run: Not applicable (LOGIN-16 to LOGIN-24, role choice at sign-in not built) | 9 |
