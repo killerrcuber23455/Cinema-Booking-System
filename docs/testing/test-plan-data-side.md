@@ -2,7 +2,7 @@
 
 Author: Irwin Chinathoo (Tester 2)
 Card: 354 (AB#354), data-side section for Akilesh to merge into `test-plan.md`
-Status: draft 10, 27 Nov 2026. Added the commit and test database for every run, and the runs on other branches (446, 444, 443, 405 on `feature/kushal`; 447 on `feature/shankar`). Draft 9, 26 Nov 2026: Card 425 added (section 11): 14 sort and search timing tests, all pass with Kushal's merge sort and binary search (card 424). The old section 11 (card 418 and summary) is now section 12. Card 337 (section 8): 15 integration runs on CinemaBookingTestDb, 11 passed, 4 failed with real bugs BUG-05 to BUG-08 (fixed by Kushal in card 318; retested on 26 Nov 2026 after cherry-picking 318: 15 passed, bugs closed).
+Status: draft 11, 1 Dec 2026. Added the full-suite runs after the merge with dev (1248) and at the start of Sprint 4 (1256). Draft 10, 27 Nov 2026: Added the commit and test database for every run, and the runs on other branches (446, 444, 443, 405 on `feature/kushal`; 447 on `feature/shankar`). Draft 9, 26 Nov 2026: Card 425 added (section 11): 14 sort and search timing tests, all pass with Kushal's merge sort and binary search (card 424). The old section 11 (card 418 and summary) is now section 12. Card 337 (section 8): 15 integration runs on CinemaBookingTestDb, 11 passed, 4 failed with real bugs BUG-05 to BUG-08 (fixed by Kushal in card 318; retested on 26 Nov 2026 after cherry-picking 318: 15 passed, bugs closed).
 
 This section covers Kushal's code: our own hash tables and linked list, the seat grid, search, the file loader and the database. All tables use the columns agreed on 18 Nov: Test ID, Test type, Mode, Area, What is tested, Preconditions, Test data, Post-conditions, Expected result, Actual result, Pass/Fail, Executed date, Tester, Bug ID. Rows that cannot run yet say why in Actual result and are marked Not run.
 
@@ -342,6 +342,8 @@ MSTest file: `tests/CinemaBooking.Tests/PerformanceSecurityTests.cs`. These run 
 | 23 Nov 2026 | Added sort and search timing tests (425), red step | Test Explorer, Run All | SortPerformanceTests fail on purpose (sort helper still stubs) |
 | 26 Nov 2026 | Cherry-picked Kushal's merge sort and binary search (424, `59dd5ee`), 425 green | Test Explorer, Run All | 310 tests, 306 passed, 4 failed (the same BUG-05 to BUG-08 rows; Kushal's fix in 318 is not on this branch yet) |
 | 26 Nov 2026 | Cherry-picked Kushal's 318 fix (`116ebf6`, `e637a18`), retest of BUG-05 to BUG-08 | Test Explorer, Run All on `feature/irwin` at `a1d752a`, CINEMA_TEST_DB set to CinemaBookingTestDb | 310 tests, 310 passed, 0 failed, 0 skipped |
+| 1 Dec 2026 | Merged dev (`d048292`) into this branch: all of Kushal's, Shankar's and Divyesh's Sprint 3 work plus my test files | Test Explorer, Run All on `feature/irwin` at merge `6a992bd`, CINEMA_TEST_DB set to CinemaBookingTestDb | 1248 tests, 1248 passed, 0 failed, 0 skipped |
+| 1 Dec 2026 | Start of Sprint 4: branch brought level with dev | Test Explorer, Run All on `feature/irwin` at `84bb593` (same as dev), CINEMA_TEST_DB set to CinemaBookingTestDb | 1256 tests, 1256 passed, 0 failed, 0 skipped |
 
 ### Runs on other branches (not this branch)
 
