@@ -30,7 +30,8 @@ namespace CinemaBooking.Data
         // updates points and tier, false if the member is not found
         bool UpdateMemberPoints(int member_id, int points, int lifetime_points, Tier tier);
 
-        // saves the booking and its seats in one transaction, -1 if a seat is taken
+        // saves the booking and its seats in one transaction, -1 if a seat is taken.
+        // a member booking also adds its points in the same transaction
         int SaveBooking(Booking booking);
 
         // true if the booking reference is already used

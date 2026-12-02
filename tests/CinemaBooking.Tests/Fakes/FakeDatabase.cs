@@ -231,6 +231,12 @@ public class FakeDatabase : IDatabase
             _booked_seats.Add(SeatKey(booking.ShowingId, booking.Seats[index]), booking.Reference);
         }
 
+        // a member booking moves the points in the same step, like the real transaction
+        if (booking.MemberId.HasValue)
+        {
+            ChangeMemberPoints(booking.MemberId.Value, booking.PointsEarned - booking.PointsUsed, booking.PointsEarned);
+        }
+
         return new_id;
     }
 
@@ -290,6 +296,12 @@ public class FakeDatabase : IDatabase
         for (int index = 0; index < booking.Seats.Length; index++)
         {
             _booked_seats.Remove(SeatKey(booking.ShowingId, booking.Seats[index]));
+        }
+
+        // a member booking gives the points back in the same step, never below 0
+        if (booking.MemberId.HasValue)
+        {
+            ChangeMemberPoints(booking.MemberId.Value, booking.PointsUsed - booking.PointsEarned, -booking.PointsEarned);
         }
 
         return true;
@@ -482,6 +494,20 @@ public class FakeDatabase : IDatabase
         }
 
         return null;
+    }
+
+    // changes a member's points the way the real database does: relative to what is stored, never below 0
+    private void ChangeMemberPoints(int member_id, int points_change, int lifetime_change)
+    {
+        Member? member = FindMemberById(member_id);
+        if (member == null)
+        {
+            return;
+        }
+
+        member.Points = Math.Max(0, member.Points + points_change);
+        member.LifetimePoints = Math.Max(0, member.LifetimePoints + lifetime_change);
+        member.Tier = CinemaBooking.Services.LoyaltyService.TierForLifetimePoints(member.LifetimePoints);
     }
 
     // looks through the bookings for one reference
