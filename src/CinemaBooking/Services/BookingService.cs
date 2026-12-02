@@ -332,15 +332,7 @@ namespace CinemaBooking.Services
         //looks for one member by id, null if there is none
         private Member? FindMember(int member_id)
         {
-            Member[] members = _database.GetAllMembers();
-            for (int index = 0; index < members.Length; index++)
-            {
-                if (members[index].Id == member_id)
-                {
-                    return members[index];
-                }
-            }
-            return null;
+            return _database.GetMemberById(member_id);
         }
 
         //all roles can book

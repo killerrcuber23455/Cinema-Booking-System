@@ -296,10 +296,34 @@ namespace CinemaBooking.Data
             return Trim(members, count);
         }
 
-        // returns one member by id, null if there is none (stub for card 463, the real query comes next)
+        // returns one member by id, null if there is none
         public Member? GetMemberById(int member_id)
         {
-            return null;
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "SELECT id, name, email, phone, tier, points, lifetime_points, joined_at FROM members WHERE id = @id",
+                connection))
+            {
+                command.Parameters.AddWithValue("@id", member_id);
+
+                using (SqlDataReader reader = command.ExecuteReader())
+                {
+                    if (!reader.Read())
+                    {
+                        return null;
+                    }
+
+                    return new Member(
+                        reader.GetInt32(0),
+                        reader.GetString(1),
+                        reader.GetString(2),
+                        reader.GetString(3),
+                        ReadTier(reader.GetString(4)),
+                        reader.GetInt32(5),
+                        reader.GetInt32(6),
+                        reader.GetDateTime(7));
+                }
+            }
         }
 
         // updates a member's points, lifetime points and tier. returns true if the member was found.

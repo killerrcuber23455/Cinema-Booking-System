@@ -177,10 +177,16 @@ public class FakeDatabase : IDatabase
         return copies;
     }
 
-    // returns one member by id (stub for card 463)
+    // returns a copy of one member by id, null if there is none
     public Member? GetMemberById(int member_id)
     {
-        return null;
+        Member? stored = FindMemberById(member_id);
+        if (stored == null)
+        {
+            return null;
+        }
+
+        return CopyMember(stored, stored.Id);
     }
 
     // changes a member's points and tier, false if the member id is not found
