@@ -54,6 +54,8 @@ public class FakeDatabase : IDatabase
     public bool ThrowOnSaveShowing { get; set; }
     public bool ThrowOnDeleteShowing { get; set; }
     public bool ThrowOnLoadBookings { get; set; }
+    // counts the calls to GetAllMembers, so a test can see that one member is not found by loading all of them
+    public int GetAllMembersCalls { get; private set; }
 
     // the real Database.SaveFilm: false if the id is already used
     public bool SaveFilm(Film film)
@@ -163,6 +165,7 @@ public class FakeDatabase : IDatabase
     // returns copies of every member, like rows read fresh from the database
     public Member[] GetAllMembers()
     {
+        GetAllMembersCalls++;
         Member[] stored = _members.ListAll();
         Member[] copies = new Member[stored.Length];
 
@@ -172,6 +175,12 @@ public class FakeDatabase : IDatabase
         }
 
         return copies;
+    }
+
+    // returns one member by id (stub for card 463)
+    public Member? GetMemberById(int member_id)
+    {
+        return null;
     }
 
     // changes a member's points and tier, false if the member id is not found

@@ -296,6 +296,12 @@ namespace CinemaBooking.Data
             return Trim(members, count);
         }
 
+        // returns one member by id, null if there is none (stub for card 463, the real query comes next)
+        public Member? GetMemberById(int member_id)
+        {
+            return null;
+        }
+
         // updates a member's points, lifetime points and tier. returns true if the member was found.
         public bool UpdateMemberPoints(int member_id, int points, int lifetime_points, Tier tier)
         {
