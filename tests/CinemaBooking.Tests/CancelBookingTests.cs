@@ -44,7 +44,7 @@ public class CancelBookingTests
         // TEST database first. both calls return false if the row is already there from an earlier run
         _database.SaveFilm(new Film(1, "Test Film", "Drama", 2024, 100, 12, "a test film", "test.jpg"));
         _database.SaveShowing(new Showing(SHOWING_ID, 1, 1, DateTime.Now.AddDays(1), 250m, new SeatGrid(8, 12)));
-        return new BookingService(_database, _showings);
+        return new BookingService(_database, _showings, () => new DateTime(2026, 11, 22, 12, 0, 0));
     }
 
     // frees the seats of every booking the test made, so a rerun never meets a taken seat

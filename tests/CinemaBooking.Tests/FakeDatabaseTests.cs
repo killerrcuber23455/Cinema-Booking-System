@@ -342,7 +342,7 @@ public class FakeDatabaseTests
         fake_database.SaveShowing(MakeShowing(1, 1, new DateTime(2026, 12, 1, 20, 30, 0)));
         ShowingTable showing_table = new ShowingTable();
         fake_database.LoadShowings(showing_table);
-        BookingService service = new BookingService(fake_database, showing_table);
+        BookingService service = new BookingService(fake_database, showing_table, () => new DateTime(2026, 11, 22, 12, 0, 0));
 
         // act: a guest books C5 and C6
         bool is_booked = service.BookSeats(Role.Guest, null, "Kevin", "kevin@mail.com", "5712 3456",
