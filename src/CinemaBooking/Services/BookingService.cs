@@ -239,8 +239,20 @@ namespace CinemaBooking.Services
                 }
             }
 
+            //the booking and the member's points change in one transaction, so if the database fails nothing was changed
+            bool is_cancelled;
+            try
+            {
+                is_cancelled = _database.CancelBooking(booking.Id);
+            }
+            catch
+            {
+                error_message = "the booking could not be cancelled, please try again";
+                return false;
+            }
+
             //the database is the real guard against cancelling twice, false means already cancelled
-            if (!_database.CancelBooking(booking.Id))
+            if (!is_cancelled)
             {
                 error_message = "this booking is already cancelled";
                 return false;
