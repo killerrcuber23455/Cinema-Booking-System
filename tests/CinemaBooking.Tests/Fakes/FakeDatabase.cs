@@ -54,6 +54,7 @@ public class FakeDatabase : IDatabase
     public bool ThrowOnSaveShowing { get; set; }
     public bool ThrowOnDeleteShowing { get; set; }
     public bool ThrowOnLoadBookings { get; set; }
+    public bool ThrowOnCancelBooking { get; set; }
     // counts the calls to GetAllMembers, so a test can see that one member is not found by loading all of them
     public int GetAllMembersCalls { get; private set; }
     // counts the calls to UpdateMemberPoints, so a test can see the booking path no longer uses it
@@ -284,6 +285,11 @@ public class FakeDatabase : IDatabase
     // cancels a booking and frees its seats, false if it does not exist or is already cancelled
     public bool CancelBooking(int booking_id)
     {
+        if (ThrowOnCancelBooking)
+        {
+            throw new InvalidOperationException("database is down");
+        }
+
         Booking? booking = _bookings.Find(booking_id);
         if (booking == null || booking.Status != BookingStatus.Confirmed)
         {

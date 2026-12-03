@@ -159,4 +159,21 @@ public class BookingPointsTransactionTests
         Assert.AreEqual(0, ReadMember().LifetimePoints);
         Assert.AreEqual(0, _database.UpdateMemberPointsCalls);
     }
-}
+
+    [TestMethod]
+    public void CancelBooking_DatabaseFails_ReturnsFalseWithAMessageAndChangesNothing()
+    {
+        _booking_service.BookSeats(Role.Customer, _member_id, "", "", "", SHOWING_ID,
+            new string[] { "C5" }, 0, out Booking? booking, out string book_error);
+        Assert.IsNotNull(booking, book_error);
+        int points_before = ReadMember().Points;
+        _database.ThrowOnCancelBooking = true;
+
+        bool is_cancelled = _booking_service.CancelBooking(Role.Customer, _member_id, "", booking!.Reference,
+            out string cancel_error);
+
+        Assert.IsFalse(is_cancelled);
+        Assert.AreEqual("the booking could not be cancelled, please try again", cancel_error);
+        Assert.AreEqual(points_before, ReadMember().Points);
+        Assert.AreEqual(BookingStatus.Confirmed, _database.FindBooking(booking.Reference)!.Status);
+    }}

@@ -372,10 +372,10 @@ public class CancelBookingTests
         // and the members table refuses points above lifetime points, so the whole cancel must be undone
         _database!.UpdateMemberPoints(member_id, 60, 60, Tier.Standard);
 
-        Assert.ThrowsExactly<Microsoft.Data.SqlClient.SqlException>(() =>
-        {
-            service.CancelBooking(Role.Admin, null, "", booking.Reference, out _);
-        });
+        bool result = service.CancelBooking(Role.Admin, null, "", booking.Reference, out string error_message);
+
+        Assert.IsFalse(result);
+        Assert.AreEqual("the booking could not be cancelled, please try again", error_message);
 
         Assert.AreEqual(BookingStatus.Confirmed, _database.FindBooking(booking.Reference)!.Status);
         Member member = GetMember(member_id);
