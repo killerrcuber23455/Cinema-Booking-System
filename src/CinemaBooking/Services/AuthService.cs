@@ -335,6 +335,13 @@ namespace CinemaBooking.Services
             return true;
         }
 
+        // card 455: an admin changes the role of another user (stub for the red run)
+        public bool ChangeRole(Role acting_role, string acting_email, string target_email, Role new_role, out string error_message)
+        {
+            error_message = "";
+            return false;
+        }
+
         // card 447: lets a signed-in user change their own password
         // a wrong current password counts as a failed login (same counter and lock as Login)
         public bool ChangePassword(Role acting_role, string acting_email, string old_password,
