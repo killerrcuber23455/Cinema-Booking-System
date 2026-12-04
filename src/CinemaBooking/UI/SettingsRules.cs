@@ -43,7 +43,8 @@ namespace CinemaBooking.UI
                 case Role.Admin:
                     return new SettingsSection[]
                     {
-                        SettingsSection.Account, SettingsSection.Password, SettingsSection.AddAccount, SettingsSection.SignOut
+                        SettingsSection.Account, SettingsSection.Password, SettingsSection.AddAccount,
+                        SettingsSection.ChangeRole, SettingsSection.SignOut
                     };
                 default:
                     return new SettingsSection[0];
@@ -56,10 +57,10 @@ namespace CinemaBooking.UI
             return role == Role.Admin;
         }
 
-        // only an admin may change the role of another account (card 506, stub: the real rule comes in the green commit)
+        // only an admin may change the role of another account
         public static bool CanChangeRoles(Role role)
         {
-            return false;
+            return role == Role.Admin;
         }
 
         // the words over a part of the page
@@ -75,6 +76,8 @@ namespace CinemaBooking.UI
                     return "My bookings";
                 case SettingsSection.AddAccount:
                     return "Add an account";
+                case SettingsSection.ChangeRole:
+                    return "Change a role";
                 default:
                     return "Sign out";
             }
