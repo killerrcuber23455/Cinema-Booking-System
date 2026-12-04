@@ -1,12 +1,10 @@
 # Test plan: data side
 
-Author: Irwin Chinathoo (Tester 2)
-Card: 354 (AB#354), data-side section for Akilesh to merge into `test-plan.md`
-Status: draft 11, 1 Dec 2026. Added the full-suite runs after the merge with dev (1248) and at the start of Sprint 4 (1256). Draft 10, 27 Nov 2026: Added the commit and test database for every run, and the runs on other branches (446, 444, 443, 405 on `feature/kushal`; 447 on `feature/shankar`). Draft 9, 26 Nov 2026: Card 425 added (section 11): 14 sort and search timing tests, all pass with Kushal's merge sort and binary search (card 424). The old section 11 (card 418 and summary) is now section 12. Card 337 (section 8): 15 integration runs on CinemaBookingTestDb, 11 passed, 4 failed with real bugs BUG-05 to BUG-08 (fixed by Kushal in card 318; retested on 26 Nov 2026 after cherry-picking 318: 15 passed, bugs closed).
+Irwin Chinathoo (Tester 2). Card 354. Akilesh merges this part into test-plan.md.
 
-This section covers Kushal's code: our own hash tables and linked list, the seat grid, search, the file loader and the database. All tables use the columns agreed on 18 Nov: Test ID, Test type, Mode, Area, What is tested, Preconditions, Test data, Post-conditions, Expected result, Actual result, Pass/Fail, Executed date, Tester, Bug ID. Rows that cannot run yet say why in Actual result and are marked Not run.
+This part covers Kushal's code: our own hash tables and linked list, the seat grid, search, the file loader and the database. All the tables use the columns we agreed on 18 Nov. If a row could not run yet, the Actual result says why and it is marked Not run.
 
-Default sizes used below come from the AI context file (section 6 and 8): seats are rows A to H and seats 1 to 12 (96 seats), and the hash table grows at about 75% full.
+Additionally, the sizes come from the AI context file: seats are rows A to H and 1 to 12 (96 seats), and the hash table grows when it is about 75% full.
 
 ## 1. Hash table (films by ID, card 356)
 
@@ -28,11 +26,11 @@ Default sizes used below come from the AI context file (section 6 and 8): seats 
 | HASH-14 | White-box | Automatic | Hash table | List all after remove | Empty HashTable<int, Film> (16 slots) | Add 5, remove 2 | - | List all returns the other 3 | 3 films left, 2 and 4 not in the list | Pass | 15 Nov 2026 | Irwin | - |
 | HASH-15 | Boundary/negative | Automatic | Hash table | Negative ID | Empty HashTable<int, Film> (16 slots) | Add film ID -1 | - | No crash, film can be found. (Refusing a negative film ID is the Film class's job: IsValidId, tested by Akilesh) | Added and found, no crash. The old FilmHashTable crashed here; Kushal's new table moves a negative slot back into range | Pass | 15 Nov 2026 | Irwin | BUG-04 (closed) |
 
-### Hash table tests in code (card 356)
+Hash table tests in code (card 356):
 
-Run on 15 Nov 2026 against Kushal's `HashTable<int, Film>` (branch `feature/kushal`) with Shankar's `Film` from `CinemaBooking.Models`. File: `tests/CinemaBooking.Tests/HashTableTests.cs`. Result: 14 tests, 14 passed.
+I ran these on 15 Nov 2026 against Kushal's HashTable<int, Film> with Shankar's Film class. The file is HashTableTests.cs and all 14 tests passed.
 
-History: on 12 Nov the old `FilmHashTable` crashed on a negative ID (HASH-15). Kushal replaced it with the generic table, and the test now passes.
+On 12 Nov the old FilmHashTable crashed on a negative ID (HASH-15). Nevertheless, Kushal replaced it with the generic table, and the test passes now.
 
 | Row | Test method |
 |---|---|
@@ -53,7 +51,7 @@ History: on 12 Nov the old `FilmHashTable` crashed on a negative ID (HASH-15). K
 
 ## 2. Resize (card 409)
 
-MSTest file: `tests/CinemaBooking.Tests/ResizeSearchTests.cs`. The table starts with 16 slots and doubles when it is more than 75% full. The slot count is private, so the tests check the result of a resize: every film is still found and the count is right.
+The file is ResizeSearchTests.cs. The table starts with 16 slots and doubles when it is more than 75% full. The slot count is private, hence the tests check the result of a resize instead: every film is still found and the count is right.
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -71,7 +69,7 @@ RES-02 (nothing lost after one resize) is covered by RES-01.
 
 ## 3. Showings table and members by email (card 361)
 
-MSTest file: `tests/CinemaBooking.Tests/SeatGridTests.cs` (same file as the seat grid). The tests cover every branch of `ShowingTable` and `MemberTable`. SHOWDS-02 is now "each showing has its own grid"; the old "showings for one film" row was dropped because `ShowingTable` has no such method (the services do that).
+The file is SeatGridTests.cs, the same file as the seat grid. The tests cover every branch of ShowingTable and MemberTable. Moreover, SHOWDS-02 is now "each showing has its own grid", because ShowingTable has no method for the showings of one film (the services do that).
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -88,7 +86,7 @@ MSTest file: `tests/CinemaBooking.Tests/SeatGridTests.cs` (same file as the seat
 
 ## 4. Seat grid (one per showing, card 361)
 
-MSTest file: `tests/CinemaBooking.Tests/SeatGridTests.cs`. The grid is a plain 8 x 12 bool array. The tests cover every branch of `SeatGrid`: free and taken seats, all or nothing booking and freeing, codes outside the grid and badly written codes.
+The file is SeatGridTests.cs. The grid is a plain 8 by 12 bool array. Not only do the tests cover free and taken seats, but they also cover booking and freeing all or nothing, codes outside the grid and badly written codes.
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -113,11 +111,11 @@ MSTest file: `tests/CinemaBooking.Tests/SeatGridTests.cs`. The grid is a plain 8
 | SEAT-19 | Boundary/negative | Automatic | Seat grid | Is a bad code free (IsSeatFree_BadCode_ReturnsFalse, 3 inputs) | Empty 8 x 12 SeatGrid | "", I1, A13 | No change | False, no crash | False for all 3 | Pass | 20 Nov 2026 | Irwin | - |
 | DB-06b | Integration | Automatic | Database | Same seat booked twice, real database (card 361) | Local CinemaBookingTest database with showing 10 | C5 for showing 10, twice | 1 booking | Second save returns -1 (unique key uq_booked_seats_showing_seat) | Not run yet: waits for the CinemaBookingTest database. Covered in memory by SEAT-04 and in the fake by FAKE-08 | Not run | - | Irwin | - |
 
-Summary (card 361, run on 20 Nov 2026): 29 test methods (35 runs, because SEAT-10, SEAT-11 and SEAT-19 have several inputs), all automatic. White-box 9, Boundary/negative 20. Passed 29, failed 0. DB-06b (real database) not run yet. Pass rate 100% of what was run. Open bugs: none. Screenshot: `361-seat-grid-tests-green.png`.
+I ran these on 20 Nov 2026: 29 test methods (35 runs, because SEAT-10, SEAT-11 and SEAT-19 have several inputs), 9 white-box and 20 boundary. Thus, all 29 passed. DB-06b on the real database was not run yet. Screenshot: 361-seat-grid-tests-green.png.
 
 ## 5. Search (card 409)
 
-Search is in Shankar's `FilmService` (card 305). It checks every film, because the hash table can only look up by ID.
+Search is in Shankar's FilmService (card 305). It checks every film, because the hash table can only look up by ID. Hence, search is a linear search.
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -135,7 +133,7 @@ Search is in Shankar's `FilmService` (card 305). It checks every film, because t
 | SRCH-12 | White-box | Automatic | Search | Title search after resize (SearchByTitle_AfterResize_FindsFilm) | 1000 plain films plus Inception (ID 1001) | "incep" | No change | Inception only | Inception only | Pass | 20 Nov 2026 | Irwin | - |
 | SRCH-13 | White-box | Automatic | Search | Genre search after resize (SearchByGenre_AfterResize_FindsAllThousand) | 1000 Drama films | "drama" | No change | All 1000 films | 1000 films | Pass | 20 Nov 2026 | Irwin | - |
 
-Summary (card 409, run on 20 Nov 2026):
+Results for card 409, run on 20 Nov 2026:
 
 | Test type | Tests | Passed | Failed | Not run |
 |---|---|---|---|---|
@@ -143,13 +141,13 @@ Summary (card 409, run on 20 Nov 2026):
 | Boundary/negative | 5 | 5 | 0 | 0 |
 | Security | 1 | 1 | 0 | 0 |
 | Performance | 1 | 1 | 0 | 0 |
-| **Total** | **22** | **22** | **0** | **0** |
+| Total | 22 | 22 | 0 | 0 |
 
-All 22 are automatic (MSTest). Pass rate 100%. Open bugs: none. Screenshot: `docs/testing/screenshots/409-resize-search-tests-green.png`.
+All 22 are automatic and, moreover, all of them passed. Screenshot: 409-resize-search-tests-green.png.
 
 ## 6. File loader
 
-Sample files are kept in the test folder. The format is the CSV from the AI context file: `id,title,genre,year,duration_minutes,age_rating,description,poster_file`.
+The sample files are kept in the test folder. The format is the CSV from the AI context file: id, title, genre, year, duration_minutes, age_rating, description, poster_file.
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -187,7 +185,7 @@ All database tests use a separate test database, never the real one.
 
 ## 8. Users and audit log (card 337)
 
-MSTest file: `tests/CinemaBooking.Tests/DatabaseUserTests.cs`, integration tests on the local CinemaBookingTestDb (setting CINEMA_TEST_DB, steps in `docs/testing/test-database-setup.md`). Kushal's `UserRepositoryTests` already check the normal cases (new user, duplicate email in any case, find, failed attempts and lock, unknown user, audit without a user, HasAnyAdmin), so these rows add read-back of every field, the audit row details, security text, bad data, database down and a timing. The old rows USER-03, USER-04 and USER-05 are covered by Kushal's tests and were removed.
+The file is DatabaseUserTests.cs. These are integration tests on my local CinemaBookingTestDb (set with CINEMA_TEST_DB, steps in test-database-setup.md). Kushal's UserRepositoryTests already check the normal cases, thus these rows add reading back every field, the audit row details, security text, bad data, the database being down and a timing. The old rows USER-03, 04 and 05 were removed because Kushal's tests cover them.
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -208,15 +206,15 @@ MSTest file: `tests/CinemaBooking.Tests/DatabaseUserTests.cs`, integration tests
 | USER-02 | Security | Automatic | Users | No plain password stored | Local CinemaBookingTest database built from cinema.sql | Save a user with password "abc123" | - | The password column holds a hash, not "abc123" | Not run yet: the hash is made by Shankar's PasswordHasher (card 333), tested with the login service | Not run | - | Irwin | - |
 | AUD-02 | Integration | Automatic | Audit log | Rows come back in order | Local CinemaBookingTest database built from cinema.sql | Write 3 rows | - | Read back oldest to newest (or newest first, TBC) | Not run: UserRepository has no method to read audit rows back in order | Not run | - | Irwin | - |
 
-Run on 22 Nov 2026: 15 runs, 11 passed, 4 failed. The 4 failures are real bugs (BUG-05 to BUG-08): when a database rule refuses the data, UserRepository lets the SqlException out instead of returning -1 or false. File 27 says normal problems return -1 or false and SqlException is caught in the Data layer. Assigned to Kushal (card 318). Screenshot: `337-database-user-tests.png`.
+On 22 Nov 2026, 15 ran, 11 passed and 4 failed. The 4 failures were real bugs (BUG-05 to BUG-08): when a database rule refused the data, UserRepository let the SqlException out instead of returning -1 or false. File 27 says the Data layer should catch it. Thus, Kushal fixed it in card 318. Screenshot: 337-database-user-tests.png.
 
-Retest on 26 Nov 2026, after cherry-picking Kushal's 318 fix (`116ebf6` and `e637a18`) onto `feature/irwin`: 15 runs, 15 passed, 0 failed. BUG-05 to BUG-08 are closed. Screenshot: `337-database-user-tests-retest.png`.
+On 26 Nov 2026 I cherry-picked Kushal's 318 fix (116ebf6 and e637a18) and ran them again: all 15 passed, hence BUG-05 to BUG-08 are closed. Screenshot: 337-database-user-tests-retest.png.
 
 ## 9. Manual tests: full journeys (cards 363 and 364)
 
-Run on the app from `main`. For each step, also try bad input: blank boxes, letters in number boxes, very long text. Log every problem as a Bug card with steps, expected and actual, and a screenshot.
+These are run on the program by hand. In addition to that, for each step I also try bad input, such as blank boxes, letters in number boxes and very long text. Every problem gets a Bug card with the steps, expected and actual result, and a screenshot.
 
-**J1. Guest books seats**
+J1. Guest books seats
 1. Start the app. Click "Book without an account".
 2. Pick a film, then a showing.
 3. Click two free seats. Check that the price is right.
@@ -224,32 +222,32 @@ Run on the app from `main`. For each step, also try bad input: blank boxes, lett
 5. Leave name, email or phone empty and click Book. A clear message should appear.
 6. Fill in the details and book. A booking reference should be shown.
 
-**J2. Guest finds and cancels a booking**
+J2. Guest finds and cancels a booking
 1. Open "Find my booking". Type the reference and the email.
 2. Try the right reference with the wrong email. It should be refused.
 3. Cancel the booking and confirm Yes. The seats should be free again on the seat map.
 4. Try to cancel the same booking again. It should be refused.
 
-**J3. Guest signs up**
+J3. Guest signs up
 1. From the booking summary, click "Create account".
 2. Sign up. The new member should be Standard with 0 points.
 3. Try to sign up again with the same email. It should be refused.
 
-**J4. Customer books and cancels**
+J4. Customer books and cancels
 1. Log in. Check the name, tier and points in the side menu.
 2. Book seats. Check the discount for the tier and the points earned.
 3. Use points on a booking. Check the money taken off (100 points = Rs 50).
 4. Open "My tickets" and cancel. The points earned should be taken back and the points used returned.
 5. Type a wrong password 3 times. The account should lock.
 
-**J5. Staff books for a walk-in**
+J5. Staff books for a walk-in
 1. Log in as staff.
 2. Book seats for a walk-in customer.
 3. Register a new member, then edit them.
 4. Cancel another person's booking.
 5. Check that staff cannot see the Admin windows (films, showings, staff accounts).
 
-**J6. Admin adds a showing**
+J6. Admin adds a showing
 1. Log in as admin.
 2. Add a film with a poster. Remove the poster file, then reopen the film. A placeholder should show, with no crash.
 3. Add a showing. Type letters in the price box. A clear message should appear.
@@ -258,7 +256,7 @@ Run on the app from `main`. For each step, also try bad input: blank boxes, lett
 
 ## 10. Fake database (card 432)
 
-MSTest files: `tests/CinemaBooking.Tests/Fakes/FakeDatabase.cs` and `tests/CinemaBooking.Tests/FakeDatabaseTests.cs`. The fake implements `IDatabase` and keeps everything in memory with our own `HashTable` and `MemberTable`, so service tests run without SQL Server. It copies the return values of the real `Database` class (for example -1 for a taken seat, false for a double cancel) and has no business rules. Written test first: red commit, then green.
+The files are Fakes/FakeDatabase.cs and FakeDatabaseTests.cs. The fake implements IDatabase and keeps everything in memory with our own HashTable and MemberTable, so service tests can run without SQL Server. It gives the same return values as the real Database class (for example -1 for a taken seat and false for a double cancel), but it has no business rules. Moreover, I wrote the tests first, so there is a red commit and then a green one.
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -283,13 +281,13 @@ MSTest files: `tests/CinemaBooking.Tests/Fakes/FakeDatabase.cs` and `tests/Cinem
 | FAKE-19 | White-box | Automatic | Showings | Load marks booked seats (LoadShowings_WithBooking_SeatIsTakenInGrid) | Showing 1 with C5 booked | LoadShowings | Table has showing 1 | 1 added, C5 taken, C6 free | As expected | Pass | 20 Nov 2026 | Irwin | - |
 | FAKE-20 | Integration | Automatic | Service | BookingService runs with the fake, no SQL Server (BookingService_WithFake_GuestBookingIsSaved) | Showing 1 loaded into the table | Guest Kevin books C5 and C6 | 2 seats taken in the fake | True, booking returned, 2 seats taken | As expected | Pass | 20 Nov 2026 | Irwin | - |
 
-Not run yet: the same 20 tests on the real `Database` with the local CinemaBookingTest database (Integration). They wait until the test database is set up. Known differences, by design: the fake does not sort `GetTakenSeats` or `GetBookingsForMember` (the real database does), and it does not check that the film and screen of a showing exist (the real database uses foreign keys).
+The same 20 tests on the real Database are not run yet. Additionally, by design, the fake does not sort GetTakenSeats or GetBookingsForMember like the real database does, and it does not check that the film and screen of a showing exist.
 
-Summary (card 432, run on 20 Nov 2026): 20 tests, all automatic. White-box 11, Boundary/negative 8, Integration 1. Passed 20, failed 0, not run 0 (plus the real-database run still to do). Pass rate 100%. Open bugs: none. Screenshots: `432-fake-database-red.png` and `432-fake-database-green.png`.
+I ran these on 20 Nov 2026: 20 tests (11 white-box, 8 boundary and 1 integration), and all 20 passed. Screenshots: 432-fake-database-red.png and 432-fake-database-green.png.
 
 ## 11. Sort and search timings (card 425)
 
-MSTest file: `tests/CinemaBooking.Tests/SortPerformanceTests.cs`. Week 8: Kushal's merge sort and binary search (`SortHelper`, card 424) against a bubble sort baseline (a helper in the test file only), linear search (`FilmService.SearchByTitle`) and the hash table lookup by id. Each test checks the answer is right and prints the average time under Standard Output. Full table and comments: `docs/testing/timing-results.md`. Red step: commit `23d5ed6` (sort helper still stubs). Green step: commit `cbba8d4`, screenshot `425-sort-performance-green.png`.
+The file is SortPerformanceTests.cs. It times Kushal's merge sort and binary search (card 424) against bubble sort (only in the test file), linear search and the hash table lookup. Each test checks that the answer is right and prints the average time. The full table is in timing-results.md. The red commit is 23d5ed6 and the green one is cbba8d4.
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -308,13 +306,13 @@ MSTest file: `tests/CinemaBooking.Tests/SortPerformanceTests.cs`. Week 8: Kushal
 | TIME-13 | Performance | Automatic | Hash table | Time hash lookup (HashLookup_RandomFilms_FoundAndTimed (10000)) | n films with random 8-letter titles, seed 42; 1 warm-up run, then average of 5 runs | 10,000 films, 100 ids | Original films unchanged | All 100 ids found; time printed | All 100 ids found; 0.0203 ms for 100 lookups | Pass | 26 Nov 2026 | Irwin | - |
 | TIME-14 | Performance | Automatic | Hash table | Time hash lookup (HashLookup_RandomFilms_FoundAndTimed (100000)) | n films with random 8-letter titles, seed 42; 1 warm-up run, then average of 5 runs | 100,000 films, 100 ids | Original films unchanged | All 100 ids found; time printed | All 100 ids found; 0.0074 ms for 100 lookups | Pass | 26 Nov 2026 | Irwin | - |
 
-Big O check: when n grows 10 times, merge sort gets about 12 to 16 times slower (O(n log n) predicts about 12.5 to 13.3), and bubble sort gets 124 times slower (O(n squared) predicts 100). Linear search grows about 10 times (O(n)), while binary search and hash lookup stay flat at a few hundredths of a millisecond for 100 searches (O(log n) and O(1)); their small ups and downs are stopwatch noise.
+When n grows 10 times, merge sort gets about 12 to 16 times slower (O(n log n) predicts about 13) and bubble sort 124 times slower (O(n squared) predicts 100). Moreover, linear search grows about 10 times, whereas binary search and hash lookup stay flat.
 
-Summary (card 425, run on 26 Nov 2026): 14 tests, all automatic, all Performance. Passed 14, failed 0, not run 0. Bubble sort at 100,000 films was left out on purpose (about 3 minutes per sort).
+I ran these on 26 Nov 2026: 14 performance tests, all passed. Nevertheless, I left out bubble sort at 100,000 films on purpose, because one sort takes about 3 minutes.
 
 ## 12. Extra test types (card 418) and summary
 
-MSTest file: `tests/CinemaBooking.Tests/PerformanceSecurityTests.cs`. These run without SQL Server (the booking tests use the FakeDatabase from card 432). The times are printed by the tests and shown in Test Explorer under Standard Output.
+The file is PerformanceSecurityTests.cs. These run without SQL Server, hence they are quick, because the booking tests use the fake database from card 432. The times show in Test Explorer under Standard Output.
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -327,7 +325,7 @@ MSTest file: `tests/CinemaBooking.Tests/PerformanceSecurityTests.cs`. These run 
 | BND-03 | Boundary/negative | Automatic | Booking | Showing that does not exist (BookSeats_MissingShowing_IsRefused) | BookingService with FakeDatabase, showing 1 (8 x 12) | Showing 99, C5 | No change | False, "this showing does not exist" | As expected | Pass | 20 Nov 2026 | Irwin | - |
 | BND-04 | Boundary/negative | Automatic | Booking | Taken seat through the service (BookSeats_TakenSeat_IsRefused) | BookingService with FakeDatabase, showing 1 (8 x 12), C5 already booked | Second guest, C5 | Still 1 seat taken | False, "seat C5 is already taken", 1 seat taken | As expected | Pass | 20 Nov 2026 | Irwin | - |
 
-### Regression: the whole suite after every merge and fix
+## Regression: the whole suite after every merge and fix
 
 | Date | What changed | Command | Result |
 |---|---|---|---|
@@ -345,20 +343,20 @@ MSTest file: `tests/CinemaBooking.Tests/PerformanceSecurityTests.cs`. These run 
 | 1 Dec 2026 | Merged dev (`d048292`) into this branch: all of Kushal's, Shankar's and Divyesh's Sprint 3 work plus my test files | Test Explorer, Run All on `feature/irwin` at merge `6a992bd`, CINEMA_TEST_DB set to CinemaBookingTestDb | 1248 tests, 1248 passed, 0 failed, 0 skipped |
 | 1 Dec 2026 | Start of Sprint 4: branch brought level with dev | Test Explorer, Run All on `feature/irwin` at `84bb593` (same as dev), CINEMA_TEST_DB set to CinemaBookingTestDb | 1256 tests, 1256 passed, 0 failed, 0 skipped |
 
-### Runs on other branches (not this branch)
+## Runs on other branches
 
-These runs were done on a teammate's branch, because the tests for those cards are not on `feature/irwin` (they come with newer commits on that branch). The test counts are different from the 310 above because it is different code, not the same code run twice. Every run had CINEMA_TEST_DB set to CinemaBookingTestDb and 0 skipped, so all the database tests really ran against the test database.
+I ran these on a teammate's branch, because the tests for those cards are not on feature/irwin yet. Thus the counts are different from the 310 above, since it is different code. Every run had CINEMA_TEST_DB set to the test database and 0 skipped, so all the database tests really ran.
 
 | Date | Branch and commit | Cards checked | Full run | Card tests |
 |---|---|---|---|---|
 | 26 Nov 2026 | `feature/kushal` at `cc43f8c` (includes 405 green `a5463ba`) | 446, 444, 443, 405 | 890 run, 890 passed, 0 failed, 0 skipped | 446 UpdatePassword 16 of 16 (8 fake, 8 database); 444 DatabaseFilmTests 10 of 10; 443 FilmServiceSortTests 11 of 11; 405 DeleteShowing 15 of 15 (8 fake, 7 database, the first run of the database ones) |
 | 27 Nov 2026 | `feature/shankar` at `1974f67` (includes 447 green `dd19bba`, and Kushal's 318 and 446) | 447 | 894 run, 894 passed, 0 failed, 0 skipped | ChangePasswordTests 35 of 35. The hand test of the change password screen is Not run (no screen yet, Sprint 4), see HT-46 in `hand-tests.md` |
 
-Screenshots of these runs were sent to Divyesh and the card owners in the group chat. They are not saved on this branch, because the tests they show are not on this branch.
+I sent the screenshots of these runs to Divyesh and the card owners in the group chat, but I did not save them here because the tests are not on this branch.
 
-Retest after a bug fix: HASH-15 (BUG-04) failed on 12 Nov on the old `FilmHashTable`, passed on 15 Nov on the new `HashTable<int, Film>` and in every run since.
+HASH-15 (BUG-04) failed on 12 Nov on the old FilmHashTable, and it has passed on the new HashTable<int, Film> in every run since 15 Nov.
 
-### Performance
+## Performance
 
 | Test ID | What | Measured |
 |---|---|---|
@@ -373,7 +371,7 @@ Retest after a bug fix: HASH-15 (BUG-04) failed on 12 Nov on the old `FilmHashTa
 | TIME-09 to 11 | 100 binary searches at 1,000, 10,000 and 100,000 films | 0.034 ms, 0.026 ms, 0.039 ms |
 | TIME-12 to 14 | 100 hash lookups at 1,000, 10,000 and 100,000 films | 0.019 ms, 0.020 ms, 0.007 ms |
 
-### Security
+## Security
 
 | What the card asks | Where it is tested | Result |
 |---|---|---|
@@ -384,11 +382,11 @@ Retest after a bug fix: HASH-15 (BUG-04) failed on 12 Nov on the old `FilmHashTa
 | No plain text passwords | USER-02 | Not run, waits for Shankar's PasswordHasher (card 333) |
 | Apostrophes in text | SRCH-10 (pass); DB-11 on SQL Server (not run) | |
 
-### Boundary and negative
+## Boundary and negative
 
-In the code: every row marked Boundary/negative above (empty tables, missing IDs and emails, the same ID or email twice, negative ID, the 75% resize line, seats outside the grid, bad seat codes, a full grid, empty lists, null, very long text, a missing showing, a taken seat through the service). In the Database class: the DB rows in section 7 (not run, wait for the test database). In the windows: the hand tests in section 9 (cards 363 and 364).
+In the code, these are every row marked Boundary/negative above, for example empty tables, missing IDs, the same ID twice, a negative ID, seats outside the grid, a full grid and very long text. In addition to that, the database rows in section 7 wait for the test database, and the windows are covered by the hand tests in section 9.
 
-### Summary of this file (26 Nov 2026)
+## Totals for this file (26 Nov 2026)
 
 | Test type | Tests | Passed | Failed | Not run |
 |---|---|---|---|---|
@@ -397,6 +395,6 @@ In the code: every row marked Boundary/negative above (empty tables, missing IDs
 | Integration | 18 | 5 | 0 | 13 |
 | Security | 8 | 5 | 0 | 3 |
 | Performance | 18 | 18 | 0 | 0 |
-| **Total** | **149** | **122** | **0** | **27** |
+| Total | 149 | 122 | 0 | 27 |
 
-Mode: 149 automatic (MSTest); the journeys J1 to J6 in section 9 are manual and are run in Sprint 4. Pass rate of the tests that were run: 100% (122 of 122). Open bugs: none. Closed: BUG-04, and BUG-05 to BUG-08 (card 337, fixed by Kushal in card 318, retested on 26 Nov 2026).
+All 149 rows are automatic MSTest tests, and the journeys J1 to J6 in section 9 are done by hand in Sprint 4. Moreover, all 122 tests that were run passed. There are no open bugs: BUG-04 and BUG-05 to BUG-08 are all closed.
