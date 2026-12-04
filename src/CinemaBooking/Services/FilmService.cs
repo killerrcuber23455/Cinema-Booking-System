@@ -190,6 +190,13 @@ namespace CinemaBooking.Services
             return SortHelper.MergeSort(all_films, sort_by);
         }
 
+        // how many times the genre list has been built, so the tests can see that it is built once and reused (card 476, F18)
+        // a stub for now, so the tests can be written first
+        public int GenreListBuildCount
+        {
+            get { return 0; }
+        }
+
         // how many times the sorted copy of the films has been built, so the tests can see that it is built once and reused
         public int SortedCopyBuildCount
         {
