@@ -22,6 +22,7 @@ public class ChangeRoleTests
     private const string OWN_ROLE_MESSAGE = "you cannot change your own role";
     private const string SAVE_FAILED_MESSAGE = "the role could not be changed";
     private const string AUDIT_ROLE_CHANGED = "role_changed";
+    private const string AUDIT_BY_ADMIN = "role_changed_by_admin";
 
     private FakeUserRepository _users = new FakeUserRepository();
     private AuthService _service = null;
@@ -64,6 +65,7 @@ public class ChangeRoleTests
         Assert.AreEqual(Role.Admin, SavedRole(ADMIN_EMAIL));
         Assert.AreEqual(Role.Customer, SavedRole(TARGET_EMAIL));
         Assert.AreEqual(0, CountAuditRows(AUDIT_ROLE_CHANGED));
+        Assert.AreEqual(0, CountAuditRows(AUDIT_BY_ADMIN));
     }
 
     // an allowed call by the saved admin
@@ -74,6 +76,24 @@ public class ChangeRoleTests
         Assert.IsTrue(is_ok);
         Assert.AreEqual("", error_message);
         Assert.AreEqual(new_role, SavedRole(email));
+    }
+
+    // the details of the only row that says which admin made the change
+    private string AdminRowDetails()
+    {
+        Assert.AreEqual(1, CountAuditRows(AUDIT_BY_ADMIN));
+
+        string details = "";
+
+        for (int index = 0; index < _users.AuditRows.Count; index++)
+        {
+            if (_users.AuditRows[index].Action == AUDIT_BY_ADMIN)
+            {
+                details = _users.AuditRows[index].Details;
+            }
+        }
+
+        return details;
     }
 
     // allowed changes
@@ -139,22 +159,23 @@ public class ChangeRoleTests
     // the audit log
 
     [TestMethod]
-    public void ChangeRole_Success_AuditNamesTheActingAdmin()
+    public void ChangeRole_Success_AuditNamesTheAdminAndTheTarget()
     {
-        _service.ChangeRole(Role.Admin, "  BOSS@x.com ", TARGET_EMAIL, Role.Staff, out _);
+        _service.ChangeRole(Role.Admin, "  BOSS@x.com ", "  ANN@x.com ", Role.Staff, out _);
 
-        int row_count = 0;
+        Assert.AreEqual("boss@x.com set ann@x.com to Staff", AdminRowDetails());
+        Assert.AreEqual(1, CountAuditRows(AUDIT_ROLE_CHANGED));
+    }
 
-        for (int index = 0; index < _users.AuditRows.Count; index++)
-        {
-            AuditRow row = _users.AuditRows[index];
-            if (row.Action == AUDIT_ROLE_CHANGED && row.Details == "role set to Staff by " + ADMIN_EMAIL)
-            {
-                row_count++;
-            }
-        }
+    [TestMethod]
+    public void ChangeRole_LongTargetEmail_IsCutInTheAudit()
+    {
+        string long_email = new string('a', 300) + "@x.com";
+        _users.SaveUser(long_email, "hash", "salt", Role.Customer, null);
 
-        Assert.AreEqual(1, row_count);
+        AssertChanged(long_email, Role.Staff);
+
+        Assert.AreEqual("boss@x.com set " + new string('a', 200) + " to Staff", AdminRowDetails());
     }
 
     // who can change a role
