@@ -1,57 +1,64 @@
-# Timing results: sort and search (card 425)
+# Timing results
 
-Author: Irwin Chinathoo (Tester 2)
-Card: 425 (AB#425), week 8 algorithms
-Run: 26 Nov 2026, commit `cbba8d4` on `feature/irwin` (Kushal's merge sort and binary search from card 424, commit `59dd5ee`)
-Test file: `tests/CinemaBooking.Tests/SortPerformanceTests.cs` (14 tests, all pass in Debug and in Release)
-Screenshot: `docs/testing/screenshots/425-sort-performance-green.png`
+Irwin Chinathoo (Tester 2). Cards 425 and 472.
 
-## How the times were measured
+## Sort and search (card 425)
 
-- Each test makes n films with random 8-letter titles. The random seed is fixed (42), so every run uses the same films.
-- Each piece of work runs once to warm up (not counted), then 5 more times. The tables show the average of those 5 runs.
-- One search is too quick to measure, so each search time is for **100 searches** together.
-- Binary search runs on a list already sorted by merge sort. The sort is not part of the binary search time.
-- Bubble sort is not in the program. It is a local helper in the test file, used only as a slow baseline to compare with merge sort.
-- The timing tests use `[DoNotParallelize]`, so no other test shares the processor while they run.
-- The tests check that the answers are right (sorted, all found), not that they are fast, so they do not fail on a slower PC.
-- Machine: Irwin's laptop (ASUS ROG Zephyrus G16). Run once in a Debug build and once in a Release build (optimised, like the finished program). Times will be different on another PC, but the growth from one size to the next should be similar.
+The tests are in SortPerformanceTests.cs and use Kushal's merge sort and binary search from card 424. Each test makes n films with random 8-letter titles. The seed is fixed at 42, thus every run uses the same films. Moreover, each piece of work runs once as a warm-up, then 5 more times, and I took the average of those 5. One search is too quick to measure, hence the search times are for 100 searches together. Bubble sort is not in the program, I only put it in the test file to compare with merge sort. In addition to that, the tests check that the answers are right, not the speed, so they do not fail on a slower PC.
 
-Commands used:
+I ran them on my laptop in Debug and in Release with these commands:
 
 ```
 dotnet test --filter "FullyQualifiedName~SortPerformanceTests" --logger "console;verbosity=detailed"
 dotnet test -c Release --filter "FullyQualifiedName~SortPerformanceTests" --logger "console;verbosity=detailed"
 ```
 
-## Results (average milliseconds, Debug / Release)
+Average times in ms (Debug / Release):
 
 | Operation | Big O | n = 1,000 | n = 10,000 | n = 100,000 |
 |---|---|---|---|---|
-| Merge sort by title | O(n log n) | 0.6101 / 1.0848 | 9.6715 / 14.6282 | 119.6030 / 98.7994 |
-| Bubble sort by title (baseline) | O(n squared) | 13.6700 / 9.5679 | 1701.3211 / 1113.7156 | not run (would take about 2 to 3 minutes per sort) |
-| Linear search, 100 searches (FilmService.SearchByTitle) | O(n) each | 10.6273 / 10.6699 | 77.6784 / 49.3607 | 876.5503 / 789.1384 |
-| Binary search, 100 searches (SortHelper.BinarySearch) | O(log n) each | 0.0342 / 0.0299 | 0.0261 / 0.0243 | 0.0387 / 0.1079 |
-| Hash table lookup by id, 100 lookups | O(1) each | 0.0188 / 0.0175 | 0.0203 / 0.0152 | 0.0074 / 0.0121 |
+| Merge sort | O(n log n) | 0.61 / 1.08 | 9.67 / 14.63 | 119.60 / 98.80 |
+| Bubble sort | O(n squared) | 13.67 / 9.57 | 1701.32 / 1113.72 | not run, too slow |
+| Linear search x100 | O(n) | 10.63 / 10.67 | 77.68 / 49.36 | 876.55 / 789.14 |
+| Binary search x100 | O(log n) | 0.034 / 0.030 | 0.026 / 0.024 | 0.039 / 0.108 |
+| Hash lookup x100 | O(1) | 0.019 / 0.018 | 0.020 / 0.015 | 0.007 / 0.012 |
 
-## What the numbers show
+The numbers match Big O. When n goes up 10 times, merge sort gets about 13 times slower and bubble sort about 120 times slower, close to the 13 and 100 that O(n log n) and O(n squared) predict. Moreover, at 10,000 films merge sort is more than 75 times faster than bubble sort, which is why the program uses merge sort. Additionally, linear search grows about 10 times each step, whereas binary search and hash lookup stay at a few hundredths of a millisecond at every size.
 
-How many times slower each step is (Debug / Release):
+Nevertheless, single steps do not match exactly. Merge sort grew 15.9 times from 1,000 to 10,000 in Debug instead of 13. Not only is the Debug build not optimised, but merge sort also makes new arrays, so the garbage collector sometimes runs. In addition to that, .NET keeps speeding up new code for a while even after the warm-up. Because of this, Debug was faster than Release for merge sort at 1,000 and 10,000 films, and Release was only faster at 100,000. Thus, I look at the trend over the three sizes, not one size. Also, the binary search and hash times are so small that their ups and downs are just noise.
 
-| Operation | 1,000 to 10,000 | 10,000 to 100,000 | 1,000 to 100,000 | Expected |
-|---|---|---|---|---|
-| Merge sort | 15.9 / 13.5 | 12.4 / 6.8 | 196 / 91 | about 13 per step, about 167 from 1,000 to 100,000 |
-| Bubble sort | 124 / 116 | not run | not run | about 100 per step |
-| Linear search | 7.3 / 4.6 | 11.3 / 16.0 | 82 / 74 | about 10 per step, 100 from 1,000 to 100,000 |
-| Binary search | flat | flat | flat | very small rise (about 10, 13 and 17 steps per search) |
-| Hash lookup | flat | flat | flat | no change |
+## Booking path benchmarks (card 472)
 
-Big O check: when n grows 10 times, merge sort gets about 13 times slower on average and bubble sort gets 116 to 124 times slower, close to the 13 times that O(n log n) predicts and the 100 times that O(n squared) predicts. At 10,000 films merge sort is about 76 to 176 times faster than bubble sort, which is why the program uses merge sort.
+These are the numbers for Kushal's cards 463, 464, 473 and 474. The tests are in OptimisationBenchmarks.cs, written by Akilesh for card 471, and I did not change them.
 
-Searching: linear search grows by roughly 10 times each step (O(n)), while binary search and hash lookup stay at a few hundredths of a millisecond for 100 searches at every size, as O(log n) and O(1) predict. Binary search needs only about 17 steps for 100,000 films.
+I ran them on 4 Dec 2026. The changes were not in dev yet, so I made a separate folder with git worktree and checked out each commit in turn with the benchmark file copied in. Additionally, for 473 I rebuilt CinemaBookingTestDb from that commit's cinema.sql, because 473 adds indexes. Moreover, each version was run 3 times in Debug and 3 times in Release with other programs closed and the charger in. All 9 tests passed in every run. The numbers are the average of my 3 runs, in ms.
 
-Why single steps do not match exactly: merge sort grew 15.9 times from 1,000 to 10,000 films in Debug, more than the 13 times O(n log n) predicts. The Debug build (not optimised), the garbage collector (merge sort makes new arrays, so it sometimes stops to clean up memory) and warm-up (the processor speeding up and the caches filling) can explain the difference. The same causes make some Release steps lower than predicted (for example merge sort 6.8 times from 10,000 to 100,000), so the trend over all three sizes matters more than one step.
+S-01 and S-02 load a member's bookings 20 times (50 and 96 bookings). S-03 finds a member by email 20 times among 200 members. S-04 saves 50 bookings and S-05 cancels them. S-06 reads the taken seats of a full showing 20 times. B-01 to B-03 use the fake database.
 
-Warm-up and Debug against Release: the warm-up run is not counted, but .NET keeps speeding up new code for a while after it starts, so small sizes jump around in both builds. In this run Debug was faster than Release for merge sort at 1,000 and 10,000 films, and Release was faster only at 100,000. Thus, we compare the trend over the three sizes, not one size.
+Debug:
 
-Limits of these numbers: the binary search and hash times are a few hundredths of a millisecond, close to what the stopwatch can measure, so their small ups and downs (for example binary search at 0.1079 ms at 100,000 in Release, or the hash lookup at 100,000 being quicker than at 1,000) are noise, not a real change. Search times are for 100 searches, so one linear search through 100,000 films takes about 8 to 9 ms and one binary search takes about 0.001 ms or less.
+| Version | Commit | S-01 | S-02 | S-03 | S-04 | S-05 | S-06 | B-01 | B-02 | B-03 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| before | 8b6c9d1 | 133.8 | 283.0 | 6.92 | 27.2 | 23.5 | 7.86 | 1.16 | 0.10 | 1.87 |
+| after 463 | c23b32a | 159.3 | 211.6 | 6.68 | 26.9 | 22.0 | 5.84 | 0.18 | 0.09 | 1.78 |
+| after 464 | 9465aaa | 126.4 | 274.0 | 7.42 | 64.0 | 67.2 | 7.46 | 1.08 | 0.10 | 1.76 |
+| after 473 | fd5e511 | 126.6 | 259.6 | 7.55 | 38.3 | 37.7 | 8.13 | 1.08 | 0.10 | 2.01 |
+| after 474 | f95c5ee | 18.3 | 42.9 | 11.7 | 61.1 | 63.4 | 15.3 | 1.17 | 0.14 | 1.87 |
+
+Release:
+
+| Version | Commit | S-01 | S-02 | S-03 | S-04 | S-05 | S-06 | B-01 | B-02 | B-03 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| before | 8b6c9d1 | 210.6 | 315.6 | 6.97 | 32.9 | 28.6 | 6.40 | 0.58 | 0.19 | 1.92 |
+| after 463 | c23b32a | 192.2 | 446.2 | 9.58 | 40.1 | 39.5 | 10.1 | 0.92 | 0.22 | 1.79 |
+| after 464 | 9465aaa | 120.3 | 210.8 | 7.04 | 30.6 | 32.5 | 6.50 | 1.08 | 0.18 | 1.78 |
+| after 473 | fd5e511 | 237.3 | 212.4 | 6.45 | 35.3 | 35.1 | 5.00 | 1.10 | 0.25 | 1.79 |
+| after 474 | f95c5ee | 21.1 | 27.6 | 9.71 | 54.1 | 49.6 | 10.5 | 1.08 | 0.19 | 2.14 |
+
+474 is the change that clearly helps. Loading a member's bookings went from 134 ms to 18 ms for 50 bookings and from 283 ms to 43 ms for 96 bookings in Debug, and it was about 10 times faster in Release. Before 474 the code ran one extra query for the seats of every booking, so 96 bookings meant 97 queries. Now it is 2.
+
+Nevertheless, 463, 464 and 473 made no clear difference. With only 200 members and a few hundred bookings, SQL Server is quick anyway, hence 463 and the indexes from 473 should only matter with much more data. In addition to that, 464 does a bit more work so that the points are saved in the same step as the booking, so saving and cancelling are not faster. The 64 and 67 ms for 464 in Debug come from one slow first run of 128 ms.
+
+One thing I cannot explain: after 474, S-03 to S-06 were about 1.5 to 2 times slower than at 473, even though 474 only changed how bookings are loaded. I ran 473 and 474 a second time and got the same, thus I told Divyesh.
+
+Moreover, the SQL numbers jump around a lot from run to run (S-01 before in Release went from 114 to 260 ms), because most of the time is waiting for SQL Server. Hence, Release is often not faster than Debug here, and I only trust a big change like 474.
