@@ -1,7 +1,8 @@
-﻿// our own hash table that uses separate chaining and our linked list (owner: kushal)
+// our own hash table that uses separate chaining and our linked list (owner: kushal)
 // it stores a key and a value in each slot. it does not use List, Dictionary,
 // HashSet, Queue or LinkedList from .NET.
 using System;
+using System.Collections.Generic;
 
 namespace CinemaBooking.DataStructures
 {
@@ -25,6 +26,15 @@ namespace CinemaBooking.DataStructures
         private int _count;
 
         private const double RESIZE_AT = 0.75;
+
+        // a key of a value type, like int, can never be null, so the null check is skipped for it.
+        // checking it anyway would box the key and allocate memory on every call (card 476, F15)
+        private static readonly bool _key_is_reference = !typeof(TKey).IsValueType;
+
+        // compares the key of an entry with the key we look for. it is made once and shared, and
+        // EqualityComparer compares two keys without boxing them (card 476, F15)
+        private static readonly Func<HashTableEntry<TKey, TValue>, TKey, bool> _same_key =
+            (entry, wanted) => EqualityComparer<TKey>.Default.Equals(entry.Key, wanted);
 
         public int Count
         {
@@ -54,7 +64,7 @@ namespace CinemaBooking.DataStructures
         // adds a new key and value. returns false if the key already exists or the key is null.
         public bool Add(TKey key, TValue value)
         {
-            if (key == null)
+            if (_key_is_reference && key == null)
             {
                 return false;
             }
@@ -69,7 +79,7 @@ namespace CinemaBooking.DataStructures
                 _slots[slot] = chain;
             }
 
-            HashTableEntry<TKey, TValue>? existing_entry = chain.Find(entry => entry.Key.Equals(key));
+            HashTableEntry<TKey, TValue>? existing_entry = chain.FindWith(key, _same_key);
 
             if (existing_entry != null)
             {
@@ -91,7 +101,7 @@ namespace CinemaBooking.DataStructures
         // finds a value using its key. returns the value or the default value.
         public TValue? Find(TKey key)
         {
-            if (key == null)
+            if (_key_is_reference && key == null)
             {
                 return default;
             }
@@ -105,7 +115,7 @@ namespace CinemaBooking.DataStructures
                 return default;
             }
 
-            HashTableEntry<TKey, TValue>? found_entry = chain.Find(entry => entry.Key.Equals(key));
+            HashTableEntry<TKey, TValue>? found_entry = chain.FindWith(key, _same_key);
 
             if (found_entry == null)
             {
@@ -118,7 +128,7 @@ namespace CinemaBooking.DataStructures
         // removes a key and its value. returns true if the key was found.
         public bool Remove(TKey key)
         {
-            if (key == null)
+            if (_key_is_reference && key == null)
             {
                 return false;
             }
@@ -132,7 +142,7 @@ namespace CinemaBooking.DataStructures
                 return false;
             }
 
-            bool is_removed = chain.Remove(entry => entry.Key.Equals(key));
+            bool is_removed = chain.RemoveWith(key, _same_key);
 
             if (is_removed)
             {
