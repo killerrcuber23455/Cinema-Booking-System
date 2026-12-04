@@ -163,6 +163,7 @@ namespace CinemaBooking.Services
                 {
                     grid.FreeSeats(seat_codes);
                 }
+                ReloadTakenSeats(showing_id, grid);
                 error_message = "one of the seats was just taken, please choose again";
                 return false;
             }
@@ -209,6 +210,32 @@ namespace CinemaBooking.Services
             booking = new_booking;
             error_message = "";
             return true;
+        }
+
+        //another pc booked a seat, so get the taken seats from the database and mark them in our grid
+        //if the database is down, leave the grid as it is
+        private void ReloadTakenSeats(int showing_id, SeatGrid grid)
+        {
+            string[] taken_seats;
+            try
+            {
+                taken_seats = _database.GetTakenSeats(showing_id);
+            }
+            catch
+            {
+                return;
+            }
+
+            lock (_seat_lock)
+            {
+                for (int index = 0; index < taken_seats.Length; index++)
+                {
+                    if (grid.IsSeatFree(taken_seats[index]))
+                    {
+                        grid.BookSeats(new string[] { taken_seats[index] });
+                    }
+                }
+            }
         }
 
         //what customer pays, price for every seat followed by tier discount
