@@ -11,6 +11,7 @@ namespace CinemaBooking.UI
         Password,
         Bookings,
         AddAccount,
+        ChangeRole,
         SignOut
     }
 
@@ -53,6 +54,12 @@ namespace CinemaBooking.UI
         public static bool CanAddAccounts(Role role)
         {
             return role == Role.Admin;
+        }
+
+        // only an admin may change the role of another account (card 506, stub: the real rule comes in the green commit)
+        public static bool CanChangeRoles(Role role)
+        {
+            return false;
         }
 
         // the words over a part of the page
