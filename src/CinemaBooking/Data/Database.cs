@@ -496,6 +496,40 @@ namespace CinemaBooking.Data
             return Trim(seats, count);
         }
 
+        // returns the seat codes of all the bookings of one member in one query.
+        // the key is the booking id, the value is the list of seat codes of that booking
+        private HashTable<int, ChainList<string>> GetSeatsOfMember(SqlConnection connection, int member_id)
+        {
+            HashTable<int, ChainList<string>> seats_by_booking = new HashTable<int, ChainList<string>>();
+
+            using (SqlCommand command = new SqlCommand(
+                "SELECT bs.booking_id, bs.seat_code FROM booked_seats bs " +
+                "JOIN bookings b ON b.id = bs.booking_id " +
+                "WHERE b.member_id = @member_id ORDER BY bs.booking_id, bs.seat_code", connection))
+            {
+                command.Parameters.AddWithValue("@member_id", member_id);
+
+                using (SqlDataReader reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        int booking_id = reader.GetInt32(0);
+                        ChainList<string>? seats = seats_by_booking.Find(booking_id);
+
+                        if (seats == null)
+                        {
+                            seats = new ChainList<string>();
+                            seats_by_booking.Add(booking_id, seats);
+                        }
+
+                        seats.Add(reader.GetString(1));
+                    }
+                }
+            }
+
+            return seats_by_booking;
+        }
+
         // the columns that every booking query reads, in this order
         private const string BOOKING_COLUMNS =
             "id, reference, showing_id, member_id, guest_name, guest_email, guest_phone, " +
@@ -561,10 +595,28 @@ namespace CinemaBooking.Data
                     }
                 }
 
-                // the reader is closed now, so the seats can be read for each booking
+                // the reader is closed now, so the seats of all the bookings are read in one query
+                HashTable<int, ChainList<string>> seats_by_booking = GetSeatsOfMember(connection, member_id);
                 for (int i = 0; i < count; i++)
                 {
-                    bookings[i].Seats = GetSeats(connection, bookings[i].Id);
+                    ChainList<string>? seats = seats_by_booking.Find(bookings[i].Id);
+                    if (seats == null)
+                    {
+                        bookings[i].Seats = new string[0];
+                    }
+                    else
+                    {
+                        // ListAll gives the newest seat first, so they are turned back into the order of the query
+                        string[] listed = seats.ListAll();
+                        string[] in_order = new string[listed.Length];
+
+                        for (int j = 0; j < listed.Length; j++)
+                        {
+                            in_order[j] = listed[listed.Length - 1 - j];
+                        }
+
+                        bookings[i].Seats = in_order;
+                    }
                 }
             }
 
