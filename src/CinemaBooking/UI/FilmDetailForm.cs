@@ -66,7 +66,6 @@ namespace CinemaBooking.UI
             pnlScroll.Dock = DockStyle.Fill;
             pnlScroll.AutoScroll = true;
             pnlScroll.BackColor = UiTheme.BACKGROUND;
-            DarkScroll.Apply(pnlScroll);
 
             btnBack.Click += (sender, e) => _go_back();
             pnlBackBar.Dock = DockStyle.Top;

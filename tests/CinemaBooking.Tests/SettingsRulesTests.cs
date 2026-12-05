@@ -35,11 +35,11 @@ public class SettingsRulesTests
     }
 
     [TestMethod]
-    public void SectionsFor_Admin_HasAddAccountBetweenPasswordAndSignOut()
+    public void SectionsFor_Admin_HasAddAccountAndChangeRoleBetweenPasswordAndSignOut()
     {
         SettingsSection[] expected =
         {
-            SettingsSection.Account, SettingsSection.Password, SettingsSection.AddAccount, SettingsSection.SignOut
+            SettingsSection.Account, SettingsSection.Password, SettingsSection.AddAccount, SettingsSection.ChangeRole, SettingsSection.SignOut
         };
 
         CollectionAssert.AreEqual(expected, SettingsRules.SectionsFor(Role.Admin));
@@ -67,6 +67,27 @@ public class SettingsRulesTests
     }
 
     [TestMethod]
+    public void CanChangeRoles_OnlyAdmin()
+    {
+        Assert.IsTrue(SettingsRules.CanChangeRoles(Role.Admin));
+        Assert.IsFalse(SettingsRules.CanChangeRoles(Role.Staff));
+        Assert.IsFalse(SettingsRules.CanChangeRoles(Role.Customer));
+        Assert.IsFalse(SettingsRules.CanChangeRoles(Role.Guest));
+        Assert.IsFalse(SettingsRules.CanChangeRoles((Role)99));
+    }
+
+    [TestMethod]
+    public void SectionsFor_ChangeRoleAppearsExactlyWhenCanChangeRoles()
+    {
+        foreach (Role role in new Role[] { Role.Guest, Role.Customer, Role.Staff, Role.Admin })
+        {
+            bool has_part = Array.IndexOf(SettingsRules.SectionsFor(role), SettingsSection.ChangeRole) >= 0;
+
+            Assert.AreEqual(SettingsRules.CanChangeRoles(role), has_part, role.ToString());
+        }
+    }
+
+    [TestMethod]
     public void SectionsFor_EverySignedInRole_EndsWithSignOut()
     {
         foreach (Role role in new Role[] { Role.Customer, Role.Staff, Role.Admin })
@@ -90,6 +111,7 @@ public class SettingsRulesTests
         Assert.AreEqual("Change password", SettingsRules.TitleFor(SettingsSection.Password));
         Assert.AreEqual("My bookings", SettingsRules.TitleFor(SettingsSection.Bookings));
         Assert.AreEqual("Add an account", SettingsRules.TitleFor(SettingsSection.AddAccount));
+        Assert.AreEqual("Change a role", SettingsRules.TitleFor(SettingsSection.ChangeRole));
         Assert.AreEqual("Sign out", SettingsRules.TitleFor(SettingsSection.SignOut));
     }
 }
