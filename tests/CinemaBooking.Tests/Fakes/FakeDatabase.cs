@@ -54,6 +54,11 @@ public class FakeDatabase : IDatabase
     public bool ThrowOnSaveShowing { get; set; }
     public bool ThrowOnDeleteShowing { get; set; }
     public bool ThrowOnLoadBookings { get; set; }
+    public bool ThrowOnCancelBooking { get; set; }
+    // counts the calls to GetAllMembers, so a test can see that one member is not found by loading all of them
+    public int GetAllMembersCalls { get; private set; }
+    // counts the calls to UpdateMemberPoints, so a test can see the booking path no longer uses it
+    public int UpdateMemberPointsCalls { get; private set; }
 
     // the real Database.SaveFilm: false if the id is already used
     public bool SaveFilm(Film film)
@@ -163,6 +168,7 @@ public class FakeDatabase : IDatabase
     // returns copies of every member, like rows read fresh from the database
     public Member[] GetAllMembers()
     {
+        GetAllMembersCalls++;
         Member[] stored = _members.ListAll();
         Member[] copies = new Member[stored.Length];
 
@@ -174,9 +180,22 @@ public class FakeDatabase : IDatabase
         return copies;
     }
 
+    // returns a copy of one member by id, null if there is none
+    public Member? GetMemberById(int member_id)
+    {
+        Member? stored = FindMemberById(member_id);
+        if (stored == null)
+        {
+            return null;
+        }
+
+        return CopyMember(stored, stored.Id);
+    }
+
     // changes a member's points and tier, false if the member id is not found
     public bool UpdateMemberPoints(int member_id, int points, int lifetime_points, Tier tier)
     {
+        UpdateMemberPointsCalls++;
         Member? member = FindMemberById(member_id);
         if (member == null)
         {
@@ -211,6 +230,12 @@ public class FakeDatabase : IDatabase
         for (int index = 0; index < booking.Seats.Length; index++)
         {
             _booked_seats.Add(SeatKey(booking.ShowingId, booking.Seats[index]), booking.Reference);
+        }
+
+        // a member booking moves the points in the same step, like the real transaction
+        if (booking.MemberId.HasValue)
+        {
+            ChangeMemberPoints(booking.MemberId.Value, booking.PointsEarned - booking.PointsUsed, booking.PointsEarned);
         }
 
         return new_id;
@@ -260,6 +285,11 @@ public class FakeDatabase : IDatabase
     // cancels a booking and frees its seats, false if it does not exist or is already cancelled
     public bool CancelBooking(int booking_id)
     {
+        if (ThrowOnCancelBooking)
+        {
+            throw new InvalidOperationException("database is down");
+        }
+
         Booking? booking = _bookings.Find(booking_id);
         if (booking == null || booking.Status != BookingStatus.Confirmed)
         {
@@ -272,6 +302,12 @@ public class FakeDatabase : IDatabase
         for (int index = 0; index < booking.Seats.Length; index++)
         {
             _booked_seats.Remove(SeatKey(booking.ShowingId, booking.Seats[index]));
+        }
+
+        // a member booking gives the points back in the same step, never below 0
+        if (booking.MemberId.HasValue)
+        {
+            ChangeMemberPoints(booking.MemberId.Value, booking.PointsUsed - booking.PointsEarned, -booking.PointsEarned);
         }
 
         return true;
@@ -464,6 +500,20 @@ public class FakeDatabase : IDatabase
         }
 
         return null;
+    }
+
+    // changes a member's points the way the real database does: relative to what is stored, never below 0
+    private void ChangeMemberPoints(int member_id, int points_change, int lifetime_change)
+    {
+        Member? member = FindMemberById(member_id);
+        if (member == null)
+        {
+            return;
+        }
+
+        member.Points = Math.Max(0, member.Points + points_change);
+        member.LifetimePoints = Math.Max(0, member.LifetimePoints + lifetime_change);
+        member.Tier = CinemaBooking.Services.LoyaltyService.TierForLifetimePoints(member.LifetimePoints);
     }
 
     // looks through the bookings for one reference

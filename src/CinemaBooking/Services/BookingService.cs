@@ -97,8 +97,6 @@ namespace CinemaBooking.Services
             //a guest has no tier and no points, a member brings their own tier and points
             bool is_guest = !member_id.HasValue;
             Tier tier = Tier.Standard;
-            int current_points = 0;
-            int current_lifetime_points = 0;
             if (member_id.HasValue)
             {
                 Member? member = FindMember(member_id.Value);
@@ -108,8 +106,6 @@ namespace CinemaBooking.Services
                     return false;
                 }
                 tier = member.Tier;
-                current_points = member.Points;
-                current_lifetime_points = member.LifetimePoints;
             }
 
             //money and points
@@ -168,44 +164,6 @@ namespace CinemaBooking.Services
                 return false;
             }
             new_booking.Id = new_id;
-
-            //a member gets the points and may reach a new tier
-            if (member_id.HasValue)
-            {
-                int new_points = current_points + points_earned;
-                int new_lifetime_points = current_lifetime_points + points_earned;
-                Tier new_tier = LoyaltyService.TierForLifetimePoints(new_lifetime_points);
-
-                bool is_points_saved = false;
-                try
-                {
-                    is_points_saved = _database.UpdateMemberPoints(member_id.Value, new_points, new_lifetime_points, new_tier);
-                }
-                catch
-                {
-                    //an exception counts the same as a false result, the points were not saved
-                    is_points_saved = false;
-                }
-
-                if (!is_points_saved)
-                {
-                    //undo the booking: give the seats back first, then cancel it in the database
-                    lock (_seat_lock)
-                    {
-                        grid.FreeSeats(seat_codes);
-                    }
-                    try
-                    {
-                        _database.CancelBooking(new_booking.Id);
-                    }
-                    catch
-                    {
-                        //if the database is down we cannot cancel from here, the seats are already free again
-                    }
-                    error_message = "the booking could not be completed, please try again";
-                    return false;
-                }
-            }
 
             booking = new_booking;
             error_message = "";
@@ -308,8 +266,20 @@ namespace CinemaBooking.Services
                 }
             }
 
+            //the booking and the member's points change in one transaction, so if the database fails nothing was changed
+            bool is_cancelled;
+            try
+            {
+                is_cancelled = _database.CancelBooking(booking.Id);
+            }
+            catch
+            {
+                error_message = "the booking could not be cancelled, please try again";
+                return false;
+            }
+
             //the database is the real guard against cancelling twice, false means already cancelled
-            if (!_database.CancelBooking(booking.Id))
+            if (!is_cancelled)
             {
                 error_message = "this booking is already cancelled";
                 return false;
@@ -326,48 +296,13 @@ namespace CinemaBooking.Services
             }
 
 
-            //take back the points earned give back the points used(guest has no points)
-            if (member != null)
-            {
-                int new_points = member.Points - booking.PointsEarned + booking.PointsUsed;
-                int new_lifetime_points = member.LifetimePoints - booking.PointsEarned;
-
-                //points cannot go below 0
-                if (new_points < 0) new_points = 0;
-                if (new_lifetime_points < 0) new_lifetime_points = 0;
-
-                Tier new_tier = LoyaltyService.TierForLifetimePoints(new_lifetime_points);
-
-                bool is_points_saved = false;
-                try
-                {
-                    is_points_saved = _database.UpdateMemberPoints(member.Id, new_points, new_lifetime_points, new_tier);
-                }
-                catch
-                {
-                    is_points_saved = false;
-                }
-
-                if (!is_points_saved)
-                {
-                    error_message = "the booking was cancelled but the points could not be updated, please tell staff";
-                }
-            }
             return true;
         }
 
         //looks for one member by id, null if there is none
         private Member? FindMember(int member_id)
         {
-            Member[] members = _database.GetAllMembers();
-            for (int index = 0; index < members.Length; index++)
-            {
-                if (members[index].Id == member_id)
-                {
-                    return members[index];
-                }
-            }
-            return null;
+            return _database.GetMemberById(member_id);
         }
 
         //all roles can book
