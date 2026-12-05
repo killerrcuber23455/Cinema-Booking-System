@@ -41,6 +41,24 @@ namespace CinemaBooking.DataStructures
             get { return _count; }
         }
 
+        // how many slots the table has now (card 476, F20)
+        public int SlotCount
+        {
+            get { return _slots.Length; }
+        }
+
+        // the number of slots that fits the given number of items without a resize (a stub for now)
+        public static int SlotsFor(int item_count)
+        {
+            return 16;
+        }
+
+        // makes a table that is big enough for the given number of items (a stub for now)
+        public static HashTable<TKey, TValue> ForItemCount(int item_count)
+        {
+            return new HashTable<TKey, TValue>();
+        }
+
         public HashTable(int initial_slots = 16)
         {
             _slots = new ChainList<HashTableEntry<TKey, TValue>>?[initial_slots];
