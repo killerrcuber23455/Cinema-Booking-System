@@ -260,7 +260,7 @@ Card 336. These are written first (red), before the login code exists, and are i
 
 ### Roles
 
-The rules come from the "who may do what" table in the team's AI context file (section 6). Each test calls the service directly, with no window.
+The rules come from the "who may do what" table in the team's design document (section 6). Each test calls the service directly, with no window.
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -733,7 +733,7 @@ All 22 are automatic (MSTest). Pass rate 100%. Open bugs: none. Screenshot: `doc
 
 ### File loader
 
-Sample files are kept in the test folder. The format is the CSV from the AI context file: `id,title,genre,year,duration_minutes,age_rating,description,poster_file`.
+Sample files are kept in the test folder. The format is the CSV from the team's design document: `id,title,genre,year,duration_minutes,age_rating,description,poster_file`.
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
