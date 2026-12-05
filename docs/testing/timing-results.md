@@ -91,3 +91,39 @@ dotnet test -c Release --filter "TestCategory=Benchmark" --logger "console;verbo
 Every result is printed as a line that starts with BENCH, with the name, what is timed, Debug or Release, and the average in milliseconds. Irwin copies these lines into the results table before and after each optimisation card.
 
 Results (milliseconds): not run yet. Irwin fills the table.
+
+## Array, ChainList and .NET List (card 493)
+
+Test file: `tests/CinemaBooking.Tests/ArrayListTimingTests.cs` (one test with 3 sizes, commit 87a16f3)
+Run: 5 Dec 2026 on Akilesh's PC, once in Debug and once in Release, with no other programs open.
+
+Each piece of work runs once to warm up (not counted), then 5 times, and the table shows the average. One find is too quick to measure, so every find time is for 100 finds together. Every find looks for the last item, so it has to go through all n items. The .NET List is only used inside the test, never in the program.
+
+Commands used:
+
+```
+$env:CINEMA_BENCHMARK = "1"
+dotnet test --filter "FullyQualifiedName~ArrayListTimingTests" --logger "console;verbosity=detailed"
+dotnet test -c Release --filter "FullyQualifiedName~ArrayListTimingTests" --logger "console;verbosity=detailed"
+```
+
+Results (average milliseconds, Debug / Release):
+
+| Operation | n = 1,000 | n = 10,000 | n = 100,000 |
+|---|---|---|---|
+| Add n items, int array | 0.0062 / 0.0118 | 0.0253 / 0.0277 | 0.6530 / 0.1340 |
+| Add n items, ChainList | 0.0376 / 0.0284 | 0.2510 / 0.1581 | 8.4276 / 3.7866 |
+| Add n items, .NET List | 0.0070 / 0.0128 | 0.0470 / 0.0577 | 3.4458 / 2.1535 |
+| Find, 100 finds, int array | 0.4097 / 0.1213 | 5.0350 / 1.3705 | 55.0588 / 12.0842 |
+| Find, 100 finds, ChainList | 1.3065 / 2.9818 | 14.8271 / 5.5054 | 162.2563 / 36.2321 |
+| Find, 100 finds, .NET List | 0.5511 / 0.2370 | 6.2921 / 2.4177 | 40.2598 / 24.6073 |
+
+What the numbers show:
+
+Finding is O(n) in all three, and it grows about 10 times for each step in the Release column (array 1.4 to 12.1 ms, List 2.4 to 24.6 ms, ChainList 5.5 to 36.2 ms from 10,000 to 100,000 items, a bit less than 10 times for ChainList). At 100,000 items in Release the array is the fastest, the List is about 2 times slower and our ChainList is about 3 times slower. A ChainList find has to follow a link to a node somewhere else in memory and call the matching rule for each item, and the array only reads the next number in a row.
+
+Adding to the array is the fastest, but this is not a fair comparison: the array is made before the timer starts and the add only writes the numbers into it. ChainList makes a new node for every item (3.8 ms for 100,000 items in Release) and the List has to grow its inside array now and then (2.2 ms). So the array wins at adding only because its size is known first.
+
+Some numbers do not follow the pattern. ChainList find at 1,000 items in Release (2.9818 ms) is slower than the Debug one and only about half of the 10,000 time, although 10 times more items should take about 10 times longer. The .NET List add at 100,000 in Debug grew 73 times from 10,000. The same causes as in the sort timings above probably explain this (warm-up, and the garbage collector when 100,000 nodes or a new inside array are made), but I did not prove it. I did one run of each build on one PC, so I compare the trend over the three sizes and not one number.
+
+For the program this means: ChainList is fine for the short chains in the hash table and for result lists, where adding at the front is quick, but searching a long ChainList is the slowest of the three, which is why films are looked up by id in the hash table and not by searching a list.
