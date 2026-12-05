@@ -296,6 +296,36 @@ namespace CinemaBooking.Data
             return Trim(members, count);
         }
 
+        // returns one member by id, null if there is none
+        public Member? GetMemberById(int member_id)
+        {
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "SELECT id, name, email, phone, tier, points, lifetime_points, joined_at FROM members WHERE id = @id",
+                connection))
+            {
+                command.Parameters.AddWithValue("@id", member_id);
+
+                using (SqlDataReader reader = command.ExecuteReader())
+                {
+                    if (!reader.Read())
+                    {
+                        return null;
+                    }
+
+                    return new Member(
+                        reader.GetInt32(0),
+                        reader.GetString(1),
+                        reader.GetString(2),
+                        reader.GetString(3),
+                        ReadTier(reader.GetString(4)),
+                        reader.GetInt32(5),
+                        reader.GetInt32(6),
+                        reader.GetDateTime(7));
+                }
+            }
+        }
+
         // updates a member's points, lifetime points and tier. returns true if the member was found.
         public bool UpdateMemberPoints(int member_id, int points, int lifetime_points, Tier tier)
         {
@@ -313,7 +343,46 @@ namespace CinemaBooking.Data
             }
         }
 
+        // changes the points of a member inside the open transaction, relative to what is stored (never below 0),
+        // then sets the tier from the new lifetime points
+        private static void ChangeMemberPoints(SqlConnection connection, SqlTransaction transaction,
+            int member_id, int points_change, int lifetime_change)
+        {
+            int new_lifetime_points;
+
+            using (SqlCommand command = new SqlCommand(
+                "UPDATE members SET " +
+                "points = CASE WHEN points + @points_change < 0 THEN 0 ELSE points + @points_change END, " +
+                "lifetime_points = CASE WHEN lifetime_points + @lifetime_change < 0 THEN 0 ELSE lifetime_points + @lifetime_change END " +
+                "OUTPUT INSERTED.lifetime_points WHERE id = @member_id",
+                connection, transaction))
+            {
+                command.Parameters.AddWithValue("@points_change", points_change);
+                command.Parameters.AddWithValue("@lifetime_change", lifetime_change);
+                command.Parameters.AddWithValue("@member_id", member_id);
+
+                object? result = command.ExecuteScalar();
+                if (result == null)
+                {
+                    // no member row, so the whole transaction is undone
+                    throw new InvalidOperationException("member not found, the points were not changed");
+                }
+                new_lifetime_points = Convert.ToInt32(result);
+            }
+
+            Tier new_tier = CinemaBooking.Services.LoyaltyService.TierForLifetimePoints(new_lifetime_points);
+
+            using (SqlCommand tier_command = new SqlCommand(
+                "UPDATE members SET tier = @tier WHERE id = @member_id", connection, transaction))
+            {
+                tier_command.Parameters.AddWithValue("@tier", new_tier.ToString());
+                tier_command.Parameters.AddWithValue("@member_id", member_id);
+                tier_command.ExecuteNonQuery();
+            }
+        }
+
         // saves a booking and its seats in one transaction and returns the new id.
+        // a member booking also adds its points in the same transaction.
         // if a seat is already taken, nothing is saved and -1 is returned.
         public int SaveBooking(Booking booking)
         {
@@ -358,6 +427,13 @@ namespace CinemaBooking.Data
                             seat_command.Parameters.AddWithValue("@seat_code", booking.Seats[i]);
                             seat_command.ExecuteNonQuery();
                         }
+                    }
+
+                    // a member booking changes the points in this same transaction, so they cannot be lost or overwritten
+                    if (booking.MemberId.HasValue)
+                    {
+                        ChangeMemberPoints(connection, transaction, booking.MemberId.Value,
+                            booking.PointsEarned - booking.PointsUsed, booking.PointsEarned);
                     }
 
                     transaction.Commit();
@@ -418,6 +494,40 @@ namespace CinemaBooking.Data
             }
 
             return Trim(seats, count);
+        }
+
+        // returns the seat codes of all the bookings of one member in one query.
+        // the key is the booking id, the value is the list of seat codes of that booking
+        private HashTable<int, ChainList<string>> GetSeatsOfMember(SqlConnection connection, int member_id)
+        {
+            HashTable<int, ChainList<string>> seats_by_booking = new HashTable<int, ChainList<string>>();
+
+            using (SqlCommand command = new SqlCommand(
+                "SELECT bs.booking_id, bs.seat_code FROM booked_seats bs " +
+                "JOIN bookings b ON b.id = bs.booking_id " +
+                "WHERE b.member_id = @member_id ORDER BY bs.booking_id, bs.seat_code", connection))
+            {
+                command.Parameters.AddWithValue("@member_id", member_id);
+
+                using (SqlDataReader reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        int booking_id = reader.GetInt32(0);
+                        ChainList<string>? seats = seats_by_booking.Find(booking_id);
+
+                        if (seats == null)
+                        {
+                            seats = new ChainList<string>();
+                            seats_by_booking.Add(booking_id, seats);
+                        }
+
+                        seats.Add(reader.GetString(1));
+                    }
+                }
+            }
+
+            return seats_by_booking;
         }
 
         // the columns that every booking query reads, in this order
@@ -485,10 +595,28 @@ namespace CinemaBooking.Data
                     }
                 }
 
-                // the reader is closed now, so the seats can be read for each booking
+                // the reader is closed now, so the seats of all the bookings are read in one query
+                HashTable<int, ChainList<string>> seats_by_booking = GetSeatsOfMember(connection, member_id);
                 for (int i = 0; i < count; i++)
                 {
-                    bookings[i].Seats = GetSeats(connection, bookings[i].Id);
+                    ChainList<string>? seats = seats_by_booking.Find(bookings[i].Id);
+                    if (seats == null)
+                    {
+                        bookings[i].Seats = new string[0];
+                    }
+                    else
+                    {
+                        // ListAll gives the newest seat first, so they are turned back into the order of the query
+                        string[] listed = seats.ListAll();
+                        string[] in_order = new string[listed.Length];
+
+                        for (int j = 0; j < listed.Length; j++)
+                        {
+                            in_order[j] = listed[listed.Length - 1 - j];
+                        }
+
+                        bookings[i].Seats = in_order;
+                    }
                 }
             }
 
@@ -555,6 +683,35 @@ namespace CinemaBooking.Data
                     {
                         seat_command.Parameters.AddWithValue("@id", booking_id);
                         seat_command.ExecuteNonQuery();
+                    }
+
+                    // a member booking gives the points back in this same transaction
+                    int? member_id = null;
+                    int points_earned = 0;
+                    int points_used = 0;
+                    using (SqlCommand read_command = new SqlCommand(
+                        "SELECT member_id, points_earned, points_used FROM bookings WHERE id = @id",
+                        connection, transaction))
+                    {
+                        read_command.Parameters.AddWithValue("@id", booking_id);
+
+                        using (SqlDataReader reader = read_command.ExecuteReader())
+                        {
+                            if (reader.Read())
+                            {
+                                if (!reader.IsDBNull(0))
+                                {
+                                    member_id = reader.GetInt32(0);
+                                }
+                                points_earned = reader.GetInt32(1);
+                                points_used = reader.GetInt32(2);
+                            }
+                        }
+                    }
+
+                    if (member_id.HasValue)
+                    {
+                        ChangeMemberPoints(connection, transaction, member_id.Value, points_used - points_earned, -points_earned);
                     }
 
                     transaction.Commit();
