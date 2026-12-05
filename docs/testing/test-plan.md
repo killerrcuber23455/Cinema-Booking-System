@@ -2,33 +2,33 @@
 
 Author: Akilesh Sookhareea (Tester 1)
 Card: 354 (AB#354)
-Status: draft 4, 22 Nov 2026. Limits and decisions come from Shankar's validation rules table and Divyesh's messages. Rows still marked TBC wait for an answer.
+Status: updated 5 Dec 2026. Limits and decisions come from Shankar's validation rules table and Divyesh's messages.
 
 ## 1. Testing approach
 
 We use four kinds of test, because each one catches a different kind of mistake. The Test type column in the table below says which kind a row is.
 
-**White-box (unit) tests.** I write these while looking at the code, so every branch of a rule gets at least one test. Each test checks one class or method on its own: Film, Screen, Showing, Member, Booking, FilmService, and the booking, loyalty and login services. They are MSTest tests that follow Arrange, Act, Assert, with one idea per test. They don't open a window or touch the real database, so they run quickly and give the same answer every time.
+White-box (unit) tests. I write these while looking at the code, so every branch of a rule gets at least one test. Each test checks one class or method on its own: Film, Screen, Showing, Member, Booking, FilmService, and the booking, loyalty and login services. They are MSTest tests that follow Arrange, Act, Assert, with one idea per test. They don't open a window or touch the real database, so they run quickly and give the same answer every time.
 
-**Black-box tests.** These are written from the rules only, without reading the code. For each rule we try a valid value, an invalid value and the values at the edges. We write the cases this way first, using the validation rules table. After that I read the code and add a white-box test for any branch we missed.
+Black-box tests. These are written from the rules only, without reading the code. For each rule we try a valid value, an invalid value and the values at the edges. We write the cases this way first, using the validation rules table. After that I read the code and add a white-box test for any branch we missed.
 
-**Integration tests.** These check that parts work together, for example a service talking to the real Database class. They run on a separate test SQL Server database and never on the real one. Irwin writes the data-side rows (hash table, linked list, seat grid, search, file loader, database, users and audit log) and I merge them into this file.
+Integration tests. These check that parts work together, for example a service talking to the real Database class. They run on a separate test SQL Server database and never on the real one. Irwin writes the data-side rows (hash table, linked list, seat grid, search, file loader, database, users and audit log) and I merge them into this file.
 
-**System tests.** These run the whole program through its windows by hand. Irwin goes through the full journeys (a guest books, a guest signs up, a customer books and cancels, staff book for a walk-in, an admin adds a showing) and I help. We keep screenshots as proof.
+System tests. These run the whole program through its windows by hand. Irwin goes through the full journeys (a guest books, a guest signs up, a customer books and cancels, staff book for a walk-in, an admin adds a showing) and I help. We keep screenshots as proof.
 
-**More test types.** Regression means we run the whole suite again after every merge and every bug fix and write down the date and the result. Performance means we time things with about 1000 films (resize and search) and a booking, in ms. Security means SQL injection text in every text box, role checks, lock-out after 3 wrong passwords and no plain text passwords. Boundary/negative means the edge values and the wrong input for each rule. Every test is either Automatic (an MSTest test) or Manual (by hand, with a screenshot).
+More test types. Regression means we run the whole suite again after every merge and every bug fix and write down the date and the result. Performance means we time things with about 1000 films (resize and search) and a booking, in ms. Security means SQL injection text in every text box, role checks, lock-out after 3 wrong passwords and no plain text passwords. Boundary/negative means the edge values and the wrong input for each rule. Every test is either Automatic (an MSTest test) or Manual (by hand, with a screenshot).
 
-**Test-driven development.** From Sprint 3, for code that isn't written yet, we work in three steps. First red: write a test that fails and commit it. Then green: write just enough code to make it pass. Then refactor: tidy up and check the tests still pass. We save a Test Explorer screenshot of the red run and the green run in docs/testing/screenshots. The failing tests are pushed before the developer starts the code. The older code (Film, Member, Booking and the hash table) was tested after it was written, and the report says so.
+Test-driven development. From Sprint 3, for code that isn't written yet, we work in three steps. First red: write a test that fails and commit it. Then green: write just enough code to make it pass. Then refactor: tidy up and check the tests still pass. We save a Test Explorer screenshot of the red run and the green run in docs/testing/screenshots. The failing tests are pushed before the developer starts the code. The older code (Film, Member, Booking and the hash table) was tested after it was written, and the report says so.
 
-**Choosing test values.** For each rule we test a normal value, a clearly wrong value, and the values just inside and just outside the limit. For example, the seats run from A1 to H12, so A1 and H12 must be accepted while A0, A13 and I1 must be refused. For the tiers we test 99, 100, 299 and 300 lifetime points. We also test empty input and things that don't exist.
+Choosing test values. For each rule we test a normal value, a clearly wrong value, and the values just inside and just outside the limit. For example, the seats run from A1 to H12, so A1 and H12 must be accepted while A0, A13 and I1 must be refused. For the tiers we test 99, 100, 299 and 300 lifetime points. We also test empty input and things that don't exist.
 
-**When the tests are written.** The test cases and their expected results come from the requirements and the validation rules table, written before or while the code is built. We never copy what the program prints into the expected column. If the actual result is different, either the code or our reading of the rule is wrong, and we work out which.
+When the tests are written. The test cases and their expected results come from the requirements and the validation rules table, written before or while the code is built. We never copy what the program prints into the expected column. If the actual result is different, either the code or our reading of the rule is wrong, and we work out which.
 
-**Results.** The Pass/Fail column only holds Pass, Fail or Not run.
+Results. The Pass/Fail column only holds Pass, Fail or Not run.
 
-**Bugs.** Every failing test becomes a Bug card in Azure Boards with the steps to repeat it, the expected result, the actual result and how serious it is. The card goes to the developer who owns that code. After the fix we run all the unit tests again, repeat the steps that failed, and only then close the card.
+Bugs. Every failing test becomes a Bug card in Azure Boards with the steps to repeat it, the expected result, the actual result and how serious it is. The card goes to the developer who owns that code. After the fix we run all the unit tests again, repeat the steps that failed, and only then close the card.
 
-**What we don't test.** We don't test Visual Studio or .NET themselves. For the AI agent we don't judge what the model says, only that our own code checks the user's role and uses the same services as the buttons.
+What we don't test. We don't test Visual Studio or .NET themselves. For the AI agent we don't judge what the model says, only that our own code checks the user's role and uses the same services as the buttons.
 
 ## 2. Test-case table
 
@@ -697,7 +697,7 @@ MSTest file: `tests/CinemaBooking.Tests/SeatGridTests.cs`. The grid is a plain 8
 | SEAT-19 | Boundary/negative | Automatic | Seat grid | Is a bad code free (IsSeatFree_BadCode_ReturnsFalse, 3 inputs) | Empty 8 x 12 SeatGrid | "", I1, A13 | No change | False, no crash | False for all 3 | Pass | 2026-11-20 | Irwin | - |
 | DB-06b | Integration | Automatic | Database | Same seat booked twice, real database (card 361) | Local CinemaBookingTest database with showing 10 | C5 for showing 10, twice | 1 booking | Second save returns -1 (unique key uq_booked_seats_showing_seat) | Not run yet: waits for the CinemaBookingTest database. Covered in memory by SEAT-04 and in the fake by FAKE-08 | Not run | - | Irwin | - |
 
-Summary (card 361, run on 2026-11-20): 29 test methods (35 runs, because SEAT-10, SEAT-11 and SEAT-19 have several inputs), all automatic. White-box 9, Boundary/negative 20. Passed 29, failed 0. DB-06b (real database) not run yet. Pass rate 100% of what was run. Open bugs: none. Screenshot: `361-seat-grid-tests-green.png`.
+Totals (card 361, run on 2026-11-20): 29 test methods (35 runs, because SEAT-10, SEAT-11 and SEAT-19 have several inputs), all automatic. White-box 9, Boundary/negative 20. Passed 29, failed 0. DB-06b (real database) not run yet. Pass rate 100% of what was run. Open bugs: none. Screenshot: `361-seat-grid-tests-green.png`.
 
 ### Search (card 409)
 
@@ -719,7 +719,7 @@ Search is in Shankar's `FilmService` (card 305). It checks every film, because t
 | SRCH-12 | White-box | Automatic | Search | Title search after resize (SearchByTitle_AfterResize_FindsFilm) | 1000 plain films plus Inception (ID 1001) | "incep" | No change | Inception only | Inception only | Pass | 2026-11-20 | Irwin | - |
 | SRCH-13 | White-box | Automatic | Search | Genre search after resize (SearchByGenre_AfterResize_FindsAllThousand) | 1000 Drama films | "drama" | No change | All 1000 films | 1000 films | Pass | 2026-11-20 | Irwin | - |
 
-Summary (card 409, run on 2026-11-20):
+Totals (card 409, run on 2026-11-20):
 
 | Test type | Tests | Passed | Failed | Not run |
 |---|---|---|---|---|
@@ -727,7 +727,7 @@ Summary (card 409, run on 2026-11-20):
 | Boundary/negative | 5 | 5 | 0 | 0 |
 | Security | 1 | 1 | 0 | 0 |
 | Performance | 1 | 1 | 0 | 0 |
-| **Total** | **22** | **22** | **0** | **0** |
+| Total | 22 | 22 | 0 | 0 |
 
 All 22 are automatic (MSTest). Pass rate 100%. Open bugs: none. Screenshot: `docs/testing/screenshots/409-resize-search-tests-green.png`.
 
@@ -802,7 +802,7 @@ Run on the app from `main`. For each step, also try bad input: blank boxes, lett
 
 The step by step hand tests HT-01 to HT-46 (Irwin, card 363) are in `docs/testing/hand-tests.md`, with a screenshot for each. HT-45a to HT-45d (BUG-09 retest) all pass on 2026-11-27; HT-46 (change password) is Not run because there is no screen yet.
 
-**J1. Guest books seats**
+J1. Guest books seats
 1. Start the app. Click "Book without an account".
 2. Pick a film, then a showing.
 3. Click two free seats. Check that the price is right.
@@ -810,32 +810,32 @@ The step by step hand tests HT-01 to HT-46 (Irwin, card 363) are in `docs/testin
 5. Leave name, email or phone empty and click Book. A clear message should appear.
 6. Fill in the details and book. A booking reference should be shown.
 
-**J2. Guest finds and cancels a booking**
+J2. Guest finds and cancels a booking
 1. Open "Find my booking". Type the reference and the email.
 2. Try the right reference with the wrong email. It should be refused.
 3. Cancel the booking and confirm Yes. The seats should be free again on the seat map.
 4. Try to cancel the same booking again. It should be refused.
 
-**J3. Guest signs up**
+J3. Guest signs up
 1. From the booking summary, click "Create account".
 2. Sign up. The new member should be Standard with 0 points.
 3. Try to sign up again with the same email. It should be refused.
 
-**J4. Customer books and cancels**
+J4. Customer books and cancels
 1. Log in. Check the name, tier and points in the side menu.
 2. Book seats. Check the discount for the tier and the points earned.
 3. Use points on a booking. Check the money taken off (100 points = Rs 50).
 4. Open "My tickets" and cancel. The points earned should be taken back and the points used returned.
 5. Type a wrong password 3 times. The account should lock.
 
-**J5. Staff books for a walk-in**
+J5. Staff books for a walk-in
 1. Log in as staff.
 2. Book seats for a walk-in customer.
 3. Register a new member, then edit them.
 4. Cancel another person's booking.
 5. Check that staff cannot see the Admin windows (films, showings, staff accounts).
 
-**J6. Admin adds a showing**
+J6. Admin adds a showing
 1. Log in as admin.
 2. Add a film with a poster. Remove the poster file, then reopen the film. A placeholder should show, with no crash.
 3. Add a showing. Type letters in the price box. A clear message should appear.
@@ -871,7 +871,7 @@ MSTest files: `tests/CinemaBooking.Tests/Fakes/FakeDatabase.cs` and `tests/Cinem
 
 Not run yet: the same 20 tests on the real `Database` with the local CinemaBookingTest database (Integration). They wait until the test database is set up. Known differences, by design: the fake does not sort `GetTakenSeats` or `GetBookingsForMember` (the real database does), and it does not check that the film and screen of a showing exist (the real database uses foreign keys).
 
-Summary (card 432, run on 2026-11-20): 20 tests, all automatic. White-box 11, Boundary/negative 8, Integration 1. Passed 20, failed 0, not run 0 (plus the real-database run still to do). Pass rate 100%. Open bugs: none. Screenshots: `432-fake-database-red.png` and `432-fake-database-green.png`.
+Totals (card 432, run on 2026-11-20): 20 tests, all automatic. White-box 11, Boundary/negative 8, Integration 1. Passed 20, failed 0, not run 0 (plus the real-database run still to do). Pass rate 100%. Open bugs: none. Screenshots: `432-fake-database-red.png` and `432-fake-database-green.png`.
 
 ### Sort and search timings (card 425)
 
@@ -896,9 +896,9 @@ MSTest file: `tests/CinemaBooking.Tests/SortPerformanceTests.cs`. Week 8: Kushal
 
 Big O check: when n grows 10 times, merge sort gets about 12 to 16 times slower (O(n log n) predicts about 12.5 to 13.3), and bubble sort gets 124 times slower (O(n squared) predicts 100). Linear search grows about 10 times (O(n)), while binary search and hash lookup stay flat at a few hundredths of a millisecond for 100 searches (O(log n) and O(1)); their small ups and downs are stopwatch noise.
 
-Summary (card 425, run on 2026-11-26): 14 tests, all automatic, all Performance. Passed 14, failed 0, not run 0. Bubble sort at 100,000 films was left out on purpose (about 3 minutes per sort).
+Totals (card 425, run on 2026-11-26): 14 tests, all automatic, all Performance. Passed 14, failed 0, not run 0. Bubble sort at 100,000 films was left out on purpose (about 3 minutes per sort).
 
-### Extra test types (card 418) and summary
+### Extra test types (card 418) and totals
 
 MSTest file: `tests/CinemaBooking.Tests/PerformanceSecurityTests.cs`. These run without SQL Server (the booking tests use the FakeDatabase from card 432). The times are printed by the tests and shown in Test Explorer under Standard Output.
 
@@ -1067,7 +1067,7 @@ File: `tests/CinemaBooking.Tests/Fakes/FakeAiClient.cs` (our own fake, no mock l
 | FAKEAI-07 | Boundary/negative | Automatic | Agent / Fake AI client | Cancelled while waiting (AskAsync_CancelledWhileWaiting_ReturnsStoppedMessage) | No database and no network; a FakeAiClient built with scripted AiReply values | Delay 5000 ms, token cancelled after 50 ms | Nothing is stored or changed | IsOk is false, "the request was stopped", the call does not wait the full 5 seconds | As expected | Pass | 2026-11-30 | Akilesh | - |
 | FAKEAI-08 | White-box | Automatic | Agent / Fake AI client | The last messages sent are kept (AskAsync_LastMessages_AreTheOnesSent) | No database and no network; a FakeAiClient built with scripted AiReply values | One call with an array of messages | Nothing is stored or changed | LastMessages is the same array that was sent | As expected | Pass | 2026-11-30 | Akilesh | - |
 
-## 3. Summary
+## 3. Totals
 
 Worked out on 30 Nov 2026. Update it after every run. It counts every row of the test-case table, including the data-side rows. The manual journeys J1 to J6 are steps, not rows, and are not counted.
 
