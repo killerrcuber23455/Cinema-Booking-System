@@ -55,3 +55,39 @@ Why single steps do not match exactly: merge sort grew 15.9 times from 1,000 to 
 Warm-up and Debug against Release: the warm-up run is not counted, but .NET keeps speeding up new code for a while after it starts, so small sizes jump around in both builds. In this run Debug was faster than Release for merge sort at 1,000 and 10,000 films, and Release was faster only at 100,000. Thus, we compare the trend over the three sizes, not one size.
 
 Limits of these numbers: the binary search and hash times are a few hundredths of a millisecond, close to what the stopwatch can measure, so their small ups and downs (for example binary search at 0.1079 ms at 100,000 in Release, or the hash lookup at 100,000 being quicker than at 1,000) are noise, not a real change. Search times are for 100 searches, so one linear search through 100,000 films takes about 8 to 9 ms and one binary search takes about 0.001 ms or less.
+
+## Benchmark tests (card 471)
+
+Test file: `tests/CinemaBooking.Tests/OptimisationBenchmarks.cs` (9 tests, written by Divyesh, added on 5 Dec 2026, commit 221d3d0)
+
+These tests only measure and print. They never fail because a time is slow. They are built with the normal suite but they do not run in it. Without the variable CINEMA_BENCHMARK set to 1 all 9 show as skipped. The normal suite on 5 Dec 2026 shows 1292 tests, 1283 passed, 0 failed, 9 skipped.
+
+The six tests with Sql in the name also need CINEMA_TEST_DB set to a TEST database, like the other database tests. They put their own data in and remove it again after each test.
+
+Each piece of work is timed 5 times after one warm-up run and the average is printed. Where one call is too quick to measure, the test times 20 calls together.
+
+The tests are:
+
+| ID | What is timed | Database |
+|---|---|---|
+| B-01 | BookSeats, 48 guest bookings of 2 seats | fake |
+| B-02 | FindMember by email, 100 members | fake |
+| B-03 | FindMember by email, 1000 members | fake |
+| S-01 | GetBookingsForMember, 50 bookings | SQL Server |
+| S-02 | GetBookingsForMember, 96 bookings | SQL Server |
+| S-03 | FindMember by email, 200 members | SQL Server |
+| S-04 | SaveBooking, 50 bookings of 1 seat | SQL Server |
+| S-05 | CancelBooking, 50 cancels | SQL Server |
+| S-06 | GetTakenSeats, 96 seats taken | SQL Server |
+
+How to run them (PowerShell, from the repo folder), once in Debug and once in Release:
+
+```
+$env:CINEMA_BENCHMARK = "1"
+dotnet test --filter "TestCategory=Benchmark" --logger "console;verbosity=detailed"
+dotnet test -c Release --filter "TestCategory=Benchmark" --logger "console;verbosity=detailed"
+```
+
+Every result is printed as a line that starts with BENCH, with the name, what is timed, Debug or Release, and the average in milliseconds. Irwin copies these lines into the results table before and after each optimisation card.
+
+Results (milliseconds): not run yet. Irwin fills the table.
