@@ -1,6 +1,6 @@
 # Hand tests (card 363)
 
-Irwin Chinathoo (Tester 2). These are black-box tests: I used the program only through the screen and did not read the code. Each row is one thing to click or type, and the expected result comes from the rules in file 27 and the decision log. Moreover, every failure got a bug number, and the screenshots are in docs/testing/screenshots/hand.
+Irwin Chinathoo (Tester 2). These are black-box tests: I used the program only through the screen and did not read the code. Each row is one thing to click or type, and the expected result comes from the team rules and the decision log. Moreover, every failure got a bug number, and the screenshots are in docs/testing/screenshots/hand.
 
 I tested on feature/divyesh in a Debug build, so the demo showings are loaded, with my local CinemaBooking database built from database/cinema.sql. I never used the real database. The film file was films_sample.csv, which loads 10 films and skips 2 bad rows.
 

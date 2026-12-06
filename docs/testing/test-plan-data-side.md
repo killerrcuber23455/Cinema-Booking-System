@@ -4,7 +4,7 @@ Irwin Chinathoo (Tester 2). Card 354. Akilesh merges this part into test-plan.md
 
 This part covers Kushal's code: our own hash tables and linked list, the seat grid, search, the file loader and the database. All the tables use the columns we agreed on 18 Nov. If a row could not run yet, the Actual result says why and it is marked Not run.
 
-Additionally, the sizes come from the AI context file: seats are rows A to H and 1 to 12 (96 seats), and the hash table grows when it is about 75% full.
+Additionally, the sizes come from the team rules: seats are rows A to H and 1 to 12 (96 seats), and the hash table grows when it is about 75% full.
 
 ## 1. Hash table (films by ID, card 356)
 
@@ -147,7 +147,7 @@ All 22 are automatic and, moreover, all of them passed. Screenshot: 409-resize-s
 
 ## 6. File loader
 
-The sample files are kept in the test folder. The format is the CSV from the AI context file: id, title, genre, year, duration_minutes, age_rating, description, poster_file.
+The sample files are kept in the test folder. The format is the CSV from the team rules: id, title, genre, year, duration_minutes, age_rating, description, poster_file.
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -206,7 +206,7 @@ The file is DatabaseUserTests.cs. These are integration tests on my local Cinema
 | USER-02 | Security | Automatic | Users | No plain password stored | Local CinemaBookingTest database built from cinema.sql | Save a user with password "abc123" | - | The password column holds a hash, not "abc123" | Not run yet: the hash is made by Shankar's PasswordHasher (card 333), tested with the login service | Not run | - | Irwin | - |
 | AUD-02 | Integration | Automatic | Audit log | Rows come back in order | Local CinemaBookingTest database built from cinema.sql | Write 3 rows | - | Read back oldest to newest (or newest first, TBC) | Not run: UserRepository has no method to read audit rows back in order | Not run | - | Irwin | - |
 
-On 22 Nov 2026, 15 ran, 11 passed and 4 failed. The 4 failures were real bugs (BUG-05 to BUG-08): when a database rule refused the data, UserRepository let the SqlException out instead of returning -1 or false. File 27 says the Data layer should catch it. Thus, Kushal fixed it in card 318. Screenshot: 337-database-user-tests.png.
+On 22 Nov 2026, 15 ran, 11 passed and 4 failed. The 4 failures were real bugs (BUG-05 to BUG-08): when a database rule refused the data, UserRepository let the SqlException out instead of returning -1 or false. The team rules say the Data layer should catch it. Thus, Kushal fixed it in card 318. Screenshot: 337-database-user-tests.png.
 
 On 26 Nov 2026 I cherry-picked Kushal's 318 fix (116ebf6 and e637a18) and ran them again: all 15 passed, hence BUG-05 to BUG-08 are closed. Screenshot: 337-database-user-tests-retest.png.
 
