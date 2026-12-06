@@ -260,7 +260,7 @@ Card 336. These are written first (red), before the login code exists, and are i
 
 ### Roles
 
-The rules come from the "who may do what" table in the team's AI context file (section 6). Each test calls the service directly, with no window.
+The rules come from the "who may do what" table in the team rules document (section 6). Each test calls the service directly, with no window.
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -733,7 +733,7 @@ All 22 are automatic (MSTest). Pass rate 100%. Open bugs: none. Screenshot: `doc
 
 ### File loader
 
-Sample files are kept in the test folder. The format is the CSV from the AI context file: `id,title,genre,year,duration_minutes,age_rating,description,poster_file`.
+Sample files are kept in the test folder. The format is the team film CSV: `id,title,genre,year,duration_minutes,age_rating,description,poster_file`.
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -792,7 +792,7 @@ MSTest file: `tests/CinemaBooking.Tests/DatabaseUserTests.cs`, integration tests
 | USER-02 | Security | Automatic | Users | No plain password stored | Local CinemaBookingTest database built from cinema.sql | Save a user with password "abc123" | - | The password column holds a hash, not "abc123" | Not run yet: the hash is made by Shankar's PasswordHasher (card 333), tested with the login service | Not run | - | Irwin | - |
 | AUD-02 | Integration | Automatic | Audit log | Rows come back in order | Local CinemaBookingTest database built from cinema.sql | Write 3 rows | - | Read back oldest to newest (or newest first, TBC) | Not run: UserRepository has no method to read audit rows back in order | Not run | - | Irwin | - |
 
-Run on 2026-11-22: 15 runs, 11 passed, 4 failed. The 4 failures are real bugs (BUG-05 to BUG-08): when a database rule refuses the data, UserRepository lets the SqlException out instead of returning -1 or false. File 27 says normal problems return -1 or false and SqlException is caught in the Data layer. Assigned to Kushal (card 318). Screenshot: `337-database-user-tests.png`.
+Run on 2026-11-22: 15 runs, 11 passed, 4 failed. The 4 failures are real bugs (BUG-05 to BUG-08): when a database rule refuses the data, UserRepository lets the SqlException out instead of returning -1 or false. The team rules say normal problems return -1 or false and SqlException is caught in the Data layer. Assigned to Kushal (card 318). Screenshot: `337-database-user-tests.png`.
 
 Retest on 2026-11-26, after cherry-picking Kushal's 318 fix (`116ebf6` and `e637a18`) onto `feature/irwin`: 15 runs, 15 passed, 0 failed. BUG-05 to BUG-08 are closed. Screenshot: `337-database-user-tests-retest.png`.
 

@@ -1,6 +1,6 @@
 // the settings page: what the user box at the bottom of the side menu opens (owner: divyesh)
 // it draws the parts that SettingsRules gives for the signed in role, one card for each part, from top to bottom.
-// it holds no rules: the words and the parts come from SettingsRules, the new account is made by StaffAccountsForm
+// it holds no rules: the words and the parts come from SettingsRules, the new account is made by StaffAccountsForm and a role is changed by ChangeRoleForm
 using System;
 using System.Drawing;
 using System.Windows.Forms;
@@ -22,6 +22,9 @@ namespace CinemaBooking.UI
 
         // the add account form holds four boxes, a button and a message
         private static readonly int ADD_FORM_HEIGHT = FormParts.HeightForRows(StaffInput.BOX_COUNT);
+
+        // the change a role form holds two boxes, a button and a message
+        private static readonly int CHANGE_ROLE_FORM_HEIGHT = FormParts.HeightForRows(ChangeRoleInput.BOX_COUNT);
 
         private readonly Role _role;
         private readonly string _email;
@@ -66,6 +69,9 @@ namespace CinemaBooking.UI
                     case SettingsSection.AddAccount:
                         AddNewAccountCard();
                         break;
+                    case SettingsSection.ChangeRole:
+                        AddChangeRoleCard();
+                        break;
                     default:
                         AddSignOutCard();
                         break;
@@ -107,6 +113,17 @@ namespace CinemaBooking.UI
             StaffAccountsForm form = new StaffAccountsForm(_auth_service, _role, _email, _show_good_message);
             form.BackColor = UiTheme.CARD;
             form.SetBounds(CARD_INNER, CARD_INNER, CARD_WIDTH - (2 * CARD_INNER), ADD_FORM_HEIGHT);
+            card.Controls.Add(form);
+        }
+
+        // only an admin gets this card, the form is the one that moves an account between staff and admin
+        private void AddChangeRoleCard()
+        {
+            RoundedPanel card = MakeCard(SettingsSection.ChangeRole, CHANGE_ROLE_FORM_HEIGHT, false);
+
+            ChangeRoleForm form = new ChangeRoleForm(_auth_service, _role, _email, _show_good_message);
+            form.BackColor = UiTheme.CARD;
+            form.SetBounds(CARD_INNER, CARD_INNER, CARD_WIDTH - (2 * CARD_INNER), CHANGE_ROLE_FORM_HEIGHT);
             card.Controls.Add(form);
         }
 
