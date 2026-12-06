@@ -17,12 +17,13 @@ namespace CinemaBooking.UI
         public const int BOX_AGE_RATING = 5;
         public const int BOX_DESCRIPTION = 6;
         public const int BOX_POSTER = 7;
-        public const int BOX_COUNT = 8;
+        public const int BOX_TRAILER = 8;
+        public const int BOX_COUNT = 9;
 
         // one message for each box and an empty text for a box that is fine
         // the page shows each message under its box. a missing value counts as empty
         public static string[] CheckBoxes(string id_text, string title, string genre, string year_text,
-            string duration_text, string age_rating_text, string description, string poster_file)
+            string duration_text, string age_rating_text, string description, string poster_file, string trailer_url = "")
         {
             string clean_title = (title ?? "").Trim();
             string clean_genre = (genre ?? "").Trim();
@@ -86,6 +87,15 @@ namespace CinemaBooking.UI
             }
 
             return messages;
+        }
+
+        // the same as the one below, with the trailer link box (card 485)
+        public static bool TryRead(string id_text, string title, string genre, string year_text,
+            string duration_text, string age_rating_text, string description, string poster_file,
+            string trailer_url, out Film? film, out string error_message)
+        {
+            return TryRead(id_text, title, genre, year_text, duration_text, age_rating_text,
+                description, poster_file, out film, out error_message);
         }
 
         public static bool TryRead(string id_text, string title, string genre, string year_text,
