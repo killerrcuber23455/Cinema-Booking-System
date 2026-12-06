@@ -162,7 +162,7 @@ public class FilmServicePrefixSearchTests
 
         Film[] result = service.SearchByTitlePrefix(null!);
 
-        Assert.AreEqual(13, result.Length);
+        Assert.HasCount(13, result);
     }
 
     // "0" sorts before every title, "Cat" falls between two titles, "Zorro" sorts after every title
@@ -176,7 +176,7 @@ public class FilmServicePrefixSearchTests
 
         Film[] result = service.SearchByTitlePrefix(text);
 
-        Assert.AreEqual(0, result.Length);
+        Assert.IsEmpty(result);
     }
 
     [TestMethod]
@@ -208,7 +208,7 @@ public class FilmServicePrefixSearchTests
 
         Film[] result = service.SearchByTitlePrefix("knight");
 
-        Assert.AreEqual(0, result.Length);
+        Assert.IsEmpty(result);
     }
 
     [TestMethod]
@@ -218,7 +218,7 @@ public class FilmServicePrefixSearchTests
 
         Film[] result = service.SearchByTitle("knight");
 
-        Assert.AreEqual(1, result.Length);
+        Assert.HasCount(1, result);
     }
 
     [TestMethod]
@@ -243,7 +243,7 @@ public class FilmServicePrefixSearchTests
         service.AddFilm(MakeFilm(20, "Alien Nation"), Role.Admin, out _);
         Film[] result = service.SearchByTitlePrefix("Alien");
 
-        Assert.AreEqual(5, result.Length);
+        Assert.HasCount(5, result);
     }
 
     [TestMethod]
@@ -255,7 +255,7 @@ public class FilmServicePrefixSearchTests
         service.RemoveFilm(2, Role.Admin, out _);
         Film[] result = service.SearchByTitlePrefix("Alien");
 
-        Assert.AreEqual(3, result.Length);
+        Assert.HasCount(3, result);
     }
 
     [TestMethod]
@@ -294,7 +294,7 @@ public class FilmServicePrefixSearchTests
         service.SearchByTitlePrefix(prefix);
 
         int max_comparisons = max_search_steps + match_count + 1;
-        Assert.IsTrue(service.LastPrefixComparisons <= max_comparisons,
+        Assert.IsLessThanOrEqualTo(max_comparisons, service.LastPrefixComparisons,
             "compared " + service.LastPrefixComparisons + " of " + how_many + " titles, expected at most " + max_comparisons);
     }
 }
