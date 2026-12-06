@@ -255,34 +255,27 @@ namespace CinemaBooking.Services
             }
         }
 
-        // red stub: a starts-with search that still looks at every film, the binary search comes in the green commit (card 477)
+        // finds the films whose title starts with the text, any case, in title order (card 477)
+        // it uses binary search on the sorted copy, so it looks at about log n titles and not at every film
+        // the films page does not use it: the page needs partial matching ("knight" finds "The Dark Knight") and
+        // this search is for starts-with only, so the page stays on SearchByTitle
         public Film[] SearchByTitlePrefix(string search_text)
         {
-            ChainList<Film> results = new ChainList<Film>();
-
             if (search_text == null)
             {
                 search_text = "";
             }
 
-            Film[] all_films = _films.ListAll();
-            int title_checks = 0;
+            Film[] sorted_films = GetSortedByTitle();
+            int comparison_count;
+            Film[] matches = SortHelper.PrefixSearch(sorted_films, search_text, out comparison_count);
 
-            for (int film_index = 0; film_index < all_films.Length; film_index++)
-            {
-                title_checks++;
-
-                if (all_films[film_index].Title.StartsWith(search_text, StringComparison.OrdinalIgnoreCase))
-                {
-                    results.Add(all_films[film_index]);
-                }
-            }
             lock (_sorted_lock)
             {
-                _last_prefix_comparisons = title_checks;
+                _last_prefix_comparisons = comparison_count;
             }
 
-            return results.ListAll();
+            return matches;
         }
     }
 }
