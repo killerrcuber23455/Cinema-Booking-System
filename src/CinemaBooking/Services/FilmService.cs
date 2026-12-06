@@ -5,6 +5,7 @@ using CinemaBooking.Data;
 using CinemaBooking.DataStructures;
 using CinemaBooking.Models;
 using CinemaBooking.Algorithms;
+using System.Security.Cryptography;
 
 namespace CinemaBooking.Services
 {
@@ -239,6 +240,49 @@ namespace CinemaBooking.Services
             int index = SortHelper.BinarySearch(sorted_films, title.Trim());
 
             return index == -1 ? null : sorted_films[index];
+        }
+
+        // how many titles the last prefix search looked at, so the tests can count the work (card 477)
+        private int _last_prefix_comparisons;
+        public int LastPrefixComparisons
+        {
+            get
+            {
+                lock (_sorted_lock)
+                {
+                    return _last_prefix_comparisons;
+                }
+            }
+        }
+
+        // red stub: a starts-with search that still looks at every film, the binary search comes in the green commit (card 477)
+        public Film[] SearchByTitlePrefix(string search_text)
+        {
+            ChainList<Film> results = new ChainList<Film>();
+
+            if (search_text == null)
+            {
+                search_text = "";
+            }
+
+            Film[] all_films = _films.ListAll();
+            int title_checks = 0;
+
+            for (int film_index = 0; film_index < all_films.Length; film_index++)
+            {
+                title_checks++;
+
+                if (all_films[film_index].Title.StartsWith(search_text, StringComparison.OrdinalIgnoreCase))
+                {
+                    results.Add(all_films[film_index]);
+                }
+            }
+            lock (_sorted_lock)
+            {
+                _last_prefix_comparisons = title_checks;
+            }
+
+            return results.ListAll();
         }
     }
 }
