@@ -24,6 +24,10 @@ namespace CinemaBooking.Models
         public string Description { get; set; }
         public string PosterFile { get; set; }
 
+        // a YouTube link for the trailer, empty when the film has none (card 485)
+        // it has a start value and is not a constructor parameter, so every existing new Film(...) still works
+        public string TrailerUrl { get; set; } = "";
+
         //constructor
         public Film(int id, string title, string genre, int year, int duration_minutes, int age_rating,
             string description, string poster_file)
@@ -133,6 +137,13 @@ namespace CinemaBooking.Models
                 error_message = "poster must be a file name only, up to " + MAX_POSTER_FILE_LENGTH + " characters";
                 return false;
             }
+            error_message = "";
+            return true;
+        }
+
+        //the trailer link is optional, if it is filled it must be an https YouTube link (a stub for now, card 485)
+        public static bool IsValidTrailerUrl(string? trailer_url, out string error_message)
+        {
             error_message = "";
             return true;
         }
