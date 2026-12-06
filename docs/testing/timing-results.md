@@ -29,7 +29,7 @@ Nevertheless, single steps do not match exactly. Merge sort grew 15.9 times from
 
 ## Booking path benchmarks (card 472)
 
-These are the numbers for Kushal's cards 463, 464, 473 and 474. The tests are in OptimisationBenchmarks.cs, written by Akilesh for card 471, and I did not change them.
+These are the numbers for Kushal's cards 463, 464, 473 and 474. The tests are in OptimisationBenchmarks.cs, which Divyesh wrote and Akilesh added to the test project for card 471, and I did not change them.
 
 I ran them on 4 Dec 2026. The changes were not in dev yet, so I made a separate folder with git worktree and checked out each commit in turn with the benchmark file copied in. Additionally, for 473 I rebuilt CinemaBookingTestDb from that commit's cinema.sql, because 473 adds indexes. Moreover, each version was run 3 times in Debug and 3 times in Release with other programs closed and the charger in. All 9 tests passed in every run. The numbers are the average of my 3 runs, in ms.
 
