@@ -55,3 +55,36 @@ Why single steps do not match exactly: merge sort grew 15.9 times from 1,000 to 
 Warm-up and Debug against Release: the warm-up run is not counted, but .NET keeps speeding up new code for a while after it starts, so small sizes jump around in both builds. In this run Debug was faster than Release for merge sort at 1,000 and 10,000 films, and Release was faster only at 100,000. Thus, we compare the trend over the three sizes, not one size.
 
 Limits of these numbers: the binary search and hash times are a few hundredths of a millisecond, close to what the stopwatch can measure, so their small ups and downs (for example binary search at 0.1079 ms at 100,000 in Release, or the hash lookup at 100,000 being quicker than at 1,000) are noise, not a real change. Search times are for 100 searches, so one linear search through 100,000 films takes about 8 to 9 ms and one binary search takes about 0.001 ms or less.
+
+## AVL tree, hash table and sorted array (card 482)
+
+Divyesh K Shabajee. Card 482.
+
+I wanted to see if our own AVL tree is faster than the hash table we already use, and how both do against a plain sorted array. The tree is in AvlTree.cs and the pseudocode is in docs/design/avl-tree.md. The timing tests are in AvlTreeBenchmarks.cs.
+
+Each structure gets the same 10,000 number keys, added in a random order. The seed is fixed at 482, so every run uses the same keys. Each piece of work runs once as a warm-up and then 5 more times, and I took the average of those 5. The sorted array is only a small helper inside the test file, it uses binary search to find and moves the other items along to add or remove. The hash table has no order, so to get its keys in order I list them and then sort them in the test. These tests only run when CINEMA_BENCHMARK is set to 1, so the normal suite skips them.
+
+I ran them on my PC on 4 Dec, on my branch before Kushal's card 476 was merged, in Debug and in Release:
+
+```
+$env:CINEMA_BENCHMARK = "1"
+dotnet test tests\CinemaBooking.Tests --filter "FullyQualifiedName~AvlTreeBenchmarks" --logger "console;verbosity=detailed"
+dotnet test tests\CinemaBooking.Tests -c Release --filter "FullyQualifiedName~AvlTreeBenchmarks" --logger "console;verbosity=detailed"
+```
+
+Average times in ms (Debug / Release):
+
+| What | AVL tree | Hash table | Sorted array |
+|---|---|---|---|
+| add 10,000 keys | 9.93 / 6.93 | 6.39 / 4.16 | 114.12 / 42.73 |
+| find 10,000 keys | 3.65 / 1.47 | 16.38 / 1.90 | 1.78 / 1.29 |
+| remove 5,000 keys | 4.61 / 4.78 | 0.70 / 1.24 | 83.69 / 43.82 |
+| all 10,000 keys in order | 0.26 / 0.24 | 0.89 / 0.79 | 0.04 / 0.06 |
+
+The hash table was the fastest to add and remove keys. The sorted array was by far the slowest there, about 10 times slower to add and 35 times slower to remove in Release, because every add or remove has to move all the items after it. The tree was in the middle.
+
+For finding, the three were close in Release. In Debug the hash table was a lot slower (16.38 ms). That is because at the time of this run every find in the hash table made a small new object and boxed the key. Kushal fixed this in card 476, so I will run the find test again after his work is merged.
+
+To get all the keys in order, the sorted array only has to copy itself, and the tree just walks through its nodes. The hash table has to sort first, so it was about 3 times slower than the tree.
+
+So we keep the hash table in the program. We look things up by film id, member id and email, and for that the hash table is the fastest to add and remove and close enough to find. The tree would only be the better choice if we needed the keys in order while they keep changing, and the program does not need that right now. The tree stays in the code for the report, but nothing in the program uses it.

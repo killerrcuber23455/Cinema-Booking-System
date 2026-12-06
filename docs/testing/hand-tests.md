@@ -7,7 +7,7 @@ Film file used: `films_sample.csv` (10 films load, 2 bad rows skipped). No film 
 Status: run on 22 and 23 Nov 2026. Several pages are not built yet (accounts, saving a booking), so their tests are marked Not run and should be run again when those parts are merged.
 Retest on 27 Nov 2026 (HT-45, BUG-09): `feature/divyesh` at `0e3177d` (Divyesh's fix in card 442, commits `6053ccd` and `23f250b`). The `CinemaBooking` database was reset with `database/cinema.sql` first, then a first admin, a staff account and a customer were made through the program, and the admin loaded `films_sample.csv`.
 
-How to read the table: each row is one thing to click or type. Expected result comes from the rules in file 27 and the decision log, not from the code. Every Fail gets a Bug card in Azure and a Bug ID here. Screenshots are saved in `docs/testing/screenshots/hand/` as `HT-xx.png`.
+How to read the table: each row is one thing to click or type. Expected result comes from the team rules and the decision log, not from the code. Every Fail gets a Bug card in Azure and a Bug ID here. Screenshots are saved in `docs/testing/screenshots/hand/` as `HT-xx.png`.
 
 ## Windows tested
 
