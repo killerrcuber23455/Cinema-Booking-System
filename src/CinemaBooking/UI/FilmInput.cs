@@ -29,6 +29,7 @@ namespace CinemaBooking.UI
             string clean_genre = (genre ?? "").Trim();
             string clean_description = (description ?? "").Trim();
             string clean_poster = (poster_file ?? "").Trim();
+            string clean_trailer = (trailer_url ?? "").Trim();
 
             string[] messages = new string[BOX_COUNT];
             for (int index = 0; index < BOX_COUNT; index++)
@@ -86,28 +87,33 @@ namespace CinemaBooking.UI
                 messages[BOX_POSTER] = message.TrimEnd('\n');
             }
 
+            if (!Film.IsValidTrailerUrl(clean_trailer, out message))
+            {
+                messages[BOX_TRAILER] = message.TrimEnd('\n');
+            }
+
             return messages;
         }
 
-        // the same as the one below, with the trailer link box (card 485)
+        // the old call without the trailer link box, kept so nothing else has to change
         public static bool TryRead(string id_text, string title, string genre, string year_text,
             string duration_text, string age_rating_text, string description, string poster_file,
-            string trailer_url, out Film? film, out string error_message)
+            out Film? film, out string error_message)
         {
             return TryRead(id_text, title, genre, year_text, duration_text, age_rating_text,
-                description, poster_file, out film, out error_message);
+                description, poster_file, "", out film, out error_message);
         }
 
         public static bool TryRead(string id_text, string title, string genre, string year_text,
             string duration_text, string age_rating_text, string description, string poster_file,
-            out Film? film, out string error_message)
+            string trailer_url, out Film? film, out string error_message)
         {
             film = null;
 
             // one line for each wrong box, in the order the boxes are on the page
             string all_errors = "";
             string[] box_messages = CheckBoxes(id_text, title, genre, year_text, duration_text,
-                age_rating_text, description, poster_file);
+                age_rating_text, description, poster_file, trailer_url);
             for (int index = 0; index < box_messages.Length; index++)
             {
                 if (box_messages[index] != "")
@@ -135,6 +141,7 @@ namespace CinemaBooking.UI
 
             film = new Film(id, (title ?? "").Trim(), (genre ?? "").Trim(), year, duration_minutes, age_rating,
                 (description ?? "").Trim(), (poster_file ?? "").Trim());
+            film.TrailerUrl = (trailer_url ?? "").Trim();
             error_message = "";
             return true;
         }
