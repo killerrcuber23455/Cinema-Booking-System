@@ -502,9 +502,9 @@ namespace CinemaBooking.Data
 
         // returns the seat codes of all the bookings of one member in one query.
         // the key is the booking id, the value is the list of seat codes of that booking
-        private HashTable<int, ChainList<string>> GetSeatsOfMember(SqlConnection connection, int member_id)
+        private HashTable<int, ChainList<string>> GetSeatsOfMember(SqlConnection connection, int member_id, int booking_count)
         {
-            HashTable<int, ChainList<string>> seats_by_booking = new HashTable<int, ChainList<string>>();
+            HashTable<int, ChainList<string>> seats_by_booking = HashTable<int, ChainList<string>>.ForItemCount(booking_count);
 
             using (SqlCommand command = new SqlCommand(
                 "SELECT bs.booking_id, bs.seat_code FROM booked_seats bs " +
@@ -600,7 +600,7 @@ namespace CinemaBooking.Data
                 }
 
                 // the reader is closed now, so the seats of all the bookings are read in one query
-                HashTable<int, ChainList<string>> seats_by_booking = GetSeatsOfMember(connection, member_id);
+                HashTable<int, ChainList<string>> seats_by_booking = GetSeatsOfMember(connection, member_id, count);
                 for (int i = 0; i < count; i++)
                 {
                     ChainList<string>? seats = seats_by_booking.Find(bookings[i].Id);
