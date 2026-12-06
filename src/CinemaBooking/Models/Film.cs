@@ -12,6 +12,7 @@ namespace CinemaBooking.Models
         private const int MAX_GENRE_LENGTH = 50;
         private const int MAX_DESCRIPTION_LENGTH = 500;
         private const int MAX_POSTER_FILE_LENGTH = 100;
+        private const int MAX_TRAILER_URL_LENGTH = 200;
 
 
         //properties of film
@@ -141,11 +142,38 @@ namespace CinemaBooking.Models
             return true;
         }
 
-        //the trailer link is optional, if it is filled it must be an https YouTube link (a stub for now, card 485)
+        //the trailer link is optional, if it is filled it must be an https YouTube link (card 485)
         public static bool IsValidTrailerUrl(string? trailer_url, out string error_message)
         {
+            if (string.IsNullOrWhiteSpace(trailer_url))
+            {
+                error_message = "";
+                return true;
+            }
+
+            string clean_link = trailer_url.Trim();
+
+            if (clean_link.Length > MAX_TRAILER_URL_LENGTH
+                || !Uri.TryCreate(clean_link, UriKind.Absolute, out Uri? link)
+                || link.Scheme != Uri.UriSchemeHttps
+                || !IsYouTubeHost(link.Host))
+            {
+                error_message = "trailer link must be an https YouTube link, for example https://www.youtube.com/watch?v=..., up to "
+                    + MAX_TRAILER_URL_LENGTH + " characters";
+                return false;
+            }
+
             error_message = "";
             return true;
+        }
+
+        //only these YouTube addresses are allowed, so a look-alike like www.youtube.com.evil.com is refused
+        private static bool IsYouTubeHost(string host)
+        {
+            string host_lower = host.ToLower();
+
+            return host_lower == "www.youtube.com" || host_lower == "youtube.com"
+                || host_lower == "m.youtube.com" || host_lower == "youtu.be";
         }
 
         //checks the whole film properties
@@ -162,6 +190,7 @@ namespace CinemaBooking.Models
             if (!IsValidAgeRating(AgeRating, out error_message)) all_errors += error_message + "\n";
             if (!IsValidDescription(Description, out error_message)) all_errors += error_message + "\n";
             if (!IsValidPosterFile(PosterFile, out error_message)) all_errors += error_message + "\n";
+            if (!IsValidTrailerUrl(TrailerUrl, out error_message)) all_errors += error_message + "\n";
 
             errors = all_errors;
             return all_errors == "";
