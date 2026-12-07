@@ -90,11 +90,14 @@ public class FakeUserRepository : IUserRepository
         return true;
     }
 
+    // a test sets this to true to act like the database refused the role change
+    public bool FailSetRole { get; set; }
+
     // like the real SetRole: false if the user is not found or the role is not a real role,
     // otherwise the role is changed and a "role_changed" audit row is written
     public bool SetRole(int user_id, Role role)
     {
-        if (!Enum.IsDefined(role))
+        if (FailSetRole || !Enum.IsDefined(role))
         {
             return false;
         }

@@ -75,7 +75,7 @@ public class OptimisationBenchmarks
         // a clean start: no bookings, one film and one showing, and none of the members of an earlier run
         RunSql("DELETE FROM booked_seats; DELETE FROM bookings; DELETE FROM showings; DELETE FROM films;");
         RunSql("DELETE FROM members WHERE email LIKE '" + MEMBER_EMAIL_START + "%';");
-        RunSql("INSERT INTO films VALUES (1, 'Bench Film', 'Drama', 2024, 100, 12, 'x', 'x.jpg');");
+        RunSql("INSERT INTO films (id, title, genre, [year], duration_minutes, age_rating, description, poster_file) VALUES (1, 'Bench Film', 'Drama', 2024, 100, 12, 'x', 'x.jpg');");
         RunSql("INSERT INTO showings VALUES (1, 1, 1, '2030-01-01 18:00', 250.00);");
     }
 

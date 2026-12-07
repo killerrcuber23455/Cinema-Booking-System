@@ -34,8 +34,21 @@ namespace CinemaBooking.Tests
             _database = new Database(_connection_string);
 
             Run("DELETE FROM booked_seats; DELETE FROM bookings; DELETE FROM showings; DELETE FROM films;");
-            Run("INSERT INTO films VALUES (1, 'Test Film', 'Drama', 2024, 100, 12, 'x', 'x.jpg');");
+            Run("INSERT INTO films (id, title, genre, [year], duration_minutes, age_rating, description, poster_file) VALUES (1, 'Test Film', 'Drama', 2024, 100, 12, 'x', 'x.jpg');");
             Run("INSERT INTO showings VALUES (1, 1, 1, '2030-01-01 18:00', 250.00);");
+        }
+
+        // leaves the test database as it was found, so the test classes that run after this one find no leftover seats
+        [TestCleanup]
+        public void Cleanup()
+        {
+            if (_connection_string == "")
+            {
+                return;
+            }
+
+            Run("DELETE FROM booked_seats; DELETE FROM bookings; DELETE FROM showings; DELETE FROM films;");
+            Run("DELETE FROM members WHERE email LIKE 'seats-%@test.com';");
         }
 
         private void Run(string sql)

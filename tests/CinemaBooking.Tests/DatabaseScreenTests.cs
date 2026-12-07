@@ -31,7 +31,7 @@ namespace CinemaBooking.Tests
 
             Run("DELETE FROM booked_seats; DELETE FROM bookings; DELETE FROM showings; DELETE FROM films; " +
                 "DELETE FROM screens WHERE id NOT IN (1, 2);");
-            Run("INSERT INTO films VALUES (1, 'Test Film', 'Drama', 2024, 100, 12, 'x', 'x.jpg');");
+            Run("INSERT INTO films (id, title, genre, [year], duration_minutes, age_rating, description, poster_file) VALUES (1, 'Test Film', 'Drama', 2024, 100, 12, 'x', 'x.jpg');");
         }
 
         private void Run(string sql)
