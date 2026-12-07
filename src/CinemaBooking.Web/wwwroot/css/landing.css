@@ -231,7 +231,7 @@ body.landing {
     animation: sheet-in .35s cubic-bezier(.2, .8, .2, 1);
 }
 
-.sheet-close { display: block; margin-left: auto; font-size: 14px; }
+.sheet-close { cursor: pointer; margin-bottom: 8px; }
 
 .panel {
     display: flex;

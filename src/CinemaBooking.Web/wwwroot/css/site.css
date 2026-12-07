@@ -247,31 +247,161 @@ select:focus-visible {
 
 .back-button {
     display: inline-flex;
+    flex-direction: row;
     align-items: center;
-    gap: 10px;
-    height: 42px;
-    padding: 0 18px 0 6px;
+    gap: 12px;
+    width: max-content;
+    height: 46px;
+    padding: 0 20px 0 5px;
     border-radius: 999px;
     background: var(--surface);
-    border: 1px solid #2a2252;
+    border: 1px solid var(--line);
     color: #E6E0F5;
-    font: 500 14px var(--font-body);
+    font: 500 15px var(--font-body);
+    white-space: nowrap;
     text-decoration: none;
+    cursor: pointer;
+    transition: border-color .25s, box-shadow .25s, color .2s;
 }
 
+/* the round part with the arrow, drawn with two borders so it needs no image */
 .back-button .arrow {
-    width: 30px;
-    height: 30px;
+    position: relative;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
     background: var(--surface-raised);
-    display: grid;
-    place-items: center;
-    transition: transform .25s, background .2s;
+    transition: transform .3s cubic-bezier(.2, .8, .2, 1), background .25s;
 }
 
-.back-button:hover .arrow { transform: translateX(-3px); background: var(--marquee); }
+.back-button .arrow::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 9px;
+    height: 9px;
+    border-left: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: translate(-30%, -50%) rotate(45deg);
+}
+
+.back-button:hover,
+.back-button:focus-visible {
+    color: #fff;
+    border-color: var(--marquee-glow);
+    box-shadow: 0 0 0 1px rgba(201, 54, 78, .25), 0 0 18px rgba(201, 54, 78, .35);
+}
+
+.back-button:hover .arrow,
+.back-button:focus-visible .arrow {
+    transform: translateX(-3px);
+    background: var(--marquee);
+}
 
 /* ---------- form boxes ---------- */
+
+/* ---------- drop down lists (made by enhanceSelect in site.js) ---------- */
+
+/* the real select keeps the value but is not seen */
+.pick-source {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.pick { position: relative; }
+
+.pick-button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    height: 50px;
+    padding: 0 16px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font: 16px var(--font-body);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .2s, box-shadow .2s;
+}
+
+.pick-button:hover { border-color: #4d3f80; }
+
+.pick.open .pick-button {
+    border-color: var(--marquee-glow);
+    box-shadow: 0 0 14px rgba(201, 54, 78, .3);
+}
+
+.pick-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* a small chevron that turns over when the list opens */
+.pick-chevron {
+    flex: 0 0 auto;
+    width: 9px;
+    height: 9px;
+    margin-top: -4px;
+    border-right: 2px solid var(--muted);
+    border-bottom: 2px solid var(--muted);
+    transform: rotate(45deg);
+    transition: transform .25s, margin .25s;
+}
+
+.pick.open .pick-chevron { transform: rotate(225deg); margin-top: 4px; border-color: #fff; }
+
+.pick-list {
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    max-height: 280px;
+    overflow-y: auto;
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--surface-raised);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .5);
+    animation: pick-open .18s ease-out;
+}
+
+.pick-list[hidden] { display: none; }
+
+.pick-option {
+    position: relative;
+    padding: 10px 12px 10px 30px;
+    border-radius: 9px;
+    color: #DCD3F5;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.pick-option.active { background: #30275c; color: #fff; }
+
+/* the one that is picked now gets a small wine red dot */
+.pick-option[aria-selected="true"] { color: #fff; font-weight: 600; }
+.pick-option[aria-selected="true"]::before {
+    content: "";
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    margin-top: -3.5px;
+    border-radius: 50%;
+    background: var(--marquee-glow);
+    box-shadow: 0 0 8px var(--marquee-glow);
+}
+
+@keyframes pick-open { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 
 .field {
     display: flex;

@@ -72,7 +72,11 @@ function drawHeader(current, user) {
     const nav = makeElement("nav", "top-nav");
     nav.setAttribute("aria-label", "Main");
 
-    const links = [["films", "/films.html", "What's on"], ["bookings", "/bookings.html", "My bookings"]];
+    // my bookings is only for someone signed in, a guest has no list of bookings
+    const links = [["films", "/films.html", "What's on"]];
+    if (user) {
+        links.push(["bookings", "/bookings.html", "My bookings"]);
+    }
     for (const [key, href, label] of links) {
         const link = makeElement("a", "", label);
         link.href = href;
@@ -94,4 +98,162 @@ function drawHeader(current, user) {
     }
 
     header.appendChild(nav);
+}
+
+// ---------- drop down lists ----------
+
+// windows draws the open list of a <select> in its own colours, which do not fit the page.
+// this puts a button and a list in our own style next to the select. the select stays in the page
+// and keeps the value, so the label, the tests and the change event all still work.
+// arrow keys move, enter or space picks, escape closes, home and end jump to the ends
+function enhanceSelect(select) {
+    const wrapper = makeElement("div", "pick");
+    const button = makeElement("button", "pick-button");
+    button.type = "button";
+    button.id = select.id + "-pick";
+    button.setAttribute("aria-haspopup", "listbox");
+    button.setAttribute("aria-expanded", "false");
+
+    const label = document.querySelector('label[for="' + select.id + '"]');
+    if (label) {
+        if (!label.id) {
+            label.id = select.id + "-label";
+        }
+        button.setAttribute("aria-labelledby", label.id + " " + button.id);
+        label.addEventListener("click", (event) => {
+            event.preventDefault();
+            button.focus();
+        });
+    }
+
+    const shown = makeElement("span", "pick-text");
+    const chevron = makeElement("span", "pick-chevron");
+    chevron.setAttribute("aria-hidden", "true");
+    button.appendChild(shown);
+    button.appendChild(chevron);
+
+    const list = makeElement("ul", "pick-list");
+    list.id = select.id + "-list";
+    list.setAttribute("role", "listbox");
+    list.tabIndex = -1;
+    list.hidden = true;
+    if (label) {
+        list.setAttribute("aria-labelledby", label.id);
+    }
+
+    let active = 0;
+
+    function items() {
+        return list.querySelectorAll("li");
+    }
+
+    function showActive() {
+        const all = items();
+        for (let i = 0; i < all.length; i++) {
+            all[i].classList.toggle("active", i === active);
+        }
+        if (all[active]) {
+            list.setAttribute("aria-activedescendant", all[active].id);
+            all[active].scrollIntoView({ block: "nearest" });
+        }
+    }
+
+    function build() {
+        list.textContent = "";
+        for (let i = 0; i < select.options.length; i++) {
+            const option = select.options[i];
+            const item = makeElement("li", "pick-option", option.textContent);
+            item.id = select.id + "-option-" + i;
+            item.setAttribute("role", "option");
+            item.setAttribute("aria-selected", i === select.selectedIndex ? "true" : "false");
+            item.addEventListener("click", () => choose(i));
+            item.addEventListener("mousemove", () => {
+                if (active !== i) {
+                    active = i;
+                    showActive();
+                }
+            });
+            list.appendChild(item);
+        }
+        const picked = select.options[select.selectedIndex];
+        shown.textContent = picked ? picked.textContent : "";
+    }
+
+    function open() {
+        build();
+        active = Math.max(select.selectedIndex, 0);
+        list.hidden = false;
+        wrapper.classList.add("open");
+        button.setAttribute("aria-expanded", "true");
+        showActive();
+    }
+
+    function close() {
+        list.hidden = true;
+        wrapper.classList.remove("open");
+        button.setAttribute("aria-expanded", "false");
+    }
+
+    function choose(index) {
+        const changed = index !== select.selectedIndex;
+        select.selectedIndex = index;
+        build();
+        close();
+        button.focus();
+        if (changed) {
+            select.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+    }
+
+    button.addEventListener("click", () => {
+        if (list.hidden) {
+            open();
+        } else {
+            close();
+        }
+    });
+
+    button.addEventListener("keydown", (event) => {
+        const last = select.options.length - 1;
+        if (list.hidden) {
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                open();
+            }
+            return;
+        }
+        if (event.key === "ArrowDown") { event.preventDefault(); active = Math.min(active + 1, last); showActive(); }
+        else if (event.key === "ArrowUp") { event.preventDefault(); active = Math.max(active - 1, 0); showActive(); }
+        else if (event.key === "Home") { event.preventDefault(); active = 0; showActive(); }
+        else if (event.key === "End") { event.preventDefault(); active = last; showActive(); }
+        else if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choose(active); }
+        else if (event.key === "Escape" || event.key === "Tab") { close(); }
+    });
+
+    // a click anywhere else closes the list
+    document.addEventListener("click", (event) => {
+        if (!wrapper.contains(event.target)) {
+            close();
+        }
+    });
+
+    // the page may add options later (the genres come from the api), or change the value itself
+    new MutationObserver(build).observe(select, { childList: true });
+    select.addEventListener("change", build);
+
+    // the real select stays for the value, hidden from the eye and from the tab key
+    select.classList.add("pick-source");
+    select.tabIndex = -1;
+    select.setAttribute("aria-hidden", "true");
+    select.parentNode.insertBefore(wrapper, select.nextSibling);
+    wrapper.appendChild(button);
+    wrapper.appendChild(list);
+    build();
+}
+
+// every <select> on the page gets the drop down in our style
+function enhanceAllSelects() {
+    for (const select of document.querySelectorAll("select")) {
+        enhanceSelect(select);
+    }
 }
