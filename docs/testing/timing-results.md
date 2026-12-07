@@ -102,6 +102,17 @@ Nevertheless, 463, 464 and 473 made no clear difference. With only 200 members a
 
 One thing I cannot explain: after 474, S-03 to S-06 were about 1.5 to 2 times slower than at 473, even though 474 only changed how bookings are loaded. I ran 473 and 474 a second time and got the same, thus I told Divyesh.
 
+To check this, I did a control run on 7 Dec 2026 in the order 473, 474, 473, 474, one after the other in Debug, and rebuilt CinemaBookingTestDb from cinema.sql before each run. If the slowdown came from the order of the runs or from the laptop warming up, the second 473 run would be slow too. All 9 tests passed in every run. Each number is one run, in ms.
+
+| Run | Version | S-01 | S-02 | S-03 | S-04 | S-05 | S-06 |
+|---|---|---|---|---|---|---|---|
+| 1 | 473 | 235.9 | 292.3 | 8.68 | 43.3 | 38.8 | 7.31 |
+| 2 | 474 | 19.1 | 25.9 | 16.4 | 65.3 | 57.6 | 11.4 |
+| 3 | 473 | 194.8 | 305.1 | 8.59 | 46.5 | 32.8 | 7.71 |
+| 4 | 474 | 17.2 | 29.5 | 11.3 | 54.5 | 68.1 | 13.3 |
+
+Both 473 runs were fast and both 474 runs were slow for S-03 to S-06 (about 1.2 to 2 times), hence the slowdown follows 474 and not the order of the runs. Nevertheless, I still do not know the cause, because 474 does not change finding a member, saving, cancelling or reading taken seats. Also, it is only a few milliseconds for 20 or 50 calls, whereas S-01 and S-02 got about 10 times faster, thus 474 is still clearly worth keeping.
+
 Moreover, the SQL numbers jump around a lot from run to run (S-01 before in Release went from 114 to 260 ms), because most of the time is waiting for SQL Server. Hence, Release is often not faster than Debug here, and I only trust a big change like 474.
 
 ## AVL tree, hash table and sorted array (card 482)
