@@ -19,6 +19,11 @@ namespace CinemaBooking.Services
         // number of films than the copy, for example after the start-up load that fills the table without AddFilm
         private Film[]? _sorted_by_title;
         private int _sorted_build_count;
+
+        // the list of genres, built when ListGenres first needs it and then reused until the films change (card 476, F18)
+        private string[]? _genres;
+        private int _genres_film_count;
+        private int _genre_build_count;
         private readonly object _sorted_lock = new object();
 
         //uses the table it is given so everyone shares the same films
@@ -166,6 +171,30 @@ namespace CinemaBooking.Services
         //"action" and "Action" count as the same genre, the first spelling found is kept
         public string[] ListGenres()
         {
+            lock (_sorted_lock)
+            {
+                if (_genres == null || _genres_film_count != _films.Count)
+                {
+                    _genres = BuildGenres();
+                    _genres_film_count = _films.Count;
+                    _genre_build_count++;
+                }
+
+                // a copy is given out, so a caller can never change the kept list
+                string[] copy = new string[_genres.Length];
+
+                for (int genre_index = 0; genre_index < _genres.Length; genre_index++)
+                {
+                    copy[genre_index] = _genres[genre_index];
+                }
+
+                return copy;
+            }
+        }
+
+        // builds the genre list from the films. only ListGenres calls it, when the kept list is out of date
+        private string[] BuildGenres()
+        {
             ChainList<string> genres = new ChainList<string>();
             Film[] all_films = _films.ListAll();
 
@@ -191,6 +220,18 @@ namespace CinemaBooking.Services
             return SortHelper.MergeSort(all_films, sort_by);
         }
 
+        // how many times the genre list has been built, so the tests can see that it is built once and reused (card 476, F18)
+        public int GenreListBuildCount
+        {
+            get
+            {
+                lock (_sorted_lock)
+                {
+                    return _genre_build_count;
+                }
+            }
+        }
+
         // how many times the sorted copy of the films has been built, so the tests can see that it is built once and reused
         public int SortedCopyBuildCount
         {
@@ -203,12 +244,13 @@ namespace CinemaBooking.Services
             }
         }
 
-        // the next exact find builds the sorted copy again
+        // the next exact find builds the sorted copy again, and the next ListGenres builds the genre list again
         private void ForgetSortedCopy()
         {
             lock (_sorted_lock)
             {
                 _sorted_by_title = null;
+                _genres = null;
             }
         }
 
