@@ -14,8 +14,6 @@ namespace CinemaBooking.Tests;
 public class CancelBookingTests
 {
     private const int SHOWING_ID = 1;
-    private const string POINTS_NOT_SAVED_MESSAGE =
-        "the booking was cancelled but the points could not be updated, please tell staff";
 
     private Database? _database;
     private ShowingTable _showings = new ShowingTable();
@@ -44,7 +42,7 @@ public class CancelBookingTests
         // TEST database first. both calls return false if the row is already there from an earlier run
         _database.SaveFilm(new Film(1, "Test Film", "Drama", 2024, 100, 12, "a test film", "test.jpg"));
         _database.SaveShowing(new Showing(SHOWING_ID, 1, 1, DateTime.Now.AddDays(1), 250m, new SeatGrid(8, 12)));
-        return new BookingService(_database, _showings);
+        return new BookingService(_database, _showings, () => new DateTime(2026, 11, 22, 12, 0, 0));
     }
 
     // frees the seats of every booking the test made, so a rerun never meets a taken seat
@@ -305,7 +303,8 @@ public class CancelBookingTests
     public void CancelBooking_Has80PointsAndBookingEarned10_Leaves70()
     {
         var service = MakeService();
-        int member_id = AddMember(80, 80);
+        // the save adds the 10 points earned (80), then the cancel takes them back (70)
+        int member_id = AddMember(70, 70);
         var booking = SaveMemberBooking(member_id, "B12", points_earned: 10, points_used: 0);
 
         service.CancelBooking(Role.Customer, member_id, "", booking.Reference, out _);
@@ -319,7 +318,8 @@ public class CancelBookingTests
     public void CancelBooking_BookingUsed20Points_GivesThemBack()
     {
         var service = MakeService();
-        int member_id = AddMember(80, 100);
+        // the save leaves 80 points and 100 lifetime points (10 earned, 20 used), the cancel gives 90 and 90
+        int member_id = AddMember(90, 90);
         var booking = SaveMemberBooking(member_id, "B13", points_earned: 10, points_used: 20);
 
         service.CancelBooking(Role.Customer, member_id, "", booking.Reference, out _);
@@ -335,6 +335,8 @@ public class CancelBookingTests
         var service = MakeService();
         int member_id = AddMember(5, 5);
         var booking = SaveMemberBooking(member_id, "B14", points_earned: 10, points_used: 0);
+        // the member spends points after the booking, so only 5 are left and the cancel cannot take back 10
+        _database!.UpdateMemberPoints(member_id, 5, 5, Tier.Standard);
 
         service.CancelBooking(Role.Customer, member_id, "", booking.Reference, out _);
 
@@ -347,8 +349,10 @@ public class CancelBookingTests
     public void CancelBooking_LifetimePointsDropBelow100_TierGoesBackToStandard()
     {
         var service = MakeService();
-        int member_id = AddMember(105, 105, Tier.Silver);
+        // the save takes the member to 105 (Silver), the cancel brings it back to 95 (Standard)
+        int member_id = AddMember(95, 95);
         var booking = SaveMemberBooking(member_id, "B15", points_earned: 10, points_used: 0);
+        Assert.AreEqual(Tier.Silver, GetMember(member_id).Tier);
 
         service.CancelBooking(Role.Customer, member_id, "", booking.Reference, out _);
 
@@ -358,18 +362,27 @@ public class CancelBookingTests
     }
 
     [TestMethod]
-    public void CancelBooking_PointsCannotBeSaved_BookingIsStillCancelledWithAMessage()
+    public void CancelBooking_PointsWouldBreakTheTable_WholeCancelIsUndone()
     {
         var service = MakeService();
-        // 100 points, this booking earned 10 and used 50: the new points would be 140 but the new
-        // lifetime points only 90, and the members table refuses points above lifetime points
         int member_id = AddMember(100, 100);
         var booking = SaveMemberBooking(member_id, "B16", points_earned: 10, points_used: 50);
 
+        // the member's points are lowered to 60 and 60, so the cancel would give 100 points but only 50 lifetime points
+        // and the members table refuses points above lifetime points, so the whole cancel must be undone
+        _database!.UpdateMemberPoints(member_id, 60, 60, Tier.Standard);
+
         bool result = service.CancelBooking(Role.Admin, null, "", booking.Reference, out string error_message);
 
-        Assert.IsTrue(result);
-        Assert.AreEqual(POINTS_NOT_SAVED_MESSAGE, error_message);
-        Assert.AreEqual(BookingStatus.Cancelled, _database!.FindBooking(booking.Reference)!.Status);
+        Assert.IsFalse(result);
+        Assert.AreEqual("the booking could not be cancelled, please try again", error_message);
+
+        Assert.AreEqual(BookingStatus.Confirmed, _database.FindBooking(booking.Reference)!.Status);
+        Member member = GetMember(member_id);
+        Assert.AreEqual(60, member.Points);
+        Assert.AreEqual(60, member.LifetimePoints);
+
+        // the points are put back so the cleanup can cancel this booking and free the seat for the next run
+        _database.UpdateMemberPoints(member_id, 60, 110, Tier.Standard);
     }
 }

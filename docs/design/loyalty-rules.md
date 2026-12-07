@@ -3,7 +3,7 @@
 
 Status: lines marked CONFIRMED were agreed with Shankar and Akilesh. Lines marked TO CONFIRM are my defaults, tell me by Sunday if you disagree.
 
-Note: every number below (rates, limits, discounts, points value) is the default. The Admin can change tier rules in the Admin windows (file 27), so the code must read them from one place and never type them inside forms.
+Note: every number below (rates, limits, discounts, points value) is the default. The Admin can change tier rules in the Admin windows (see the team rules), so the code must read them from one place and never type them inside forms.
 
 ## Earning
 - 1 point per Rs 10 paid. CONFIRMED (rate)

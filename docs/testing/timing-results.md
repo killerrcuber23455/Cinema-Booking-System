@@ -62,3 +62,36 @@ Nevertheless, 463, 464 and 473 made no clear difference. With only 200 members a
 One thing I cannot explain: after 474, S-03 to S-06 were about 1.5 to 2 times slower than at 473, even though 474 only changed how bookings are loaded. I ran 473 and 474 a second time and got the same, thus I told Divyesh.
 
 Moreover, the SQL numbers jump around a lot from run to run (S-01 before in Release went from 114 to 260 ms), because most of the time is waiting for SQL Server. Hence, Release is often not faster than Debug here, and I only trust a big change like 474.
+
+## AVL tree, hash table and sorted array (card 482)
+
+Divyesh K Shabajee. Card 482.
+
+I wanted to see if our own AVL tree is faster than the hash table we already use, and how both do against a plain sorted array. The tree is in AvlTree.cs and the pseudocode is in docs/design/avl-tree.md. The timing tests are in AvlTreeBenchmarks.cs.
+
+Each structure gets the same 10,000 number keys, added in a random order. The seed is fixed at 482, so every run uses the same keys. Each piece of work runs once as a warm-up and then 5 more times, and I took the average of those 5. The sorted array is only a small helper inside the test file, it uses binary search to find and moves the other items along to add or remove. The hash table has no order, so to get its keys in order I list them and then sort them in the test. These tests only run when CINEMA_BENCHMARK is set to 1, so the normal suite skips them.
+
+I ran them on my PC on 4 Dec, on my branch before Kushal's card 476 was merged, in Debug and in Release:
+
+```
+$env:CINEMA_BENCHMARK = "1"
+dotnet test tests\CinemaBooking.Tests --filter "FullyQualifiedName~AvlTreeBenchmarks" --logger "console;verbosity=detailed"
+dotnet test tests\CinemaBooking.Tests -c Release --filter "FullyQualifiedName~AvlTreeBenchmarks" --logger "console;verbosity=detailed"
+```
+
+Average times in ms (Debug / Release):
+
+| What | AVL tree | Hash table | Sorted array |
+|---|---|---|---|
+| add 10,000 keys | 9.93 / 6.93 | 6.39 / 4.16 | 114.12 / 42.73 |
+| find 10,000 keys | 3.65 / 1.47 | 16.38 / 1.90 | 1.78 / 1.29 |
+| remove 5,000 keys | 4.61 / 4.78 | 0.70 / 1.24 | 83.69 / 43.82 |
+| all 10,000 keys in order | 0.26 / 0.24 | 0.89 / 0.79 | 0.04 / 0.06 |
+
+The hash table was the fastest to add and remove keys. The sorted array was by far the slowest there, about 10 times slower to add and 35 times slower to remove in Release, because every add or remove has to move all the items after it. The tree was in the middle.
+
+For finding, the three were close in Release. In Debug the hash table was a lot slower (16.38 ms). That is because at the time of this run every find in the hash table made a small new object and boxed the key. Kushal fixed this in card 476, so I will run the find test again after his work is merged.
+
+To get all the keys in order, the sorted array only has to copy itself, and the tree just walks through its nodes. The hash table has to sort first, so it was about 3 times slower than the tree.
+
+So we keep the hash table in the program. We look things up by film id, member id and email, and for that the hash table is the fastest to add and remove and close enough to find. The tree would only be the better choice if we needed the keys in order while they keep changing, and the program does not need that right now. The tree stays in the code for the report, but nothing in the program uses it.

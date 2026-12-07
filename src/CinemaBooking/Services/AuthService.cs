@@ -46,6 +46,15 @@ namespace CinemaBooking.Services
         private const string SAVE_FAILED_MESSAGE = "the password could not be saved";
         private const string AUDIT_PASSWORD_CHANGE_FAILED = "password_change_failed";
 
+        // card 455: the words for changing a role
+        private const string NOT_ADMIN_ROLE_CHANGE_MESSAGE = "only an admin can change roles";
+        private const string BAD_CHANGED_ROLE_MESSAGE = "the new role must be staff or admin";
+        private const string NO_TARGET_EMAIL_MESSAGE = "please type the email of the account";
+        private const string NO_ACCOUNT_MESSAGE = "there is no account with this email";
+        private const string OWN_ROLE_MESSAGE = "you cannot change your own role";
+        private const string ROLE_SAVE_FAILED_MESSAGE = "the role could not be changed";
+        private const string AUDIT_ROLE_CHANGED_BY_ADMIN = "role_changed_by_admin";
+
         // the normal constructor uses the real time
         public AuthService(IUserRepository user_repository, MemberService member_service)
             : this(user_repository, member_service, () => DateTime.Now)
@@ -335,6 +344,74 @@ namespace CinemaBooking.Services
             return true;
         }
 
+        // card 455: an admin changes the role of another user
+        public bool ChangeRole(Role acting_role, string acting_email, string target_email, Role new_role, out string error_message)
+        {
+            error_message = NOT_ADMIN_ROLE_CHANGE_MESSAGE;
+
+            if (acting_role != Role.Admin)
+            {
+                return false;
+            }
+
+            // the role passed in is only a claim, so the saved role is checked too
+            UserRecord? acting_user = _user_repository.FindByEmail(acting_email);
+            if (acting_user == null || acting_user.Role != Role.Admin)
+            {
+                return false;
+            }
+
+            // this also refuses numbers that are not a real role
+            if (new_role != Role.Staff && new_role != Role.Admin)
+            {
+                error_message = BAD_CHANGED_ROLE_MESSAGE;
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(target_email))
+            {
+                error_message = NO_TARGET_EMAIL_MESSAGE;
+                return false;
+            }
+
+            UserRecord? target_user = _user_repository.FindByEmail(target_email);
+            if (target_user == null)
+            {
+                error_message = NO_ACCOUNT_MESSAGE;
+                return false;
+            }
+
+            // comparing ids means capitals or spaces cannot get round this
+            if (target_user.Id == acting_user.Id)
+            {
+                error_message = OWN_ROLE_MESSAGE;
+                return false;
+            }
+            if (!_user_repository.SetRole(target_user.Id, new_role))
+            {
+                error_message = ROLE_SAVE_FAILED_MESSAGE;
+                return false;
+            }
+
+            // SetRole already wrote a row for the target, this one says which admin did it
+            _user_repository.WriteAudit(acting_user.Id, AUDIT_ROLE_CHANGED_BY_ADMIN,
+                CutForAudit(acting_user.Email) + " set " + CutForAudit(target_user.Email) + " to " + new_role);
+
+            error_message = "";
+            return true;
+        }
+
+        // audit details have a size limit, so a very long email is cut like in Login
+        private static string CutForAudit(string email)
+        {
+            if (email.Length > MAX_EMAIL_IN_AUDIT)
+            {
+                return email.Substring(0, MAX_EMAIL_IN_AUDIT);
+            }
+
+            return email;
+        }
+
         // card 447: lets a signed-in user change their own password
         // a wrong current password counts as a failed login (same counter and lock as Login)
         public bool ChangePassword(Role acting_role, string acting_email, string old_password,
@@ -411,6 +488,8 @@ namespace CinemaBooking.Services
             error_message = "";
             return true;
         }
+
+        
     }
 
 }

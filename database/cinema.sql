@@ -11,7 +11,7 @@ IF OBJECT_ID('screens', 'U') IS NOT NULL DROP TABLE screens;
 IF OBJECT_ID('films', 'U') IS NOT NULL DROP TABLE films;
 GO
 
--- stores the films, columns match the 8 final film fields
+-- stores the films, columns match the 8 final film fields and the optional trailer link (card 485)
 CREATE TABLE films (
     id INT NOT NULL,
     title NVARCHAR(100) NOT NULL,
@@ -21,6 +21,7 @@ CREATE TABLE films (
     age_rating INT NOT NULL,
     description NVARCHAR(500) NULL,
     poster_file NVARCHAR(100) NULL,
+    trailer_url NVARCHAR(200) NULL,
     CONSTRAINT pk_films PRIMARY KEY (id),
     CONSTRAINT ck_films_id CHECK (id > 0),
     CONSTRAINT ck_films_duration CHECK (duration_minutes BETWEEN 1 AND 300),
@@ -58,6 +59,10 @@ CREATE TABLE showings (
     CONSTRAINT uq_showings_screen_time UNIQUE (screen_id, starts_at),
     CONSTRAINT ck_showings_price CHECK (price > 0)
 );
+GO
+
+-- speeds up finding the showings of one film
+CREATE INDEX ix_showings_film ON showings (film_id);
 GO
 
 -- stores cinema members, columns match Member.cs
@@ -112,6 +117,10 @@ CREATE TABLE bookings (
 );
 GO
 
+-- speeds up the bookings of one member, newest first
+CREATE INDEX ix_bookings_member_created ON bookings (member_id, created_at DESC);
+GO
+
 -- stores every seat booked for a showing
 -- the unique rule stops the same seat being booked twice for one showing
 -- cancelling a booking deletes its rows from this table, so the seat can be booked again
@@ -126,6 +135,10 @@ CREATE TABLE booked_seats (
     CONSTRAINT fk_booked_seats_showing FOREIGN KEY (showing_id) REFERENCES showings (id),
     CONSTRAINT uq_booked_seats_showing_seat UNIQUE (showing_id, seat_code)
 );
+GO
+
+-- speeds up freeing the seats of one booking when it is cancelled
+CREATE INDEX ix_booked_seats_booking ON booked_seats (booking_id);
 GO
 
 -- stores the people who log in. the login service makes the hash and the salt,

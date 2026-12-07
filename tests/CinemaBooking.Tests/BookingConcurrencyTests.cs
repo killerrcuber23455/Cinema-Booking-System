@@ -74,6 +74,11 @@ public class BookingConcurrencyTests
             return new Member[0];
         }
 
+        public Member? GetMemberById(int member_id)
+        {
+            return null;
+        }
+
         public bool UpdateMemberPoints(int member_id, int points, int lifetime_points, Tier tier)
         {
             return true;

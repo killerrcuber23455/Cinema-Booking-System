@@ -34,7 +34,7 @@ public class PerformanceSecurityTests
         fake_database.SaveShowing(new Showing(1, 1, 1, new DateTime(2026, 12, 1, 20, 30, 0), 250m, new SeatGrid(8, 12)));
         ShowingTable showing_table = new ShowingTable();
         fake_database.LoadShowings(showing_table);
-        return new BookingService(fake_database, showing_table);
+        return new BookingService(fake_database, showing_table, () => new DateTime(2026, 11, 22, 12, 0, 0));
     }
 
     // ---------- performance ----------

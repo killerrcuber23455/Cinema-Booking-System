@@ -1,4 +1,4 @@
-﻿// our own linked list for the hash table chain and booking history (owner: kushal)
+// our own linked list for the hash table chain and booking history (owner: kushal)
 // it uses our own nodes, not List, Dictionary, HashSet, Queue or LinkedList from .NET.
 // adding at the front is O(1), which keeps hash table inserts fast.
 namespace CinemaBooking.DataStructures
@@ -40,6 +40,25 @@ namespace CinemaBooking.DataStructures
             return default;
         }
 
+        // find the first item that matches, the caller gives the value to compare with
+        // so the rule does not capture anything and no memory is allocated per call
+        public T? FindWith<TState>(TState state, Func<T, TState, bool> matches)
+        {
+            Node<T>? current = _head;
+
+            while (current != null)
+            {
+                if (matches(current.Value, state))
+                {
+                    return current.Value;
+                }
+
+                current = current.Next;
+            }
+
+            return default;
+        }
+
         // remove the first item that matches the rule given by the caller
         public bool Remove(Func<T, bool> matches)
         {
@@ -58,6 +77,36 @@ namespace CinemaBooking.DataStructures
                     else
                     {
                         // join the node before it to the node after it
+                        previous.Next = current.Next;
+                    }
+
+                    _count--;
+                    return true;
+                }
+
+                previous = current;
+                current = current.Next;
+            }
+
+            return false;
+        }
+
+        // remove the first item that matches, the caller gives the value to compare with
+        public bool RemoveWith<TState>(TState state, Func<T, TState, bool> matches)
+        {
+            Node<T>? current = _head;
+            Node<T>? previous = null;
+
+            while (current != null)
+            {
+                if (matches(current.Value, state))
+                {
+                    if (previous == null)
+                    {
+                        _head = current.Next;
+                    }
+                    else
+                    {
                         previous.Next = current.Next;
                     }
 

@@ -107,7 +107,7 @@ The window runs run_agent on a background task (BackgroundCall) and shows a Canc
  
 ## 8. Dates and open points
  
-- Sprint 3 ends Mon 30 Nov. "Finish by Mon 23 Nov" in file 27 is old (D). Submission is Friday 18 December 2026, confirmed by the lecturer (D).
+- Sprint 3 ends Mon 30 Nov. "Finish by Mon 23 Nov" in the old team rules is out of date (D). Submission is Friday 18 December 2026, confirmed by the lecturer (D).
 - AI provider (D): Groq (groq.com, not Grok from xAI) is the default. Endpoint, Model and ApiKey all live in appsettings.json under "Ai" (the names in appsettings.example.json, agreed with Divyesh 27 Nov), never in code, so changing one line changes the model or the provider. Everyone makes their own free key in their own appsettings.json, never in chat or Git. AppConfig.GetAiSettings reads them (card 372).
 - Model (29 Nov): llama-3.3-70b-versatile is enterprise-only on Groq now (status 404 on a free key), so the default is openai/gpt-oss-120b. Only appsettings.json changed, no code.
 - Limits (checked 29 Nov on console.groq.com/docs/rate-limits, free plan): openai/gpt-oss-120b allows 30 requests a minute, 1,000 requests a day, 8,000 tokens a minute and 200,000 tokens a day. Limits are per account; check your own on console.groq.com. The token limit per minute is the tight one: with up to 5 calls per request and the tool list sent on every call, one request can use most of a minute. For the demo video, run one request at a time.

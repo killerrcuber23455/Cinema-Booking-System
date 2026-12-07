@@ -11,6 +11,7 @@ namespace CinemaBooking.UI
         Password,
         Bookings,
         AddAccount,
+        ChangeRole,
         SignOut
     }
 
@@ -42,7 +43,8 @@ namespace CinemaBooking.UI
                 case Role.Admin:
                     return new SettingsSection[]
                     {
-                        SettingsSection.Account, SettingsSection.Password, SettingsSection.AddAccount, SettingsSection.SignOut
+                        SettingsSection.Account, SettingsSection.Password, SettingsSection.AddAccount,
+                        SettingsSection.ChangeRole, SettingsSection.SignOut
                     };
                 default:
                     return new SettingsSection[0];
@@ -51,6 +53,12 @@ namespace CinemaBooking.UI
 
         // only an admin may add another staff or admin account
         public static bool CanAddAccounts(Role role)
+        {
+            return role == Role.Admin;
+        }
+
+        // only an admin may change the role of another account
+        public static bool CanChangeRoles(Role role)
         {
             return role == Role.Admin;
         }
@@ -68,6 +76,8 @@ namespace CinemaBooking.UI
                     return "My bookings";
                 case SettingsSection.AddAccount:
                     return "Add an account";
+                case SettingsSection.ChangeRole:
+                    return "Change a role";
                 default:
                     return "Sign out";
             }
