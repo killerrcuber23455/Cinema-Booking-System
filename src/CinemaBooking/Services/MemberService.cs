@@ -58,7 +58,32 @@ namespace CinemaBooking.Services
         //card 507: the same as the call below, and the date of birth is asked and checked
         public int RegisterMember(string name, string email, string phone, DateTime? date_of_birth, out string error_message)
         {
-            return RegisterMember(name, email, phone, out error_message);
+            Member? new_member;
+            string build_errors;
+            string date_error;
+
+            //check everything first, so the person sees all the wrong boxes at once
+            bool is_member_ok = TryBuildNewMember(name, email, phone, out new_member, out build_errors) && new_member != null;
+            bool is_date_ok = AgeRule.IsValidDateOfBirth(date_of_birth, _now(), out date_error);
+            if (!is_member_ok || !is_date_ok)
+            {
+                error_message = build_errors + (is_date_ok ? "" : date_error + "\n");
+                return -1;
+            }
+
+            //only the day is kept, the time of day means nothing for a birthday
+            new_member!.DateOfBirth = date_of_birth!.Value.Date;
+
+            //-1 means that the email is already registered in the database
+            int new_id = _database.SaveMember(new_member);
+            if (new_id == -1)
+            {
+                error_message = "a member with this email address is already registered";
+                return -1;
+            }
+
+            error_message = "";
+            return new_id;
         }
 
         //anyone can register to become a new member so no role check
