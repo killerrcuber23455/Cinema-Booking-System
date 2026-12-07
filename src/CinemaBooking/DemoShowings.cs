@@ -8,7 +8,7 @@ namespace CinemaBooking
 {
     internal static class DemoShowings
     {
-        // film ids 1 to 5 are the first films in data/films_sample.csv
+        // film ids 1 to 5 are the first 5 of the 18 real films in seed/demo-seed.sql
         public static void Load(ShowingTable showing_table)
         {
             DateTime tomorrow = DateTime.Today.AddDays(1);
