@@ -1067,24 +1067,37 @@ File: `tests/CinemaBooking.Tests/Fakes/FakeAiClient.cs` (our own fake, no mock l
 | FAKEAI-07 | Boundary/negative | Automatic | Agent / Fake AI client | Cancelled while waiting (AskAsync_CancelledWhileWaiting_ReturnsStoppedMessage) | No database and no network; a FakeAiClient built with scripted AiReply values | Delay 5000 ms, token cancelled after 50 ms | Nothing is stored or changed | IsOk is false, "the request was stopped", the call does not wait the full 5 seconds | As expected | Pass | 2026-11-30 | Akilesh | - |
 | FAKEAI-08 | White-box | Automatic | Agent / Fake AI client | The last messages sent are kept (AskAsync_LastMessages_AreTheOnesSent) | No database and no network; a FakeAiClient built with scripted AiReply values | One call with an array of messages | Nothing is stored or changed | LastMessages is the same array that was sent | As expected | Pass | 2026-11-30 | Akilesh | - |
 
+### Two connections, same seat (card 466)
+
+MSTest file: `tests/CinemaBooking.Tests/DatabaseSeatRaceTests.cs`. These use the real Database class on the separate test database and no fake. BookingConcurrencyTests uses a fake database, so there only the lock in BookingService stops a double booking. Here the unique key `uq_booked_seats_showing_seat` must refuse the second booking. Each test repeats its race 20 times, because a race only shows up now and then. The tests clear the bookings of the test database before they run and after they finish.
+
+| Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| RACE-01 | Integration | Automatic | Database | Two connections save the same seat at the same moment (SaveBooking_TwoConnectionsSameSeat_OneSavedOneRefused) | Local CinemaBookingTest database built from cinema.sql, one film and showing 1; every thread has its own Database object and so its own connection | C5 from both connections, started together with a Barrier | 1 booking and 1 booked seat in the database | One SaveBooking returns a new id, the other returns -1, the refused booking is rolled back | As expected | Pass | 2026-12-07 | Akilesh | - |
+| RACE-02 | Integration | Automatic | Database | Six connections save the same seat at the same moment (SaveBooking_ManyConnectionsSameSeat_OnlyOneSaved) | Local CinemaBookingTest database built from cinema.sql, one film and showing 1; every thread has its own Database object and so its own connection | C5 from all six connections | 1 booking and 1 booked seat | One new id, five times -1 | As expected | Pass | 2026-12-07 | Akilesh | - |
+| RACE-03 | Integration | Automatic | Database | Two connections save different seats at the same moment (SaveBooking_TwoConnectionsDifferentSeats_BothSaved) | Local CinemaBookingTest database built from cinema.sql, one film and showing 1; every thread has its own Database object and so its own connection | C5 and C6 | 2 bookings and 2 booked seats | Both return a new id, the unique key does not refuse people who want different seats | As expected | Pass | 2026-12-07 | Akilesh | - |
+| RACE-04 | Integration | Automatic | Database | A cancelled booking gives its seat back (SaveBooking_SameSeatAfterCancel_CanBeBookedAgain) | Local CinemaBookingTest database built from cinema.sql, one film and showing 1; every thread has its own Database object and so its own connection | Book C5, cancel it, book C5 again from a new connection | 1 booked seat C5 | The second save returns a new id | As expected | Pass | 2026-12-07 | Akilesh | - |
+
+Totals (card 466, run on 2026-12-07): 4 tests, all automatic, all Integration. Passed 4, failed 0, not run 0. Screenshot: `466-seat-race-green.png`.
+
 ## 3. Totals
 
-Worked out on 30 Nov 2026. Update it after every run. It counts every row of the test-case table, including the data-side rows. The manual journeys J1 to J6 are steps, not rows, and are not counted.
+Worked out on 7 Dec 2026. Update it after every run. It counts every row of the test-case table, including the data-side rows. The manual journeys J1 to J6 are steps, not rows, and are not counted.
 
 | Item | Count |
 |---|---|
 | Tests of type White-box | 188 |
 | Tests of type Black-box | 51 |
-| Tests of type Integration | 85 |
+| Tests of type Integration | 89 |
 | Tests of type System | 16 |
 | Tests of type Regression | 3 |
 | Tests of type Performance | 19 |
 | Tests of type Security | 56 |
 | Tests of type Boundary/negative | 205 |
-| Automatic tests | 598 |
+| Automatic tests | 602 |
 | Manual tests | 25 |
-| Total tests | 623 |
-| Passed | 407 |
+| Total tests | 627 |
+| Passed | 411 |
 | Failed | 0 |
 | Not run | 216 |
 | Of the Not run: Not applicable (LOGIN-16 to LOGIN-24, role choice at sign-in not built) | 9 |
