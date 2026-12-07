@@ -4,7 +4,6 @@ using System;
 using System.Drawing;
 using System.Drawing.Text;
 using System.IO;
-using System.Runtime.InteropServices;
 
 namespace CinemaBooking.UI
 {
@@ -27,14 +26,8 @@ namespace CinemaBooking.UI
             "InterDisplay-Bold.ttf"
         };
 
-        // the font is only for this app, it is not installed on the PC
-        private const uint FR_PRIVATE = 0x10;
-
-        // labels and buttons draw text with GDI, which only sees a font file that is added this way
-        [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
-        private static extern int AddFontResourceEx(string file_name, uint flags, IntPtr reserved);
-
-        // custom painted controls draw text with GDI+, which needs the font in this collection
+        // the font is only for this app, it is not installed on the PC.
+        // all text is drawn with GDI+ (see Program.cs), so this collection is enough and no windows call is needed
         private static readonly PrivateFontCollection _fonts = new PrivateFontCollection();
 
         static AppFonts()
@@ -53,7 +46,6 @@ namespace CinemaBooking.UI
                 try
                 {
                     _fonts.AddFontFile(path);
-                    AddFontResourceEx(path, FR_PRIVATE, IntPtr.Zero);
                 }
                 catch (ArgumentException)
                 {
