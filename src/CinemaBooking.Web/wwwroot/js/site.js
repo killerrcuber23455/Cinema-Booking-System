@@ -257,3 +257,51 @@ function enhanceAllSelects() {
         enhanceSelect(select);
     }
 }
+
+// ---------- the starfield behind the page ----------
+
+// a slow field of stars that drifts upwards, in our colours: mostly soft white, a few purple and wine red.
+// a page asks for it with <body class="starry">. three layers move at different speeds so it looks deep.
+// each layer is one small element whose box-shadow draws all its stars, so it costs almost nothing.
+// it never flashes, it sits behind everything, and the reduced motion rule in site.css stops it
+const STAR_FIELD_SIZE = 2000;
+const STAR_LAYERS = [
+    { count: 220, size: 1, seconds: 120 },
+    { count: 70, size: 2, seconds: 200 },
+    { count: 28, size: 3, seconds: 300 }
+];
+const STAR_COLOURS = ["#ffffff", "#ffffff", "#ffffff", "#ffffff", "#CFC3F5", "#8E72D8", "#C9364E", "#E0566E"];
+
+function starShadows(count) {
+    const stars = [];
+    for (let i = 0; i < count; i++) {
+        const x = Math.floor(Math.random() * STAR_FIELD_SIZE);
+        const y = Math.floor(Math.random() * STAR_FIELD_SIZE);
+        const colour = STAR_COLOURS[Math.floor(Math.random() * STAR_COLOURS.length)];
+        stars.push(x + "px " + y + "px " + colour);
+    }
+    return stars.join(",");
+}
+
+function addStarfield() {
+    if (!document.body.classList.contains("starry") || document.querySelector(".starfield")) {
+        return;
+    }
+    const field = makeElement("div", "starfield");
+    field.setAttribute("aria-hidden", "true");
+    for (const layer of STAR_LAYERS) {
+        const stars = makeElement("div", "star-layer");
+        stars.style.width = layer.size + "px";
+        stars.style.height = layer.size + "px";
+        stars.style.setProperty("--stars", starShadows(layer.count));
+        stars.style.animationDuration = layer.seconds + "s";
+        field.appendChild(stars);
+    }
+    document.body.prepend(field);
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", addStarfield);
+} else {
+    addStarfield();
+}

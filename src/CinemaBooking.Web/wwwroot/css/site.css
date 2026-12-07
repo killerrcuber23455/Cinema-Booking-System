@@ -467,3 +467,48 @@ select:focus-visible {
         transition: none !important;
     }
 }
+
+/* ---------- the starfield behind the page (drawn by addStarfield in site.js) ---------- */
+
+/* the body lets the starfield show through, the page colour stays on html */
+body.starry { background: transparent; }
+
+.starfield {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    /* a purple glow from the bottom and a dim wine red glow from the top right, like stage lights */
+    background:
+        radial-gradient(ellipse 55% 45% at 92% -5%, rgba(158, 27, 50, .28) 0%, rgba(158, 27, 50, 0) 70%),
+        radial-gradient(ellipse 40% 35% at 0% 60%, rgba(158, 27, 50, .12) 0%, rgba(158, 27, 50, 0) 70%),
+        radial-gradient(ellipse at 50% 110%, rgba(34, 17, 74, .85) 0%, rgba(11, 8, 24, 0) 70%),
+        var(--night);
+    opacity: .75;
+}
+
+/* each layer is a tiny square whose shadows are the stars. the copy under it (::after) is the same stars
+   2000px lower, so when the layer has moved up 2000px the loop starts again with no gap */
+.star-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    background: transparent;
+    border-radius: 50%;
+    box-shadow: var(--stars);
+    animation: star-drift 120s linear infinite;
+}
+
+.star-layer::after {
+    content: "";
+    position: absolute;
+    top: 2000px;
+    left: 0;
+    width: inherit;
+    height: inherit;
+    border-radius: 50%;
+    box-shadow: var(--stars);
+}
+
+@keyframes star-drift { to { transform: translateY(-2000px); } }
