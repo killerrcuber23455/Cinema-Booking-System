@@ -30,4 +30,12 @@ public class FutureShowingsFakeDatabase : FakeDatabase, IDatabase
         }
         return added;
     }
+
+    // like the real database, one showing by id, null if there is none
+    public Showing? FindShowingForDisplay(int showing_id)
+    {
+        ShowingTable all_showings = new ShowingTable();
+        LoadShowings(all_showings);
+        return all_showings.FindShowing(showing_id);
+    }
 }

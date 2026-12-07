@@ -62,5 +62,36 @@ namespace CinemaBooking.Tests
             Assert.AreEqual(CLOCK_TIME, _database.LastFromTime);
         }
 
+        [TestMethod]
+        public void FindShowing_PastShowing_IsFoundEvenThoughItWasNotLoadedAtStart()
+        {
+            // the showing is only in the database, the table is empty, as it is after the start-up load stops loading old showings
+            DateTime starts_at = CLOCK_TIME.AddDays(-9);
+            SaveShowingOrFail(1, 1, starts_at);
+
+            Showing? found = _store.FindShowing(1);
+
+            Assert.IsNotNull(found, "the booking card of a past showing needs its film and time");
+            Assert.AreEqual(1, found.FilmId);
+            Assert.AreEqual(starts_at, found.StartsAt);
+        }
+
+        [TestMethod]
+        public void FindShowing_LoadedShowing_GivesTheSameShowingTheTableHolds()
+        {
+            SaveShowingOrFail(1, 1, CLOCK_TIME.AddDays(1));
+            _store.LoadAll(out _);
+
+            Assert.AreSame(_showings.FindShowing(1), _store.FindShowing(1));
+        }
+
+        [TestMethod]
+        public void FindShowing_IdThatExistsNowhere_GivesNull()
+        {
+            _store.LoadAll(out _);
+
+            Assert.IsNull(_store.FindShowing(999));
+        }
+
     }
 }

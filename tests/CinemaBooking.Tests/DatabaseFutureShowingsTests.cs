@@ -154,5 +154,24 @@ namespace CinemaBooking.Tests
             Assert.AreEqual(1, booking.ShowingId);
             Assert.AreEqual("C5", booking.Seats[0]);
         }
+
+        [TestMethod]
+        public void FindShowingForDisplay_PastShowing_GivesFilmAndTimeEvenThoughItIsNotLoaded()
+        {
+            DateTime starts_at = new DateTime(2020, 5, 1, 18, 0, 0);
+            SaveShowingOrFail(1, 1, starts_at);
+
+            Showing? found = _database.FindShowingForDisplay(1);
+
+            Assert.IsNotNull(found, "a past showing must still be found one at a time");
+            Assert.AreEqual(1, found.FilmId);
+            Assert.AreEqual(starts_at, found.StartsAt);
+        }
+
+        [TestMethod]
+        public void FindShowingForDisplay_IdThatExistsNowhere_GivesNull()
+        {
+            Assert.IsNull(_database.FindShowingForDisplay(999));
+        }
     }
 }

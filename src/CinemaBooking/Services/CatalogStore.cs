@@ -274,5 +274,11 @@ namespace CinemaBooking.Services
             message = "loaded " + added_count + " films, skipped " + skipped + " rows from " + Path.GetFileName(file_path);
             return true;
         }
+
+        // finds a showing for the screen. green will also ask the database, for a showing that started already
+        public Showing? FindShowing(int showing_id)
+        {
+            return _showings.FindShowing(showing_id);
+        }
     }
 }
