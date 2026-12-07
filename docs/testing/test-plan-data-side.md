@@ -331,6 +331,20 @@ The file is PerformanceSecurityTests.cs. These run without SQL Server, hence the
 | BND-03 | Boundary/negative | Automatic | Booking | Showing that does not exist (BookSeats_MissingShowing_IsRefused) | BookingService with FakeDatabase, showing 1 (8 x 12) | Showing 99, C5 | No change | False, "this showing does not exist" | As expected | Pass | 20 Nov 2026 | Irwin | - |
 | BND-04 | Boundary/negative | Automatic | Booking | Taken seat through the service (BookSeats_TakenSeat_IsRefused) | BookingService with FakeDatabase, showing 1 (8 x 12), C5 already booked | Second guest, C5 | Still 1 seat taken | False, "seat C5 is already taken", 1 seat taken | As expected | Pass | 20 Nov 2026 | Irwin | - |
 
+## 13. Coverage gaps (card 490)
+
+The coverage run for card 490 showed that ChainList.Remove and the sort step in ScreenService.ListScreens never ran. Divyesh asked for a test for each. The code already worked, so for the red run I broke one line in each program file on my PC on purpose and did not commit it (5 of 7 failed), then put it back (7 of 7 passed). Screenshots: 490-coverage-gaps-red.png and 490-coverage-gaps-green.png. The details are in coverage.md.
+
+| Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| COV-01 | White-box | Automatic | ChainList | Remove the first item (ChainListRemoveTests.Remove_FirstItem_IsGoneAndCountDrops) | Chain 3, 2, 1 | Remove 3 | Chain is 2, 1 | True; Count 2; chain 2, 1 | True; Count 2; chain 2, 1 | Pass | 7 Dec 2026 | Irwin | - |
+| COV-02 | White-box | Automatic | ChainList | Remove an item in the middle (Remove_ItemInTheMiddle_TheNodesAroundAreJoined) | Chain 3, 2, 1 | Remove 2 | Chain is 3, 1 | True; Count 2; chain 3, 1 | True; Count 2; chain 3, 1 | Pass | 7 Dec 2026 | Irwin | - |
+| COV-03 | White-box | Automatic | ChainList | Remove the last item (Remove_LastItem_IsGone) | Chain 3, 2, 1 | Remove 1 | Chain is 3, 2 | True; chain 3, 2 | True; chain 3, 2 | Pass | 7 Dec 2026 | Irwin | - |
+| COV-04 | White-box | Automatic | ChainList | Remove with no match (Remove_NoMatch_ReturnsFalseAndKeepsEverything) | Chain 3, 2, 1 | Remove 9 | Chain unchanged | False; Count 3; chain 3, 2, 1 | False; Count 3; chain 3, 2, 1 | Pass | 7 Dec 2026 | Irwin | - |
+| COV-05 | White-box | Automatic | ChainList | Remove from an empty chain (Remove_EmptyChain_ReturnsFalse) | Empty chain | Remove 1 | Chain still empty | False; Count 0 | False; Count 0 | Pass | 7 Dec 2026 | Irwin | - |
+| COV-06 | White-box | Automatic | ChainList | Two matching items, only the first goes (Remove_TwoMatches_OnlyTheFirstIsRemoved) | Chain 5, 7, 5 | Remove 5 | Chain is 7, 5 | True; chain 7, 5 | True; chain 7, 5 | Pass | 7 Dec 2026 | Irwin | - |
+| COV-07 | White-box | Automatic | Screens | Screens out of order are listed lowest id first (ScreenServiceOrderTests.ListScreens_ScreensOutOfOrder_AreGivenBackLowestIdFirst) | Fake database with screens 1 and 2, then 17 and 33 saved | Admin lists the screens; the hash table gives 1, 17, 33, 2 | Nothing is changed | Screens 1, 2, 17, 33 | Screens 1, 2, 17, 33 | Pass | 7 Dec 2026 | Irwin | - |
+
 ## Regression: the whole suite after every merge and fix
 
 | Date | What changed | Command | Result |
@@ -394,15 +408,15 @@ HASH-15 (BUG-04) failed on 12 Nov on the old FilmHashTable, and it has passed on
 
 In the code, these are every row marked Boundary/negative above, for example empty tables, missing IDs, the same ID twice, a negative ID, seats outside the grid, a full grid and very long text. In addition to that, the database rows in section 7 wait for the test database, and the windows are covered by the hand tests in section 9.
 
-## Totals for this file (26 Nov 2026, with TIME-15 to 20 added on 7 Dec)
+## Totals for this file (26 Nov 2026, with TIME-15 to 20 and COV-01 to 07 added on 7 Dec)
 
 | Test type | Tests | Passed | Failed | Not run |
 |---|---|---|---|---|
-| White-box | 46 | 44 | 0 | 2 |
+| White-box | 53 | 51 | 0 | 2 |
 | Boundary/negative | 59 | 50 | 0 | 9 |
 | Integration | 18 | 5 | 0 | 13 |
 | Security | 8 | 5 | 0 | 3 |
 | Performance | 24 | 24 | 0 | 0 |
-| Total | 155 | 128 | 0 | 27 |
+| Total | 162 | 135 | 0 | 27 |
 
-All 155 rows are automatic MSTest tests, and the journeys J1 to J6 in section 9 are done by hand in Sprint 4. Moreover, all 128 tests that were run passed. There are no open bugs: BUG-04 and BUG-05 to BUG-08 are all closed.
+All 162 rows are automatic MSTest tests, and the journeys J1 to J6 in section 9 are done by hand in Sprint 4. Moreover, all 135 tests that were run passed. There are no open bugs: BUG-04 and BUG-05 to BUG-08 are all closed.

@@ -23,14 +23,20 @@ Moreover, Models is at 95.6%. The UI folder is only at 18.0%, which is expected,
 
 ## The three lowest files
 
-ChainList.cs (DataStructures) is at 73.5%. The method Remove, which takes away the first item that matches a rule, never runs. Since Kushal's card 476 the hash table removes items itself, so nothing in the program calls ChainList.Remove any more. Nevertheless it is real logic with no test, thus it should either get a test or be deleted.
+ChainList.cs (DataStructures) is at 73.5%. The method Remove, which takes away the first item that matches a rule, never runs. Since Kushal's card 476 the hash table removes items itself, so nothing in the program calls ChainList.Remove any more. Nevertheless it is real logic with no test, thus it should either get a test or be deleted. Divyesh asked to keep it and test it, so I added ChainListRemoveTests.cs (6 tests), and ChainList.cs is now at 100.0%.
 
 AppConfig.cs (Data) is at 75.4%. The lines that do not run are the error messages for a missing or empty appsettings.json, and the default constructor that reads the real file. The tests give AppConfig their own test file instead, so these error paths are never hit. They only throw an error with a message, hence this is low risk.
 
-ScreenService.cs (Services) is at 77.6%. The catch blocks for when the database fails do not run, because the fake database never fails. In addition to that, the part of the sort that moves a screen down the list only runs when the screens come back out of order, and in the tests they always come back in order already. That sort step is real logic, so a test with screens in reverse order would cover it.
+ScreenService.cs (Services) is at 77.6%. The catch blocks for when the database fails do not run, because the fake database never fails. In addition to that, the part of the sort that moves a screen down the list only runs when the screens come back out of order, and in the tests they always come back in order already. That sort step is real logic, so a test with screens in reverse order would cover it. Hence I added ScreenServiceOrderTests.cs, where screens 17 and 33 share a hash table slot with screen 1 and come out as 1, 17, 33, 2, so the sort has to move screen 2 down. ScreenService.cs is now at 82.9%, and only the catch blocks are left.
 
 FileLoader.cs (Data) is also at 77.6%. The lines that skip some kinds of bad rows in the film file do not run, so a test file with those bad rows would cover them.
 
 I told Divyesh and Akilesh about ChainList.Remove and the ScreenService sort, because they have real logic, so a test can be added for them.
 
-Screenshot: coverage.png (the end of the dotnet-coverage run with the test summary).
+## Run again after the two new tests
+
+The new tests test code that already works, so they would pass straight away. Thus, for the red run I broke one line in each program file on purpose on my PC (Remove started with return false, and the line that moves a screen down was taken out). 5 of the 7 tests failed. Then I put both lines back without committing them, and all 7 passed. The screenshots are 490-coverage-gaps-red.png and 490-coverage-gaps-green.png.
+
+Moreover, I ran dotnet-coverage again on 7 Dec 2026 with the same command. It gave 1407 tests, 1403 passed, 0 failed and 4 skipped. DataStructures went from 94.7% to 97.9% and Services from 92.8% to 93.1%. In addition to that, the other folders did not change, and the whole program is still at about 44%.
+
+Screenshot of the first run: coverage.png (the end of the dotnet-coverage run with the test summary).
