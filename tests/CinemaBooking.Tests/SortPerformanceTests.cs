@@ -1,5 +1,5 @@
-// week 8 timing tests: merge sort, bubble sort, linear search, binary search and hash lookup (owner: irwin)
-// card 425. each test makes n random films with a fixed seed, runs the work 5 times and prints the average.
+// week 8 timing tests: merge sort, quick sort, bubble sort, linear search, binary search and hash lookup (owner: irwin)
+// cards 425 and 492. each test makes n random films with a fixed seed, runs the work 5 times and prints the average.
 // the times show in Test Explorer under "Standard Output" and are copied into docs/testing/timing-results.md.
 
 using System.Diagnostics;
@@ -129,6 +129,14 @@ public class SortPerformanceTests
         return sorted;
     }
 
+    // quick sort by title, only used here to compare with merge sort (week 8, card 492), like the bubble sort.
+    // the pseudocode and the complexity note are in docs/design/quick-sort.md
+    private static Film[] QuickSort(Film[] films)
+    {
+        // not written yet: it gives back the copy unsorted, so the test fails first (red)
+        return CopyFilms(films);
+    }
+
     // ---------- sorting ----------
 
     // TIME-01 to 03: merge sort by title at 1,000, 10,000 and 100,000 films
@@ -165,6 +173,24 @@ public class SortPerformanceTests
 
         Assert.AreEqual(how_many, sorted.Length);
         Assert.IsTrue(IsSortedByTitle(sorted), "bubble sort did not sort the titles");
+    }
+
+    // TIME-15 to 17: quick sort by title (test-only helper) at 1,000, 10,000 and 100,000 films
+    [TestMethod]
+    [DataRow(1000)]
+    [DataRow(10000)]
+    [DataRow(100000)]
+    public void QuickSort_RandomFilms_SortedAndTimed(int how_many)
+    {
+        Film[] films = MakeRandomFilms(how_many);
+        Film[] sorted = new Film[0];
+
+        // QuickSort sorts a copy, so the original films stay unsorted for every run
+        double milliseconds = AverageMilliseconds(() => sorted = QuickSort(films));
+        PrintTime("quick sort", how_many, milliseconds);
+
+        Assert.AreEqual(how_many, sorted.Length);
+        Assert.IsTrue(IsSortedByTitle(sorted), "quick sort did not sort the titles");
     }
 
     // ---------- searching ----------
