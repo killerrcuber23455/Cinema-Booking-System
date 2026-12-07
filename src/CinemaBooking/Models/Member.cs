@@ -20,6 +20,7 @@ namespace CinemaBooking.Models
         public int Points { get; set; } //points the member has
         public int LifetimePoints { get; set; } //all points member ever earned, this is used to calculate his tier
         public DateTime JoinedAt { get; set; }
+        public DateTime? DateOfBirth { get; set; } //card 507: asked when the account is created, empty for older members
 
         //constructor
         public Member(int id, string name, string email, string phone, Tier tier, int points,
