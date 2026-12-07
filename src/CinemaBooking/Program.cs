@@ -11,7 +11,9 @@ namespace CinemaBooking
         private static void Main()
         {
             Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
+            // true: labels and buttons draw text with GDI+, which can use the Inter font the app loads itself,
+            // so we do not need a windows call to add the font (only plain text boxes and lists keep Segoe UI)
+            Application.SetCompatibleTextRenderingDefault(true);
 
             // the whole program is dark, so the scroll bars and the open drop-down lists are dark too (.NET's own dark mode)
 #pragma warning disable WFO5001
