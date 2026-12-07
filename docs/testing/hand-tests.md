@@ -79,3 +79,25 @@ I tested on feature/divyesh at 31adb6e in Debug, with the same local database an
 | ROLE-33 | Security | Manual | Roles / Members page | The Members page opens only for Staff and Admin (RegisterMember has no role check in the service) | Customer, Staff and Admin accounts; signed in on the real window (card 342) | Customer: look for Members. Staff: open Members; register with all boxes blank; then name blank, email "abc", phone "abcdefgh"; then Role Test, roletest@test.com, 57123456. Admin: look for Members | Only the valid member is saved (list goes from 1 to 2 members) | Customer: no Members button. Staff: page opens; a red message under each wrong box; a valid member is saved | Customer: menu shows only Films and My bookings, no Members. Staff: Members page opens with the list, Find and Show all. All blank: a red message under name, email and phone, nothing saved. Wrong values: "name cannot be empty...", "email must look like name@site.com", "phone must have 7 to 15 digits...", nothing saved (still 1 member). Valid: "Member registered: roletest@test.com", Role Test listed, 2 members. Admin: Members is in the menu | Pass | 29 Nov 2026 | Irwin | - | ROLE-33-customer.png, ROLE-33-staff-page.png, ROLE-33-blank.png, ROLE-33-wrong.png, ROLE-33-saved.png, ROLE-33-admin.png |
 
 In addition to that, I saw two small text mistakes on the Members page and sent them to Divyesh. The blank email message says "email cant be empty" without the apostrophe, and the count under the list says "1 members" for one member.
+
+## Automated UI tests (card 491)
+
+On 7 Dec 2026 I added UiFormTests.cs, which tests three windows automatically. Each test opens the real form inside the test, types in its boxes, clicks its button with PerformClick and reads the message the form shows. Moreover, it uses the fakes (FakeDatabase and FakeUserRepository), so no SQL Server is needed, and no package was added. Windows Forms needs an STA thread, hence every test is [STATestMethod]. The pseudocode is in docs/design/ui-tests.md.
+
+The first run was red: 7 of 9 failed, because the test did not yet wait for the answer that the form gets back from its background thread. Then the test let Windows Forms handle its waiting messages (Application.DoEvents) until the button worked again, and all 9 passed in the terminal and in the Test Explorer. The screenshots are 491-ui-tests-red.png, 491-ui-tests-green.png and 491-ui-tests-test-explorer.png.
+
+| Test ID | Form | What is typed | Expected result | Actual result | Pass/Fail |
+|---|---|---|---|---|---|
+| UI-01 | LoginForm | Right email and password of a customer | Signed in as a customer | Signed in as a customer | Pass |
+| UI-02 | LoginForm | Both boxes empty | A message under each box, nobody signed in | Both messages shown, nobody signed in | Pass |
+| UI-03 | LoginForm | Right email, wrong password | "email or password is wrong", password box cleared | Message shown, box cleared | Pass |
+| UI-04 | SignUpForm | Name, new email, phone and the same password twice | The account is made | Account made | Pass |
+| UI-05 | SignUpForm | All boxes empty | The name, email, phone and password messages, no account | All four shown, no account | Pass |
+| UI-06 | SignUpForm | An email that already has an account | "this email is already used", no account | Message shown, no account | Pass |
+| UI-07 | FindBookingForm | Right reference and email | The booking is shown with its reference and status | Booking shown | Pass |
+| UI-08 | FindBookingForm | Both boxes empty | "booking reference cannot be empty", no booking shown | Message shown | Pass |
+| UI-09 | FindBookingForm | Right reference, wrong email | "No booking found with this reference and email" | Message shown | Pass |
+
+What is automated now: the sign in boxes (like HT-07, HT-08 and HT-10), the sign up boxes (like HT-12, HT-13 and HT-14) and finding a guest booking. Additionally, the lock-out after 3 wrong passwords (HT-09) was already checked by the unit tests in LoginTests.cs.
+
+What is still manual: start-up without appsettings.json or SQL Server (HT-01, HT-02), creating the first admin, the menus for each role, the films page and search, the film detail, the seat map, the booking summary, the showings page, the admin films page, my account, settings and the full journeys of card 364. Nevertheless, the automated tests use the fakes, so they do not show that the real database and the whole window work together. Thus the hand tests above are still needed for that, and the UI tests only catch a broken form early.
