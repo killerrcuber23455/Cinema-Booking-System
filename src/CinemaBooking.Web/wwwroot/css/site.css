@@ -117,12 +117,24 @@ select:focus-visible {
 .top-nav a {
     color: var(--muted);
     text-decoration: none;
-    padding-bottom: 4px;
+    /* same space above and below, so the text lines up with the middle of the button */
+    padding: 4px 0;
+    border-top: 2px solid transparent;
     border-bottom: 2px solid transparent;
+    line-height: 20px;
     transition: color .2s;
 }
 
 .top-nav a:hover { color: #fff; }
+
+/* a button in the top bar keeps its own white text, not the grey link colour */
+.top-nav a.button {
+    color: #fff;
+    padding: 0 18px;
+    border: 0;
+}
+
+.top-nav a.button:hover { color: #fff; }
 
 .top-nav a[aria-current="page"] {
     color: var(--ink);
