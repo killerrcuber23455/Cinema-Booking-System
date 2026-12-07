@@ -20,12 +20,21 @@ namespace CinemaBooking.Services
         private readonly ShowingTable _showings;
         private readonly FilmService _film_service;
 
+        // the clock, the same Func<DateTime> pattern as BookingService, so a test can give a fixed time
+        private readonly Func<DateTime> _now;
+
         public CatalogStore(IDatabase database, HashTable<int, Film> films, ShowingTable showings, FilmService film_service)
+            : this(database, films, showings, film_service, () => DateTime.Now)
+        {
+        }
+
+        public CatalogStore(IDatabase database, HashTable<int, Film> films, ShowingTable showings, FilmService film_service, Func<DateTime> now)
         {
             _database = database;
             _films = films;
             _showings = showings;
             _film_service = film_service;
+            _now = now;
         }
 
         // fills the film and showing tables from the database. false with a message if the database fails

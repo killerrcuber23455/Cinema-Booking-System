@@ -55,6 +55,10 @@ namespace CinemaBooking.Data
         // loads every showing into the table with its taken seats marked
         int LoadShowings(ShowingTable showing_table);
 
+        // loads only the showings that start after from_time, with their taken seats marked.
+        // a database class that does not write its own version loads every showing, like LoadShowings
+        int LoadFutureShowings(ShowingTable showing_table, DateTime from_time) => LoadShowings(showing_table);
+
         // deletes a showing by id, false if it is not found or the showing has bookings
         bool DeleteShowing(int showing_id);
 
