@@ -337,13 +337,31 @@ namespace CinemaBooking.Data
         // sets or clears the date of birth of a member. returns true if the member was found.
         public bool UpdateMemberDateOfBirth(int member_id, DateTime? date_of_birth)
         {
-            return false;
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "UPDATE members SET date_of_birth = @date_of_birth WHERE id = @id",
+                connection))
+            {
+                command.Parameters.AddWithValue("@date_of_birth", date_of_birth.HasValue ? date_of_birth.Value : DBNull.Value);
+                command.Parameters.AddWithValue("@id", member_id);
+
+                return command.ExecuteNonQuery() > 0;
+            }
         }
 
         // the age rating of a film, -1 if there is no such film
         public int GetFilmAgeRating(int film_id)
         {
-            return -1;
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "SELECT age_rating FROM films WHERE id = @id",
+                connection))
+            {
+                command.Parameters.AddWithValue("@id", film_id);
+
+                object? result = command.ExecuteScalar();
+                return result == null ? -1 : Convert.ToInt32(result);
+            }
         }
 
         // the date of birth is the 9th column of the member queries, empty for members without one
