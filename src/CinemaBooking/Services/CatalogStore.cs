@@ -43,7 +43,7 @@ namespace CinemaBooking.Services
             try
             {
                 _database.LoadFilms(_films);
-                _database.LoadShowings(_showings);
+                _database.LoadFutureShowings(_showings, _now());
             }
             catch (Exception)
             {
@@ -275,10 +275,25 @@ namespace CinemaBooking.Services
             return true;
         }
 
-        // finds a showing for the screen. green will also ask the database, for a showing that started already
+        // finds a showing for the screen. the loaded ones come first. a showing that started is not loaded,
+        // so the database is asked for it, to show its film and time. if the database fails the card just shows less
         public Showing? FindShowing(int showing_id)
         {
-            return _showings.FindShowing(showing_id);
+            Showing? loaded = _showings.FindShowing(showing_id);
+
+            if (loaded != null)
+            {
+                return loaded;
+            }
+
+            try
+            {
+                return _database.FindShowingForDisplay(showing_id);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
         }
     }
 }

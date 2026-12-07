@@ -493,7 +493,7 @@ namespace CinemaBooking.UI
         // the film name and the time of a showing, for the booking card
         private string DescribeShowingById(int showing_id)
         {
-            Showing? showing = _showing_table.FindShowing(showing_id);
+            Showing? showing = _catalog_store.FindShowing(showing_id);
 
             if (showing == null)
             {

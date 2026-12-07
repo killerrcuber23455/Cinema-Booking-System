@@ -860,6 +860,102 @@ namespace CinemaBooking.Data
             return added;
         }
 
+        // loads only the showings that start after from_time, each with a seat grid that already
+        // has its booked seats marked as taken. returns how many showings were added.
+        // showings that have started stay in the database, so the start-up reads and builds less
+        public int LoadFutureShowings(ShowingTable showing_table, DateTime from_time)
+        {
+            Showing[] showings = new Showing[8];
+            int count = 0;
+            int added = 0;
+
+            using (SqlConnection connection = OpenConnection())
+            {
+                // read all the showings first, because one connection cannot run a second query while a reader is open
+                using (SqlCommand command = new SqlCommand(
+                    "SELECT s.id, s.film_id, s.screen_id, s.starts_at, s.price, sc.row_count, sc.seats_per_row " +
+                    "FROM showings s INNER JOIN screens sc ON sc.id = s.screen_id " +
+                    "WHERE s.starts_at > @from_time",
+                    connection))
+                {
+                    command.Parameters.AddWithValue("@from_time", from_time);
+
+                    using (SqlDataReader reader = command.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            if (count == showings.Length)
+                            {
+                                showings = Grow(showings);
+                            }
+
+                            SeatGrid grid = new SeatGrid(reader.GetInt32(5), reader.GetInt32(6));
+
+                            showings[count] = new Showing(
+                                reader.GetInt32(0),
+                                reader.GetInt32(1),
+                                reader.GetInt32(2),
+                                reader.GetDateTime(3),
+                                reader.GetDecimal(4),
+                                grid);
+                            count++;
+                        }
+                    }
+                }
+
+                // now mark the taken seats in each grid
+                for (int i = 0; i < count; i++)
+                {
+                    string[] taken = ReadTakenSeats(connection, showings[i].Id);
+
+                    if (taken.Length > 0)
+                    {
+                        showings[i].SeatGrid.BookSeats(taken);
+                    }
+
+                    if (showing_table.AddShowing(showings[i]))
+                    {
+                        added++;
+                    }
+                }
+            }
+
+            return added;
+        }
+
+        // finds one showing by id, to show its film and time on a booking card. null if there is none.
+        // the taken seats are not read and the showing is never put in the table, so nobody can book on it
+        public Showing? FindShowingForDisplay(int showing_id)
+        {
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "SELECT s.id, s.film_id, s.screen_id, s.starts_at, s.price, sc.row_count, sc.seats_per_row " +
+                "FROM showings s INNER JOIN screens sc ON sc.id = s.screen_id " +
+                "WHERE s.id = @showing_id",
+                connection))
+            {
+                command.Parameters.AddWithValue("@showing_id", showing_id);
+
+                using (SqlDataReader reader = command.ExecuteReader())
+                {
+                    if (!reader.Read())
+                    {
+                        return null;
+                    }
+
+                    SeatGrid grid = new SeatGrid(reader.GetInt32(5), reader.GetInt32(6));
+
+                    return new Showing(
+                        reader.GetInt32(0),
+                        reader.GetInt32(1),
+                        reader.GetInt32(2),
+                        reader.GetDateTime(3),
+                        reader.GetDecimal(4),
+                        grid);
+                }
+            }
+        }
+
 
         // saves a screen with the id it already has. returns false if the screen is not valid,
         // or the id or the name is already used. never throws for those.
