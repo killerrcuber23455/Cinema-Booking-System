@@ -35,8 +35,11 @@ Get-ChildItem src -Recurse -Filter *.Designer.cs
 |---|---|---|---|---|---|
 | 17 Nov 2026 | 0 hits | 0 hits | Microsoft.Data.SqlClient 7.1.2 only | not run yet | Akilesh |
 | 3 Dec 2026 | 8 hits, all in the UI folder | 2 hits (DllImport in AppFonts.cs and DarkScroll.cs) | Microsoft.Data.SqlClient 7.1.2 only | 0 hits, no Designer files | Akilesh |
+| 7 Dec 2026 | 11 hits: 10 in the UI folder (5 files), 1 in HashTable.cs (using line for EqualityComparer only) | 0 hits | Microsoft.Data.SqlClient 7.1.2 only (web project has none) | 0 hits, no Designer files | Akilesh |
 
 The 17 Nov run was clean. The UI files with the hits came after that.
+
+The two DllImport hits from 3 Dec were removed in PR #17, so check 2 is clean again on 7 Dec. The 3 Dec count of 8 for check 1 was taken with a shorter pattern, the 7 Dec run uses the pattern shown above.
 
 Decisions from Divyesh on 5 Dec:
 
