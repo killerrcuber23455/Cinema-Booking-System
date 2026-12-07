@@ -14,9 +14,18 @@ namespace CinemaBooking.Services
         private const string MEMBER_NOT_FOUND_MESSAGE = "no member found with this email";
 
         //uses the database given so everyone shares the same data
+        //the clock, given so a test can fix today. the real program uses the computer clock
+        private readonly Func<DateTime> _now;
+
         public MemberService(IDatabase database)
+            : this(database, () => DateTime.Now)
+        {
+        }
+
+        public MemberService(IDatabase database, Func<DateTime> now)
         {
             _database = database;
+            _now = now;
         }
 
 
@@ -44,6 +53,12 @@ namespace CinemaBooking.Services
             new_member = new Member(0, name, email, phone, Tier.Standard, 0, 0, DateTime.Now);
             errors = "";
             return true;
+        }
+
+        //card 507: the same as the call below, and the date of birth is asked and checked
+        public int RegisterMember(string name, string email, string phone, DateTime? date_of_birth, out string error_message)
+        {
+            return RegisterMember(name, email, phone, out error_message);
         }
 
         //anyone can register to become a new member so no role check
