@@ -2,7 +2,7 @@
 // it stores a key and a value in each slot. it does not use List, Dictionary,
 // HashSet, Queue or LinkedList from .NET.
 using System;
-using System.Collections.Generic;
+using System.Collections.Generic; // only for EqualityComparer, a comparer, not a collection
 
 namespace CinemaBooking.DataStructures
 {
@@ -39,6 +39,32 @@ namespace CinemaBooking.DataStructures
         public int Count
         {
             get { return _count; }
+        }
+
+        // how many slots the table has now (card 476, F20)
+        public int SlotCount
+        {
+            get { return _slots.Length; }
+        }
+
+        // the number of slots that fits the given number of items without a resize:
+        // 16, doubled until the load is at most 0.75 (card 476, F20)
+        public static int SlotsFor(int item_count)
+        {
+            int slots = 16;
+
+            while ((double)item_count / slots > RESIZE_AT)
+            {
+                slots = slots * 2;
+            }
+
+            return slots;
+        }
+
+        // makes a table that is big enough for the given number of items, so it does not resize while it is filled
+        public static HashTable<TKey, TValue> ForItemCount(int item_count)
+        {
+            return new HashTable<TKey, TValue>(SlotsFor(item_count));
         }
 
         public HashTable(int initial_slots = 16)
