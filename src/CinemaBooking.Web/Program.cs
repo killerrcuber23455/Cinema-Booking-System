@@ -3,10 +3,35 @@ using CinemaBooking.Data;
 using CinemaBooking.DataStructures;
 using CinemaBooking.Models;
 using CinemaBooking.Services;
+using Microsoft.AspNetCore.Authentication.Cookies;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
+
+// the sign in cookie: javascript cannot read it, other sites cannot send it, it ends after 8 hours.
+// a page the visitor may not open answers 401 instead of sending them to a login page
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = "ile_cinema";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.SlidingExpiration = true;
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
+    });
+builder.Services.AddAuthorization();
 
 // the connection string is read when the first service is asked for, so a test can give its own
 // the real one comes from appsettings.json (ConnectionStrings:CinemaDb), the same name the desktop app uses
@@ -66,6 +91,9 @@ app.Services.GetRequiredService<CatalogStore>().LoadAll(out load_message);
 // the pages, css and javascript are plain files in wwwroot
 app.UseDefaultFiles();
 app.UseStaticFiles();
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
 

@@ -1,0 +1,184 @@
+// sign up, sign in, sign out and "who is signed in" for the website (owner: divyesh)
+// the rules stay where they are: SignUpInput and LoginInput check the boxes, AuthService checks the account.
+// this controller only passes the boxes on and keeps a sign in cookie with the email, name, role and member id, never the password
+using System.Security.Claims;
+using CinemaBooking.Models;
+using CinemaBooking.Services;
+using CinemaBooking.UI;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Mvc;
+
+namespace CinemaBooking.Web.Controllers
+{
+    [ApiController]
+    [Route("api/account")]
+    public class AccountController : ControllerBase
+    {
+        private const string MEMBER_ID_CLAIM = "member_id";
+
+        private readonly AuthService _auth_service;
+        private readonly MemberService _member_service;
+
+        public AccountController(AuthService auth_service, MemberService member_service)
+        {
+            _auth_service = auth_service;
+            _member_service = member_service;
+        }
+
+        // what the sign up page sends. date of birth is read but not saved until card 507 adds it to the members table
+        public class SignUpForm
+        {
+            public string? Name { get; set; }
+            public string? Email { get; set; }
+            public string? Phone { get; set; }
+            public string? Password { get; set; }
+            public string? ConfirmPassword { get; set; }
+            public string? DateOfBirth { get; set; }
+        }
+
+        public class SignInForm
+        {
+            public string? Email { get; set; }
+            public string? Password { get; set; }
+        }
+
+        // POST api/account/signup
+        // 400 with a message for each box, 400 with one message from AuthService, or 200 and the member is signed in
+        [HttpPost("signup")]
+        public async Task<IActionResult> SignUpUser(SignUpForm form)
+        {
+            string[] box_messages = SignUpInput.CheckBoxes(form.Name ?? "", form.Email ?? "", form.Phone ?? "",
+                form.Password ?? "", form.ConfirmPassword ?? "");
+
+            if (HasAnyMessage(box_messages))
+            {
+                return BadRequest(new
+                {
+                    boxes = new
+                    {
+                        name = box_messages[SignUpInput.BOX_NAME],
+                        email = box_messages[SignUpInput.BOX_EMAIL],
+                        phone = box_messages[SignUpInput.BOX_PHONE],
+                        password = box_messages[SignUpInput.BOX_PASSWORD],
+                        confirmPassword = box_messages[SignUpInput.BOX_CONFIRM_PASSWORD]
+                    }
+                });
+            }
+
+            string error_message;
+            if (!_auth_service.SignUp((form.Name ?? "").Trim(), (form.Email ?? "").Trim(), (form.Phone ?? "").Trim(),
+                form.Password ?? "", out error_message))
+            {
+                return BadRequest(new { message = error_message });
+            }
+
+            // the account now exists, so we sign in with it the normal way
+            return await SignInAndAnswer((form.Email ?? "").Trim(), form.Password ?? "");
+        }
+
+        // POST api/account/signin
+        // 400 with a message for each box, 401 when the email or password is wrong, or 200 and the user is signed in
+        [HttpPost("signin")]
+        public async Task<IActionResult> SignInUser(SignInForm form)
+        {
+            string[] box_messages = LoginInput.CheckBoxes(form.Email ?? "", form.Password ?? "");
+
+            if (HasAnyMessage(box_messages))
+            {
+                return BadRequest(new
+                {
+                    boxes = new
+                    {
+                        email = box_messages[LoginInput.BOX_EMAIL],
+                        password = box_messages[LoginInput.BOX_PASSWORD]
+                    }
+                });
+            }
+
+            return await SignInAndAnswer((form.Email ?? "").Trim(), form.Password ?? "");
+        }
+
+        // POST api/account/signout
+        [HttpPost("signout")]
+        public async Task<IActionResult> SignOutUser()
+        {
+            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            return Ok(new { signedIn = false });
+        }
+
+        // GET api/account/me
+        // always 200: signedIn false for a visitor, or the name, role and current points of the signed in user
+        [HttpGet("me")]
+        public IActionResult Me()
+        {
+            if (User.Identity == null || !User.Identity.IsAuthenticated)
+            {
+                return Ok(new { signedIn = false });
+            }
+
+            string name = User.FindFirstValue(ClaimTypes.Name) ?? "";
+            string role = User.FindFirstValue(ClaimTypes.Role) ?? Role.Guest.ToString();
+            int points = 0;
+
+            // points change after every booking, so they are read again instead of being kept in the cookie
+            int member_id;
+            if (int.TryParse(User.FindFirstValue(MEMBER_ID_CLAIM), out member_id))
+            {
+                Member? member = _member_service.ReloadMember(member_id);
+                if (member != null)
+                {
+                    points = member.Points;
+                    name = member.Name;
+                }
+            }
+
+            return Ok(new { signedIn = true, name, role, points });
+        }
+
+        // checks the account with AuthService and, when it is right, writes the sign in cookie
+        private async Task<IActionResult> SignInAndAnswer(string email, string password)
+        {
+            Role role;
+            Member? member;
+            string error_message;
+
+            if (!_auth_service.Login(email, password, out role, out member, out error_message))
+            {
+                return Unauthorized(new { message = error_message });
+            }
+
+            // staff and admin have no member row, so their name is the part of the email before the @
+            string name = member != null ? member.Name : email.Split('@')[0];
+
+            List<Claim> claims = new List<Claim>
+            {
+                new Claim(ClaimTypes.Email, email),
+                new Claim(ClaimTypes.Name, name),
+                new Claim(ClaimTypes.Role, role.ToString())
+            };
+
+            if (member != null)
+            {
+                claims.Add(new Claim(MEMBER_ID_CLAIM, member.Id.ToString()));
+            }
+
+            ClaimsIdentity identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+            await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
+
+            return Ok(new { signedIn = true, name, role = role.ToString(), points = member != null ? member.Points : 0 });
+        }
+
+        private static bool HasAnyMessage(string[] messages)
+        {
+            foreach (string message in messages)
+            {
+                if (message != "")
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+}
