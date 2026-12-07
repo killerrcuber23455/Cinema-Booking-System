@@ -807,57 +807,15 @@ namespace CinemaBooking.Data
         // has its booked seats marked as taken. returns how many showings were added.
         public int LoadShowings(ShowingTable showing_table)
         {
-            Showing[] showings = new Showing[8];
-            int count = 0;
-            int added = 0;
-
             using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(SHOWING_SELECT, connection))
             {
                 // read all the showings first, because one connection cannot run a second query while a reader is open
-                using (SqlCommand command = new SqlCommand(
-                    "SELECT s.id, s.film_id, s.screen_id, s.starts_at, s.price, sc.row_count, sc.seats_per_row " +
-                    "FROM showings s INNER JOIN screens sc ON sc.id = s.screen_id",
-                    connection))
-                using (SqlDataReader reader = command.ExecuteReader())
-                {
-                    while (reader.Read())
-                    {
-                        if (count == showings.Length)
-                        {
-                            showings = Grow(showings);
-                        }
+                int count;
+                Showing[] showings = ReadShowings(command, out count);
 
-                        SeatGrid grid = new SeatGrid(reader.GetInt32(5), reader.GetInt32(6));
-
-                        showings[count] = new Showing(
-                            reader.GetInt32(0),
-                            reader.GetInt32(1),
-                            reader.GetInt32(2),
-                            reader.GetDateTime(3),
-                            reader.GetDecimal(4),
-                            grid);
-                        count++;
-                    }
-                }
-
-                // now mark the taken seats in each grid
-                for (int i = 0; i < count; i++)
-                {
-                    string[] taken = ReadTakenSeats(connection, showings[i].Id);
-
-                    if (taken.Length > 0)
-                    {
-                        showings[i].SeatGrid.BookSeats(taken);
-                    }
-
-                    if (showing_table.AddShowing(showings[i]))
-                    {
-                        added++;
-                    }
-                }
+                return AddWithTakenSeats(connection, showings, count, showing_table);
             }
-
-            return added;
         }
 
         // loads only the showings that start after from_time, each with a seat grid that already
@@ -865,62 +823,16 @@ namespace CinemaBooking.Data
         // showings that have started stay in the database, so the start-up reads and builds less
         public int LoadFutureShowings(ShowingTable showing_table, DateTime from_time)
         {
-            Showing[] showings = new Showing[8];
-            int count = 0;
-            int added = 0;
-
             using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(SHOWING_SELECT + " WHERE s.starts_at > @from_time", connection))
             {
-                // read all the showings first, because one connection cannot run a second query while a reader is open
-                using (SqlCommand command = new SqlCommand(
-                    "SELECT s.id, s.film_id, s.screen_id, s.starts_at, s.price, sc.row_count, sc.seats_per_row " +
-                    "FROM showings s INNER JOIN screens sc ON sc.id = s.screen_id " +
-                    "WHERE s.starts_at > @from_time",
-                    connection))
-                {
-                    command.Parameters.AddWithValue("@from_time", from_time);
+                command.Parameters.AddWithValue("@from_time", from_time);
 
-                    using (SqlDataReader reader = command.ExecuteReader())
-                    {
-                        while (reader.Read())
-                        {
-                            if (count == showings.Length)
-                            {
-                                showings = Grow(showings);
-                            }
+                int count;
+                Showing[] showings = ReadShowings(command, out count);
 
-                            SeatGrid grid = new SeatGrid(reader.GetInt32(5), reader.GetInt32(6));
-
-                            showings[count] = new Showing(
-                                reader.GetInt32(0),
-                                reader.GetInt32(1),
-                                reader.GetInt32(2),
-                                reader.GetDateTime(3),
-                                reader.GetDecimal(4),
-                                grid);
-                            count++;
-                        }
-                    }
-                }
-
-                // now mark the taken seats in each grid
-                for (int i = 0; i < count; i++)
-                {
-                    string[] taken = ReadTakenSeats(connection, showings[i].Id);
-
-                    if (taken.Length > 0)
-                    {
-                        showings[i].SeatGrid.BookSeats(taken);
-                    }
-
-                    if (showing_table.AddShowing(showings[i]))
-                    {
-                        added++;
-                    }
-                }
+                return AddWithTakenSeats(connection, showings, count, showing_table);
             }
-
-            return added;
         }
 
         // finds one showing by id, to show its film and time on a booking card. null if there is none.
@@ -928,32 +840,79 @@ namespace CinemaBooking.Data
         public Showing? FindShowingForDisplay(int showing_id)
         {
             using (SqlConnection connection = OpenConnection())
-            using (SqlCommand command = new SqlCommand(
-                "SELECT s.id, s.film_id, s.screen_id, s.starts_at, s.price, sc.row_count, sc.seats_per_row " +
-                "FROM showings s INNER JOIN screens sc ON sc.id = s.screen_id " +
-                "WHERE s.id = @showing_id",
-                connection))
+            using (SqlCommand command = new SqlCommand(SHOWING_SELECT + " WHERE s.id = @showing_id", connection))
             {
                 command.Parameters.AddWithValue("@showing_id", showing_id);
 
-                using (SqlDataReader reader = command.ExecuteReader())
+                int count;
+                Showing[] found = ReadShowings(command, out count);
+
+                if (count == 0)
                 {
-                    if (!reader.Read())
+                    return null;
+                }
+
+                return found[0];
+            }
+        }
+
+        // the columns and tables every showing query reads, the query adds its own WHERE if it needs one
+        private const string SHOWING_SELECT =
+            "SELECT s.id, s.film_id, s.screen_id, s.starts_at, s.price, sc.row_count, sc.seats_per_row " +
+            "FROM showings s INNER JOIN screens sc ON sc.id = s.screen_id";
+
+        // runs a showing query and gives back every row as a showing with an empty seat grid
+        private Showing[] ReadShowings(SqlCommand command, out int count)
+        {
+            Showing[] showings = new Showing[8];
+            count = 0;
+
+            using (SqlDataReader reader = command.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    if (count == showings.Length)
                     {
-                        return null;
+                        showings = Grow(showings);
                     }
 
                     SeatGrid grid = new SeatGrid(reader.GetInt32(5), reader.GetInt32(6));
 
-                    return new Showing(
+                    showings[count] = new Showing(
                         reader.GetInt32(0),
                         reader.GetInt32(1),
                         reader.GetInt32(2),
                         reader.GetDateTime(3),
                         reader.GetDecimal(4),
                         grid);
+                    count++;
                 }
             }
+
+            return showings;
+        }
+
+        // marks the taken seats in each grid and adds the showings to the table. returns how many were added
+        private int AddWithTakenSeats(SqlConnection connection, Showing[] showings, int count, ShowingTable showing_table)
+        {
+            int added = 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                string[] taken = ReadTakenSeats(connection, showings[i].Id);
+
+                if (taken.Length > 0)
+                {
+                    showings[i].SeatGrid.BookSeats(taken);
+                }
+
+                if (showing_table.AddShowing(showings[i]))
+                {
+                    added++;
+                }
+            }
+
+            return added;
         }
 
 
