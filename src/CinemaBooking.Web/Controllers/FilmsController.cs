@@ -1,8 +1,6 @@
 // the film list for the website, all the rules stay in FilmService and SortHelper (owner: divyesh)
 // the viewer list adds, for each film, whether this visitor is old enough to book it.
-// the age check sits here in my controller until card 507 (the age rule in the services) is on dev
-using System.Globalization;
-using System.Security.Claims;
+// the age check is in Viewer.cs next to this file, shared with the seat map, until card 507 is on dev
 using CinemaBooking.Algorithms;
 using CinemaBooking.DataStructures;
 using CinemaBooking.Models;
@@ -15,11 +13,6 @@ namespace CinemaBooking.Web.Controllers
     [Route("api/films")]
     public class FilmsController : ControllerBase
     {
-        private const string BIRTH_FORMAT = "yyyy-MM-dd";
-
-        // rating 0 is for all ages, so anyone can book it, even with no date of birth
-        private const int ALL_AGES = 0;
-
         // youtube's privacy address: the trailer plays with sound but no tracking cookie is set before it plays
         private const string EMBED_START = "https://www.youtube-nocookie.com/embed/";
 
@@ -53,16 +46,13 @@ namespace CinemaBooking.Web.Controllers
         {
             Film[] films = GetFilms(title, genre, sort);
 
-            string viewer;
-            int? age;
-            bool sees_everything;
-            WhoIsLooking(birth, out viewer, out age, out sees_everything);
+            Viewer viewer = Viewer.From(User, birth);
 
             ViewerFilm[] list = new ViewerFilm[films.Length];
             for (int index = 0; index < films.Length; index++)
             {
                 Film film = films[index];
-                bool can_book = sees_everything || CanBook(film.AgeRating, age);
+                bool can_book = viewer.CanBook(film.AgeRating);
 
                 list[index] = new ViewerFilm
                 {
@@ -75,15 +65,15 @@ namespace CinemaBooking.Web.Controllers
                     Description = film.Description,
                     PosterFile = film.PosterFile,
                     CanBook = can_book,
-                    LockMessage = can_book ? "" : LockMessageFor(film.AgeRating)
+                    LockMessage = can_book ? "" : Viewer.LockMessageFor(film.AgeRating)
                 };
             }
 
             return new ViewerList
             {
-                Viewer = viewer,
-                Age = age,
-                NeedsBirthDate = !sees_everything && age == null,
+                Viewer = viewer.Kind,
+                Age = viewer.Age,
+                NeedsBirthDate = viewer.NeedsBirthDate,
                 Films = list
             };
         }
@@ -100,18 +90,14 @@ namespace CinemaBooking.Web.Controllers
                 return NotFound();
             }
 
-            string viewer;
-            int? age;
-            bool sees_everything;
-            WhoIsLooking(birth, out viewer, out age, out sees_everything);
-
-            bool can_book = sees_everything || CanBook(film.AgeRating, age);
+            Viewer viewer = Viewer.From(User, birth);
+            bool can_book = viewer.CanBook(film.AgeRating);
 
             FilmPage page = new FilmPage
             {
-                Viewer = viewer,
-                Age = age,
-                NeedsBirthDate = !sees_everything && age == null,
+                Viewer = viewer.Kind,
+                Age = viewer.Age,
+                NeedsBirthDate = viewer.NeedsBirthDate,
                 Film = new ViewerFilm
                 {
                     Id = film.Id,
@@ -124,7 +110,7 @@ namespace CinemaBooking.Web.Controllers
                     PosterFile = film.PosterFile,
                     TrailerEmbed = EmbedAddressFor(film.TrailerUrl),
                     CanBook = can_book,
-                    LockMessage = can_book ? "" : LockMessageFor(film.AgeRating)
+                    LockMessage = can_book ? "" : Viewer.LockMessageFor(film.AgeRating)
                 }
             };
 
@@ -232,73 +218,6 @@ namespace CinemaBooking.Web.Controllers
                 }
             }
             return true;
-        }
-
-        // who is asking: a guest (age from the address), a member (age from the account) or staff and admin.
-        // members have no date of birth until card 507 is merged, then it is read from the account here
-        private void WhoIsLooking(string? birth, out string viewer, out int? age, out bool sees_everything)
-        {
-            sees_everything = false;
-
-            if (User.Identity != null && User.Identity.IsAuthenticated)
-            {
-                string role = User.FindFirstValue(ClaimTypes.Role) ?? "";
-                if (role == Role.Staff.ToString() || role == Role.Admin.ToString())
-                {
-                    // staff and admin book for people at the counter, the age is checked when they book
-                    viewer = "staff";
-                    sees_everything = true;
-                }
-                else
-                {
-                    viewer = "member";
-                }
-                age = null;
-                return;
-            }
-
-            viewer = "guest";
-            age = AgeFromText(birth, DateTime.Today);
-        }
-
-        // full years between the birth date and today: the birthday itself counts, the day before does not
-        public static int AgeOn(DateTime birth, DateTime today)
-        {
-            int age = today.Year - birth.Year;
-            if (today.Month < birth.Month || (today.Month == birth.Month && today.Day < birth.Day))
-            {
-                age = age - 1;
-            }
-            return age;
-        }
-
-        // the same words as the age rule of card 507
-        public static string LockMessageFor(int age_rating)
-        {
-            return "this film is rated " + age_rating + ", you must be " + age_rating + " or older to book it";
-        }
-
-        // no age means only the films for all ages
-        private static bool CanBook(int age_rating, int? age)
-        {
-            if (age_rating == ALL_AGES)
-            {
-                return true;
-            }
-            return age != null && age.Value >= age_rating;
-        }
-
-        // the age from the date in the address, or null if it is missing, not a date, or after today
-        private static int? AgeFromText(string? birth, DateTime today)
-        {
-            DateTime birth_date;
-            if (string.IsNullOrWhiteSpace(birth)
-                || !DateTime.TryParseExact(birth, BIRTH_FORMAT, CultureInfo.InvariantCulture, DateTimeStyles.None, out birth_date)
-                || birth_date > today)
-            {
-                return null;
-            }
-            return AgeOn(birth_date, today);
         }
 
         // what GET api/films/viewer sends back
