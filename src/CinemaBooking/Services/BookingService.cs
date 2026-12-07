@@ -51,15 +51,25 @@ namespace CinemaBooking.Services
             string guest_phone, int showing_id, string[] seat_codes, int points_to_use,
             DateTime? guest_date_of_birth, out Booking? booking, out string error_message)
         {
-            return BookSeats(role, member_id, guest_name, guest_email, guest_phone, showing_id,
-                seat_codes, points_to_use, out booking, out error_message);
+            return BookSeatsCore(role, member_id, guest_name, guest_email, guest_phone, showing_id,
+                seat_codes, points_to_use, true, guest_date_of_birth, out booking, out error_message);
         }
 
         //book seats
         //true with the booking, false with a message
+        //the old call, no age check, so nothing that already books has to change
         public bool BookSeats(Role role, int? member_id, string guest_name, string guest_email,
             string guest_phone, int showing_id, string[] seat_codes, int points_to_use,
             out Booking? booking, out string error_message)
+        {
+            return BookSeatsCore(role, member_id, guest_name, guest_email, guest_phone, showing_id,
+                seat_codes, points_to_use, false, null, out booking, out error_message);
+        }
+
+        //the booking itself, the age check only runs when check_age is true
+        private bool BookSeatsCore(Role role, int? member_id, string guest_name, string guest_email,
+            string guest_phone, int showing_id, string[] seat_codes, int points_to_use,
+            bool check_age, DateTime? guest_date_of_birth, out Booking? booking, out string error_message)
         {
             booking = null;
             error_message = "";
@@ -107,6 +117,7 @@ namespace CinemaBooking.Services
             //a guest has no tier and no points, a member brings their own tier and points
             bool is_guest = !member_id.HasValue;
             Tier tier = Tier.Standard;
+            DateTime? date_of_birth = guest_date_of_birth;
             if (member_id.HasValue)
             {
                 Member? member = FindMember(member_id.Value);
@@ -116,6 +127,18 @@ namespace CinemaBooking.Services
                     return false;
                 }
                 tier = member.Tier;
+                date_of_birth = member.DateOfBirth;
+            }
+
+            //card 507: nobody younger than the film's rating can book it, members and guests alike
+            //a member's age comes from the account, a guest's from the date of birth typed for this booking
+            if (check_age)
+            {
+                int age_rating = _database.GetFilmAgeRating(showing.FilmId);
+                if (!AgeRule.CanBook(date_of_birth, age_rating, _now(), out error_message))
+                {
+                    return false;
+                }
             }
 
             //money and points
