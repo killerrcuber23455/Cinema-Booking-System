@@ -1,6 +1,6 @@
 # Timing results
 
-Irwin Chinathoo (Tester 2). Cards 425 and 472.
+Irwin Chinathoo (Tester 2). Cards 425, 472 and 492.
 
 ## Sort and search (card 425)
 
@@ -26,6 +26,47 @@ Average times in ms (Debug / Release):
 The numbers match Big O. When n goes up 10 times, merge sort gets about 13 times slower and bubble sort about 120 times slower, close to the 13 and 100 that O(n log n) and O(n squared) predict. Moreover, at 10,000 films merge sort is more than 75 times faster than bubble sort, which is why the program uses merge sort. Additionally, linear search grows about 10 times each step, whereas binary search and hash lookup stay at a few hundredths of a millisecond at every size.
 
 Nevertheless, single steps do not match exactly. Merge sort grew 15.9 times from 1,000 to 10,000 in Debug instead of 13. Not only is the Debug build not optimised, but merge sort also makes new arrays, so the garbage collector sometimes runs. In addition to that, .NET keeps speeding up new code for a while even after the warm-up. Because of this, Debug was faster than Release for merge sort at 1,000 and 10,000 films, and Release was only faster at 100,000. Thus, I look at the trend over the three sizes, not one size. Also, the binary search and hash times are so small that their ups and downs are just noise.
+
+## Quick sort and memory (card 492)
+
+For card 492 I added a quick sort to SortPerformanceTests.cs. Like the bubble sort, it is only a helper in the test file and not in the program. The pseudocode and the complexity note are in docs/design/quick-sort.md. It takes the middle film as the pivot and sorts one copy of the films in place. I wrote the test first and it failed on the unsorted copy, then it passed with the real quick sort. The screenshots are 492-quick-sort-red.png and 492-quick-sort-green.png.
+
+I ran the whole SortPerformanceTests file again on 7 Dec 2026, in Debug and in Release, with other programs closed and the charger in. The seed is still 42, thus the films are the same as before, and each sort is timed the same way (1 warm-up, then the average of 5). All 20 tests passed in both builds.
+
+```
+dotnet test --filter "FullyQualifiedName~SortPerformanceTests" --logger "console;verbosity=detailed"
+dotnet test -c Release --filter "FullyQualifiedName~SortPerformanceTests" --logger "console;verbosity=detailed"
+```
+
+Average times in ms (Debug / Release), all from the 7 Dec run:
+
+| Operation | Big O | n = 1,000 | n = 10,000 | n = 100,000 |
+|---|---|---|---|---|
+| Merge sort | O(n log n) | 0.23 / 0.67 | 3.96 / 6.45 | 52.85 / 43.96 |
+| Quick sort | O(n log n) on average | 0.13 / 0.25 | 2.63 / 1.92 | 41.60 / 37.65 |
+| Bubble sort | O(n squared) | 5.16 / 3.32 | 779.17 / 458.46 | not run, too slow |
+
+All the times on 7 Dec are about 2 to 2.5 times faster than on 26 Nov, even for merge sort, which did not change. I think the laptop was in a slower power mode on 26 Nov, but I cannot prove it. Hence I only compare numbers from the same run, and the three sorts in this table all come from one run.
+
+For memory, each test reads GC.GetTotalMemory(true) before and after, and the true makes .NET collect the garbage before each reading. That gives the memory that is still kept after the sort. Nevertheless, the arrays that a sort throws away are gone by then, so I also read GC.GetAllocatedBytesForCurrentThread, which counts all the memory the sort asked for while it ran. The numbers were the same in Debug and Release, apart from a few KB of noise, so the table shows Debug.
+
+Memory in bytes (Debug):
+
+| What | n = 1,000 | n = 10,000 | n = 100,000 |
+|---|---|---|---|
+| The films themselves | 117,336 | 1,208,248 | 12,000,024 |
+| Merge sort, kept after | 8,024 | 80,024 | 791,800 |
+| Merge sort, made while running | 263,544 | 3,177,784 | 37,102,776 |
+| Quick sort, kept after | 8,024 | 80,024 | 800,048 |
+| Quick sort, made while running | 8,024 | 80,024 | 800,024 |
+| Bubble sort, kept after | 8,024 | 80,024 | not run |
+| Bubble sort, made while running | 8,024 | 80,024 | not run |
+
+Growth: quick sort was faster than merge sort at every size, about 1.2 to 3.4 times, and both grew much less than bubble sort. From 1,000 to 10,000 films bubble sort got about 140 to 150 times slower, close to the 100 that O(n squared) predicts, whereas quick sort and merge sort grew between 8 and 21 times, around the 13 that O(n log n) predicts. Moreover, the single steps jump around for the same reasons as in the first table (warm-up and the garbage collector), so I look at the trend.
+
+Memory: every sort keeps the same thing at the end, one array of n references, which is 8 bytes per film plus 24 bytes for the array (8,024 bytes for 1,000 films). The films are not copied, only the references to them. Additionally, merge sort asked for 33 to 46 times more memory while it ran, because it makes new left, right and result arrays at every level, and this grows like n log n. Quick sort and bubble sort only made their one copy. Thus quick sort is faster here partly because the garbage collector has much less to clear. The small difference at 100,000 (791,800 against 800,024 bytes) is noise from the garbage collector.
+
+Nevertheless, we keep merge sort in the program. It is stable, so films with the same title keep their order, and its worst case is still O(n log n). Quick sort can drop to O(n squared) with a bad pivot, and with at most a few hundred films in the cinema the difference is under a millisecond.
 
 ## Booking path benchmarks (card 472)
 

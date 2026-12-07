@@ -285,9 +285,9 @@ The same 20 tests on the real Database are not run yet. Additionally, by design,
 
 I ran these on 20 Nov 2026: 20 tests (11 white-box, 8 boundary and 1 integration), and all 20 passed. Screenshots: 432-fake-database-red.png and 432-fake-database-green.png.
 
-## 11. Sort and search timings (card 425)
+## 11. Sort and search timings (cards 425 and 492)
 
-The file is SortPerformanceTests.cs. It times Kushal's merge sort and binary search (card 424) against bubble sort (only in the test file), linear search and the hash table lookup. Each test checks that the answer is right and prints the average time. The full table is in timing-results.md. The red commit is 23d5ed6 and the green one is cbba8d4.
+The file is SortPerformanceTests.cs. It times Kushal's merge sort and binary search (card 424) against bubble sort (only in the test file), linear search and the hash table lookup. Each test checks that the answer is right and prints the average time. The full table is in timing-results.md. The red commit is 23d5ed6 and the green one is cbba8d4. Additionally, card 492 added TIME-15 to 20: a quick sort (only in the test file, like the bubble sort) and a memory test for the three sorts. Its screenshots are 492-quick-sort-red.png and 492-quick-sort-green.png.
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -305,6 +305,12 @@ The file is SortPerformanceTests.cs. It times Kushal's merge sort and binary sea
 | TIME-12 | Performance | Automatic | Hash table | Time hash lookup (HashLookup_RandomFilms_FoundAndTimed (1000)) | n films with random 8-letter titles, seed 42; 1 warm-up run, then average of 5 runs | 1,000 films in HashTable<int, Film>, 100 ids | Original films unchanged | All 100 ids found; time printed | All 100 ids found; 0.0188 ms for 100 lookups | Pass | 26 Nov 2026 | Irwin | - |
 | TIME-13 | Performance | Automatic | Hash table | Time hash lookup (HashLookup_RandomFilms_FoundAndTimed (10000)) | n films with random 8-letter titles, seed 42; 1 warm-up run, then average of 5 runs | 10,000 films, 100 ids | Original films unchanged | All 100 ids found; time printed | All 100 ids found; 0.0203 ms for 100 lookups | Pass | 26 Nov 2026 | Irwin | - |
 | TIME-14 | Performance | Automatic | Hash table | Time hash lookup (HashLookup_RandomFilms_FoundAndTimed (100000)) | n films with random 8-letter titles, seed 42; 1 warm-up run, then average of 5 runs | 100,000 films, 100 ids | Original films unchanged | All 100 ids found; time printed | All 100 ids found; 0.0074 ms for 100 lookups | Pass | 26 Nov 2026 | Irwin | - |
+| TIME-15 | Performance | Automatic | Sort | Time quick sort (test-only helper) (QuickSort_RandomFilms_SortedAndTimed (1000)) | n films with random 8-letter titles, seed 42; 1 warm-up run, then average of 5 runs | 1,000 films | Original films unchanged | Sorted by title, all 1,000 films kept; time printed | Sorted by title, all 1,000 films kept; 0.1269 ms | Pass | 7 Dec 2026 | Irwin | - |
+| TIME-16 | Performance | Automatic | Sort | Time quick sort (test-only helper) (QuickSort_RandomFilms_SortedAndTimed (10000)) | n films with random 8-letter titles, seed 42; 1 warm-up run, then average of 5 runs | 10,000 films | Original films unchanged | Sorted by title, all 10,000 films kept; time printed | Sorted by title, all 10,000 films kept; 2.6336 ms | Pass | 7 Dec 2026 | Irwin | - |
+| TIME-17 | Performance | Automatic | Sort | Time quick sort (test-only helper) (QuickSort_RandomFilms_SortedAndTimed (100000)) | n films with random 8-letter titles, seed 42; 1 warm-up run, then average of 5 runs | 100,000 films | Original films unchanged | Sorted by title, all 100,000 films kept; time printed | Sorted by title, all 100,000 films kept; 41.6044 ms | Pass | 7 Dec 2026 | Irwin | - |
+| TIME-18 | Performance | Automatic | Sort | Memory of the films and of merge, quick and bubble sort (Memory_ThreeSorts_Measured (1000)) | n films with random 8-letter titles, seed 42; GC.GetTotalMemory(true) before and after, GC.GetAllocatedBytesForCurrentThread during; 1 warm-up run first | 1,000 films | Original films unchanged | All three sorts sort the titles; memory printed | All sorted; films 117,336 bytes; each sort kept 8,024 bytes; merge sort made 263,544 bytes, quick and bubble sort 8,024 bytes | Pass | 7 Dec 2026 | Irwin | - |
+| TIME-19 | Performance | Automatic | Sort | Memory of the films and of merge, quick and bubble sort (Memory_ThreeSorts_Measured (10000)) | n films with random 8-letter titles, seed 42; GC.GetTotalMemory(true) before and after, GC.GetAllocatedBytesForCurrentThread during; 1 warm-up run first | 10,000 films | Original films unchanged | All three sorts sort the titles; memory printed | All sorted; films 1,208,248 bytes; each sort kept 80,024 bytes; merge sort made 3,177,784 bytes, quick and bubble sort 80,024 bytes | Pass | 7 Dec 2026 | Irwin | - |
+| TIME-20 | Performance | Automatic | Sort | Memory of the films and of merge and quick sort, no bubble sort (Memory_ThreeSorts_Measured (100000)) | n films with random 8-letter titles, seed 42; GC.GetTotalMemory(true) before and after, GC.GetAllocatedBytesForCurrentThread during; 1 warm-up run first | 100,000 films | Original films unchanged | Merge and quick sort sort the titles; memory printed | Both sorted; films 12,000,024 bytes; merge sort kept 791,800 and made 37,102,776 bytes; quick sort kept 800,048 and made 800,024 bytes | Pass | 7 Dec 2026 | Irwin | - |
 
 When n grows 10 times, merge sort gets about 12 to 16 times slower (O(n log n) predicts about 13) and bubble sort 124 times slower (O(n squared) predicts 100). Moreover, linear search grows about 10 times, whereas binary search and hash lookup stay flat.
 
@@ -370,6 +376,8 @@ HASH-15 (BUG-04) failed on 12 Nov on the old FilmHashTable, and it has passed on
 | TIME-06 to 08 | 100 linear searches at 1,000, 10,000 and 100,000 films | 10.63 ms, 77.68 ms, 876.55 ms |
 | TIME-09 to 11 | 100 binary searches at 1,000, 10,000 and 100,000 films | 0.034 ms, 0.026 ms, 0.039 ms |
 | TIME-12 to 14 | 100 hash lookups at 1,000, 10,000 and 100,000 films | 0.019 ms, 0.020 ms, 0.007 ms |
+| TIME-15 to 17 | Quick sort (baseline) at 1,000, 10,000 and 100,000 films, 7 Dec run | 0.13 ms, 2.63 ms, 41.60 ms |
+| TIME-18 to 20 | Memory made by merge sort against quick sort at 1,000, 10,000 and 100,000 films | 263,544 / 8,024 bytes, 3,177,784 / 80,024 bytes, 37,102,776 / 800,024 bytes |
 
 ## Security
 
@@ -386,7 +394,7 @@ HASH-15 (BUG-04) failed on 12 Nov on the old FilmHashTable, and it has passed on
 
 In the code, these are every row marked Boundary/negative above, for example empty tables, missing IDs, the same ID twice, a negative ID, seats outside the grid, a full grid and very long text. In addition to that, the database rows in section 7 wait for the test database, and the windows are covered by the hand tests in section 9.
 
-## Totals for this file (26 Nov 2026)
+## Totals for this file (26 Nov 2026, with TIME-15 to 20 added on 7 Dec)
 
 | Test type | Tests | Passed | Failed | Not run |
 |---|---|---|---|---|
@@ -394,7 +402,7 @@ In the code, these are every row marked Boundary/negative above, for example emp
 | Boundary/negative | 59 | 50 | 0 | 9 |
 | Integration | 18 | 5 | 0 | 13 |
 | Security | 8 | 5 | 0 | 3 |
-| Performance | 18 | 18 | 0 | 0 |
-| Total | 149 | 122 | 0 | 27 |
+| Performance | 24 | 24 | 0 | 0 |
+| Total | 155 | 128 | 0 | 27 |
 
-All 149 rows are automatic MSTest tests, and the journeys J1 to J6 in section 9 are done by hand in Sprint 4. Moreover, all 122 tests that were run passed. There are no open bugs: BUG-04 and BUG-05 to BUG-08 are all closed.
+All 155 rows are automatic MSTest tests, and the journeys J1 to J6 in section 9 are done by hand in Sprint 4. Moreover, all 128 tests that were run passed. There are no open bugs: BUG-04 and BUG-05 to BUG-08 are all closed.
