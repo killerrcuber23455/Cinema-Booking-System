@@ -188,6 +188,31 @@ public class SortPerformanceTests
         films[second] = swap;
     }
 
+    // memory still in use, in bytes. true makes .NET collect all garbage before it reads, as the card asks
+    private static long MemoryInUse()
+    {
+        return GC.GetTotalMemory(true);
+    }
+
+    // runs the sort once to warm up, then once more and prints two numbers:
+    // kept = memory still used after the sort (the sorted array it gives back),
+    // made = all memory the sort asked for while it ran, even the arrays that were thrown away after
+    private static Film[] MeasureSortMemory(string sort_name, int how_many, Func<Film[]> sort)
+    {
+        sort();
+
+        long in_use_before = MemoryInUse();
+        long made_before = GC.GetAllocatedBytesForCurrentThread();
+
+        Film[] sorted = sort();
+
+        long made_bytes = GC.GetAllocatedBytesForCurrentThread() - made_before;
+        long kept_bytes = MemoryInUse() - in_use_before;
+
+        Console.WriteLine(sort_name + " memory, n = " + how_many + ": kept " + kept_bytes + " bytes, made " + made_bytes + " bytes");
+        return sorted;
+    }
+
     // ---------- sorting ----------
 
     // TIME-01 to 03: merge sort by title at 1,000, 10,000 and 100,000 films
@@ -344,5 +369,39 @@ public class SortPerformanceTests
         PrintTime("hash lookup x" + SEARCHES, how_many, milliseconds);
 
         Assert.AreEqual(SEARCHES, found_count);
+    }
+
+    // ---------- memory ----------
+
+    // TIME-18 to 20: memory of the films and of merge sort, quick sort and bubble sort at 1,000, 10,000 and 100,000 films
+    [TestMethod]
+    [DataRow(1000)]
+    [DataRow(10000)]
+    [DataRow(100000)]
+    public void Memory_ThreeSorts_Measured(int how_many)
+    {
+        // arrange: how much memory the films themselves take
+        long in_use_before = MemoryInUse();
+        Film[] films = MakeRandomFilms(how_many);
+        long films_bytes = MemoryInUse() - in_use_before;
+        Console.WriteLine("films, n = " + how_many + ": " + films_bytes + " bytes");
+
+        // act: the same measure for each sort
+        Film[] merge_sorted = MeasureSortMemory("merge sort", how_many, () => SortHelper.MergeSort(films, "title"));
+        Film[] quick_sorted = MeasureSortMemory("quick sort", how_many, () => QuickSort(films));
+
+        // bubble sort at 100,000 would take too long, the same as in its timing test
+        Film[] bubble_sorted = new Film[0];
+        if (how_many <= 10000)
+        {
+            bubble_sorted = MeasureSortMemory("bubble sort", how_many, () => BubbleSort(films));
+        }
+
+        // assert: the answers are right (the memory numbers are only printed, they never fail the test)
+        Assert.AreEqual(how_many, merge_sorted.Length);
+        Assert.IsTrue(IsSortedByTitle(merge_sorted), "merge sort did not sort the titles");
+        Assert.AreEqual(how_many, quick_sorted.Length);
+        Assert.IsTrue(IsSortedByTitle(quick_sorted), "quick sort did not sort the titles");
+        Assert.IsTrue(IsSortedByTitle(bubble_sorted), "bubble sort did not sort the titles");
     }
 }
