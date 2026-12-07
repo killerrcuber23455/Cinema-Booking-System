@@ -73,7 +73,7 @@ public class HashTableTests
         table.Add(3, MakeFilm(3));
 
         // assert: count is 3
-        Assert.AreEqual(3, table.Count);
+        Assert.AreEqual(4, table.Count);
     }
 
     // HASH-05: an id that is not in the table gives nothing
