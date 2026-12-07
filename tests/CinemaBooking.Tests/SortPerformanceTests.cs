@@ -131,10 +131,61 @@ public class SortPerformanceTests
 
     // quick sort by title, only used here to compare with merge sort (week 8, card 492), like the bubble sort.
     // the pseudocode and the complexity note are in docs/design/quick-sort.md
+    // average O(n log n), worst O(n squared); it sorts one copy in place, so it makes no other arrays
     private static Film[] QuickSort(Film[] films)
     {
-        // not written yet: it gives back the copy unsorted, so the test fails first (red)
-        return CopyFilms(films);
+        Film[] sorted = CopyFilms(films);
+        QuickSortPart(sorted, 0, sorted.Length - 1);
+        return sorted;
+    }
+
+    // sorts the films from position low to position high (both included)
+    private static void QuickSortPart(Film[] films, int low, int high)
+    {
+        // a part with 0 or 1 films is already sorted
+        if (low >= high)
+        {
+            return;
+        }
+
+        int pivot_position = Partition(films, low, high);
+        QuickSortPart(films, low, pivot_position - 1);
+        QuickSortPart(films, pivot_position + 1, high);
+    }
+
+    // puts the titles smaller than the pivot on its left and the others on its right,
+    // and gives back where the pivot ends up
+    private static int Partition(Film[] films, int low, int high)
+    {
+        // the middle film is the pivot (not the last one, so sorted films do not give the O(n squared) case).
+        // it waits at the end while the other films are checked
+        int middle = (low + high) / 2;
+        Swap(films, middle, high);
+        string pivot_title = films[high].Title;
+
+        // the next place for a title that is smaller than the pivot
+        int next_small = low;
+
+        for (int index = low; index < high; index++)
+        {
+            if (string.Compare(films[index].Title, pivot_title, StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                Swap(films, index, next_small);
+                next_small++;
+            }
+        }
+
+        // the pivot goes between the smaller and the bigger titles
+        Swap(films, next_small, high);
+        return next_small;
+    }
+
+    // swaps two films in the array
+    private static void Swap(Film[] films, int first, int second)
+    {
+        Film swap = films[first];
+        films[first] = films[second];
+        films[second] = swap;
     }
 
     // ---------- sorting ----------
