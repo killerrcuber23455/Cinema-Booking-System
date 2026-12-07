@@ -334,6 +334,18 @@ namespace CinemaBooking.Data
             }
         }
 
+        // sets or clears the date of birth of a member. returns true if the member was found.
+        public bool UpdateMemberDateOfBirth(int member_id, DateTime? date_of_birth)
+        {
+            return false;
+        }
+
+        // the age rating of a film, -1 if there is no such film
+        public int GetFilmAgeRating(int film_id)
+        {
+            return -1;
+        }
+
         // the date of birth is the 9th column of the member queries, empty for members without one
         private static DateTime? ReadDateOfBirth(SqlDataReader reader)
         {

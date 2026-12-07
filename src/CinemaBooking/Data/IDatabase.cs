@@ -1,4 +1,5 @@
 // the database methods the services use, so a fake database can replace sql server in tests (owner: kushal)
+using System;
 using CinemaBooking.DataStructures;
 using CinemaBooking.Models;
 
@@ -29,6 +30,12 @@ namespace CinemaBooking.Data
 
         // updates points and tier, false if the member is not found
         bool UpdateMemberPoints(int member_id, int points, int lifetime_points, Tier tier);
+
+        // sets or clears the date of birth of a member, false if the member is not found (card 507)
+        bool UpdateMemberDateOfBirth(int member_id, DateTime? date_of_birth);
+
+        // the age rating (0, 12, 15 or 18) of a film, -1 if the film is not found (card 507)
+        int GetFilmAgeRating(int film_id);
 
         // saves the booking and its seats in one transaction, -1 if a seat is taken.
         // a member booking also adds its points in the same transaction

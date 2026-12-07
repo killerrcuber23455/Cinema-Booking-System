@@ -84,6 +84,16 @@ public class BookingConcurrencyTests
             return true;
         }
 
+        public bool UpdateMemberDateOfBirth(int member_id, DateTime? date_of_birth)
+        {
+            return true;
+        }
+
+        public int GetFilmAgeRating(int film_id)
+        {
+            return -1;
+        }
+
         public Booking[] GetBookingsForMember(int member_id)
         {
             return new Booking[0];
