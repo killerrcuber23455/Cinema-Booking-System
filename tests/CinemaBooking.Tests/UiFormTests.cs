@@ -113,7 +113,13 @@ public class UiFormTests
     // as a message to the form's thread. so the test lets Windows Forms handle its waiting messages until the form is done
     private static void WaitUntil(Func<bool> is_done)
     {
-        // not written yet: it does not wait, so the answer from the background thread is never seen (red)
+        DateTime give_up_time = DateTime.Now.AddSeconds(WAIT_SECONDS);
+
+        while (!is_done() && DateTime.Now < give_up_time)
+        {
+            Application.DoEvents();
+            Thread.Sleep(10);
+        }
     }
 
     // clicks the button the way a user would, then waits until the form has finished:
