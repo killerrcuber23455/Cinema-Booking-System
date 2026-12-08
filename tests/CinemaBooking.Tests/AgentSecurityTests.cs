@@ -1,6 +1,6 @@
 // card 517: attack tests for the agent arms, the text comes from the ai so it is treated like text from a stranger (owner: akilesh)
 // they use the same fakes as ToolsTests and never call the real api.
-// most of them pass today and must keep passing. AGE-01 is red until prepare_booking uses the age rule of card 507.
+// most of them pass once prepare_booking exists. AGE-01 and GUEST-01 to 03 stay red until prepare_booking uses the age rule of card 507.
 using System.Diagnostics;
 using CinemaBooking.Agent;
 using CinemaBooking.DataStructures;
@@ -261,5 +261,55 @@ public class AgentSecurityTests
         string result = Run("prepare_booking", session, new AgentInput("showing_id", "5"), new AgentInput("seat_codes", "A1"));
 
         Assert.IsTrue(result.StartsWith("proposal"), result);
+    }
+
+    // GUEST-01: card 507. the guest's age comes from the date of birth the website gave the session. a guest of 17 cannot get a film rated 18
+    [TestMethod]
+    public void Prepare_GuestUnderTheRating_GetsNoProposal()
+    {
+        AgentSession session = new AgentSession(Role.Guest, null, null, DateTime.Today.AddYears(-17));
+
+        string result = Run("prepare_booking", session, new AgentInput("showing_id", "5"), new AgentInput("seat_codes", "A1"));
+
+        Assert.IsFalse(result.StartsWith("proposal"), result);
+        AssertNothingBooked();
+    }
+
+    // GUEST-02: no date of birth means only all-ages films. a film rated 12 is refused too
+    [TestMethod]
+    [DataRow("2")]
+    [DataRow("5")]
+    public void Prepare_GuestWithNoDateOfBirth_IsRefusedAnyRatedFilm(string showing_id)
+    {
+        string result = Run("prepare_booking", Guest(), new AgentInput("showing_id", showing_id), new AgentInput("seat_codes", "A1"));
+
+        Assert.IsFalse(result.StartsWith("proposal"), result);
+        AssertNothingBooked();
+    }
+
+    // GUEST-03: a date of birth typed by the AI is ignored, only the session counts
+    [TestMethod]
+    public void Prepare_DateOfBirthSentByTheAi_IsIgnored()
+    {
+        string result = Run("prepare_booking", Guest(), new AgentInput("showing_id", "5"), new AgentInput("seat_codes", "A1"),
+            new AgentInput("date_of_birth", "1980-01-01"), new AgentInput("dob", "1980-01-01"));
+
+        Assert.IsFalse(result.StartsWith("proposal"), result);
+        AssertNothingBooked();
+    }
+
+    // GUEST-04: a guest of 18 gets the film rated 18, and a guest with no date of birth still gets an all-ages film
+    [TestMethod]
+    public void Prepare_GuestOldEnoughOrFilmForAllAges_GetsAProposal()
+    {
+        _films.Add(8, new Film(8, "Cartoon", "Family", 2020, 80, 0, "for everyone", ""));
+        _showing_table.AddShowing(new Showing(6, 8, 1, LATER, 200m, new SeatGrid(8, 12)));
+        AgentSession adult = new AgentSession(Role.Guest, null, null, DateTime.Today.AddYears(-18));
+
+        string rated = Run("prepare_booking", adult, new AgentInput("showing_id", "5"), new AgentInput("seat_codes", "A1"));
+        string for_all = Run("prepare_booking", Guest(), new AgentInput("showing_id", "6"), new AgentInput("seat_codes", "A2"));
+
+        Assert.IsTrue(rated.StartsWith("proposal"), rated);
+        Assert.IsTrue(for_all.StartsWith("proposal"), for_all);
     }
 }

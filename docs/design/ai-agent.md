@@ -163,12 +163,16 @@ The text the agent receives comes from a stranger (the user) and from an AI mode
 | SEC-11 | Line breaks and nulls to forge a log line | One row, no line break in it | Search_ControlCharacters_CannotForgeAnAuditLine |
 | AGE-01 | A member of 17 asks for a film rated 18 | No proposal | Prepare_MemberUnderTheRating_GetsNoProposal |
 | AGE-02 | A member of 18 asks for the same film | A proposal (adults are not blocked) | Prepare_MemberAtTheRating_GetsAProposal |
+| GUEST-01 | A guest of 17 asks for a film rated 18 | No proposal | Prepare_GuestUnderTheRating_GetsNoProposal |
+| GUEST-02 | A guest with no date of birth asks for any rated film (12 or 18) | No proposal, only all-ages films are offered | Prepare_GuestWithNoDateOfBirth_IsRefusedAnyRatedFilm |
+| GUEST-03 | The AI sends a date of birth as an input | Ignored, only the session counts | Prepare_DateOfBirthSentByTheAi_IsIgnored |
+| GUEST-04 | A guest of 18 asks for the film rated 18, a guest with no date of birth asks for an all-ages film | A proposal both times | Prepare_GuestOldEnoughOrFilmForAllAges_GetsAProposal |
 
 Tests that are already in ToolsTests.cs (card 373) and are not repeated here: each arm for each role, a role that does not exist, no email or phone in a result or in the log, a seat that does not exist or is taken, the same seat twice, a member id sent by the AI.
 
 ### 9.4 Known limits
 
-- AGE-01 is red until prepare_booking uses the age rule of card 507. The old BookSeats call has no age check, and the proposal must not offer what the real booking would refuse.
-- A guest has no date of birth on file, so the agent cannot check a guest's age. Either the window asks the guest for it before Confirm, or the agent refuses rated films for guests. This is open for Divyesh and Shankar.
+- AGE-01 and GUEST-01 to 03 are red until prepare_booking uses the age rule of card 507. The old BookSeats call has no age check, and the proposal must not offer what the real booking would refuse. The old overload stays out of Tools (Divyesh, 8 Dec).
+- A guest's age comes from the date of birth the guest already gave on the website (Continue as guest and the details page), never from the chat text, because chat text goes to the AI provider. The controller puts it into AgentSession (DateOfBirth), like the member id, so the AI cannot set it. A guest with no date of birth gets only all-ages films. A member's age comes from the account, the same as AgeRule.CanBook, so the agent and the real booking agree.
 - An email the user types into the chat goes to the AI provider (Groq). We cannot stop that, so the chat box tells the user.
 - The key is only in appsettings.json (git-ignored), and the tests never need it.
