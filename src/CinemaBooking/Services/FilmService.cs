@@ -5,7 +5,6 @@ using CinemaBooking.Data;
 using CinemaBooking.DataStructures;
 using CinemaBooking.Models;
 using CinemaBooking.Algorithms;
-using System.Security.Cryptography;
 
 namespace CinemaBooking.Services
 {
