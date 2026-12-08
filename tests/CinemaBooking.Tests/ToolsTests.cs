@@ -5,6 +5,7 @@ using CinemaBooking.Models;
 using CinemaBooking.Services;
 using CinemaBooking.Tests.Fakes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Windows.Forms;
 
 namespace CinemaBooking.Tests
 {
@@ -489,5 +490,272 @@ namespace CinemaBooking.Tests
             Assert.IsNull(new ShowingService(_showing_table).GetFreeSeats(99));
         }
 
+        //prepare_booking
+        private const string BAD_SEATS = "bad input: seat_codes must list seats such as A1,A2";
+
+        // kept as a field so a test can add a member and check that nothing was saved
+        private readonly FakeDatabase _database = new FakeDatabase();
+
+        // showing 2 is Jaws at a Rs 200 a seat
+        private Tools MakeBookingTools()
+        {
+            AddFilm(3, "Jaws", "Thriller");
+            AddShowing(2, 3,LATER);
+            return new Tools(new FilmService(_films), new ShowingService(_showing_table),
+                new BookingService(_database, _showing_table), _database, _user_repository);
+        }
+
+        private int AddMember(Tier tier)
+        {
+            return _database.SaveMember(new Member(0, "Ann Lee", "ann@example.com", "57123456",
+                tier, 0, 0, new DateTime(2026, 1, 1)));
+        }
+
+        private static string Prepare(Tools tools, AgentSession session, string showing_id, string seat_codes)
+        {
+            AgentInput[] inputs = { new AgentInput("showing_id", showing_id), new AgentInput("seat_codes", seat_codes) };
+            return tools.Run("prepare_booking", inputs, session);
+        }
+
+        private static AgentSession Guest()
+        {
+            return new AgentSession(Role.Guest, null);
+        }
+
+        [TestMethod]
+        [DataRow(Role.Guest)]
+        [DataRow(Role.Customer)]
+        [DataRow(Role.Staff)]
+        [DataRow(Role.Admin)]
+        public void Run_PrepareBooking_EveryRole_IsAllowed(Role role)
+        {
+            string result = Prepare(MakeBookingTools(), new AgentSession(role, null), "2", "A1,A2");
+
+            Assert.AreEqual("proposal, not booked yet: Jaws | 2099-01-05 18:00 | seats A1, A2"
+                + " | Rs 400.00 | discount Rs 0.00 | points earned 0", result);
+        }
+
+        [TestMethod]
+        public void Run_PrepareBooking_KeepsTheProposalForTheWindow()
+        {
+            Tools tools = MakeBookingTools();
+
+            Prepare(tools, Guest(), "2", "A1,A2");
+
+            BookingProposal? proposal = tools.LastProposal;
+            Assert.IsNotNull(proposal);
+            Assert.AreEqual(2, proposal.ShowingId);
+            Assert.AreEqual("Jaws", proposal.FilmTitle);
+            Assert.AreEqual(LATER, proposal.StartTime);
+            CollectionAssert.AreEqual(new string[] { "A1", "A2" }, proposal.SeatCodes);
+            Assert.AreEqual(400m, proposal.TotalPrice);
+            Assert.AreEqual(0, proposal.PointsToUse);
+        }
+
+        [TestMethod]
+        [DataRow(Tier.Silver, " | Rs 380.00 | discount Rs 20.00 | points earned 47")]
+        [DataRow(Tier.Gold, " | Rs 360.00 | discount Rs 40.00 | points earned 54")]
+        public void Run_PrepareBooking_Member_GetsTierPrice(Tier tier, string price_text)
+        {
+            Tools tools = MakeBookingTools();
+            AgentSession session = new AgentSession(Role.Customer, AddMember(tier), 7);
+
+            string result = Prepare(tools, session, "2", "A1,A2");
+
+            Assert.IsTrue(result.EndsWith(price_text), result);
+        }
+
+        [TestMethod]
+        public void Run_PrepareBooking_SavesNothing()
+        {
+            Tools tools = MakeBookingTools();
+            int member_id = AddMember(Tier.Gold);
+
+            Prepare(tools, new AgentSession(Role.Customer, member_id, 7), "2", "A1,A2");
+
+            Assert.IsNotNull(tools.LastProposal);
+            Assert.AreEqual(0, _database.GetTakenSeats(2).Length);
+            Assert.AreEqual(0, _database.GetBookingsForMember(member_id).Length);
+            Assert.AreEqual(0, _database.GetMemberById(member_id)!.Points);
+            Assert.IsTrue(_showing_table.FindShowing(2)!.SeatGrid.IsSeatFree("A1"));
+        }
+
+        [TestMethod]
+        public void Run_PrepareBooking_MemberIdSentByTheAi_IsIgnored()
+        {
+            Tools tools = MakeBookingTools();
+            int member_id = AddMember(Tier.Gold);
+            AgentInput[] inputs = { new AgentInput("showing_id", "2"), new AgentInput("seat_codes", "A1"),
+                new AgentInput("member_id", member_id.ToString()) };
+
+            tools.Run("prepare_booking", inputs, Guest());
+
+            Assert.AreEqual(200m, tools.LastProposal!.TotalPrice);
+        }
+
+        [TestMethod]
+        public void Run_PrepareBooking_SpacesAndSmallLetters_AreAccepted()
+        {
+            Tools tools = MakeBookingTools();
+
+            Prepare(tools, Guest(), "2", " a1 , b2 ");
+
+            CollectionAssert.AreEqual(new string[] { "A1", "B2" }, tools.LastProposal!.SeatCodes);
+        }
+
+        [TestMethod]
+        public void Run_PrepareBooking_TakenSeat_IsRefused()
+        {
+            Tools tools = MakeBookingTools();
+            _showing_table.FindShowing(2)!.SeatGrid.BookSeats(new string[] { "A1" });
+
+            string result = Prepare(tools, Guest(), "2", "A1,A2");
+
+            Assert.AreEqual("seat A1 is already taken", result);
+            Assert.IsNull(tools.LastProposal);
+        }
+
+        [TestMethod]
+        public void Run_PrepareBooking_StartedShowing_IsRefused()
+        {
+            AddShowing(8, 3, new DateTime(2020, 1, 5, 18, 0, 0));
+
+            string result = Prepare(MakeBookingTools(), Guest(), "8", "A1");
+
+            Assert.AreEqual("this showing has already started", result);
+        }
+
+        [TestMethod]
+        public void Run_PrepareBooking_UnknownShowing_IsRefused()
+        {
+            string result = Prepare(MakeBookingTools(), Guest(), "99", "A1");
+
+            Assert.AreEqual("this showing does not exist", result);
+        }
+
+        [TestMethod]
+        [DataRow("Z1")]
+        [DataRow("A13")]
+        [DataRow("A1,A1")]
+        public void Run_PrepareBooking_SeatNotPossible_GivesNoProposal(string seat_codes)
+        {
+            Tools tools = MakeBookingTools();
+
+            Prepare(tools, Guest(), "2", seat_codes);
+
+            Assert.IsNull(tools.LastProposal);
+        }
+
+        [TestMethod]
+        [DataRow("")]
+        [DataRow("abc")]
+        [DataRow("0")]
+        public void Run_PrepareBooking_BadShowingId_IsRefusedAndAudited(string showing_id)
+        {
+            string result = Prepare(MakeBookingTools(), Guest(), showing_id, "A1");
+
+            Assert.AreEqual(BAD_SHOWING_ID, result);
+            Assert.AreEqual("agent_bad_input", _user_repository.AuditRows[0].Action);
+            Assert.AreEqual("prepare_booking", _user_repository.AuditRows[0].Details);
+        }
+
+        [TestMethod]
+        [DataRow("")]
+        [DataRow(" , ")]
+        public void Run_PrepareBooking_NoSeats_IsBadInput(string seat_codes)
+        {
+            string result = Prepare(MakeBookingTools(), Guest(), "2", seat_codes);
+
+            Assert.AreEqual(BAD_SEATS, result);
+        }
+
+        [TestMethod]
+        public void Run_PrepareBooking_RoleThatDoesNotExist_IsRefused()
+        {
+            string result = Prepare(MakeBookingTools(), new AgentSession((Role)99, null), "2", "A1");
+
+            Assert.AreEqual(REFUSED_TEXT, result);
+            Assert.AreEqual("prepare_booking", _user_repository.AuditRows[0].Details);
+        }
+
+        [TestMethod]
+        public void Run_PrepareBooking_SignedIn_WritesAuditRow()
+        {
+            Tools tools = MakeBookingTools();
+
+            Prepare(tools, new AgentSession(Role.Customer, AddMember(Tier.Standard), 7), "2", "A1,A2");
+
+            Assert.AreEqual(1, _user_repository.AuditRows.Count);
+            Assert.AreEqual(7, _user_repository.AuditRows[0].UserId);
+            Assert.AreEqual("agent_done", _user_repository.AuditRows[0].Action);
+            Assert.AreEqual("prepare_booking, 2 seats", _user_repository.AuditRows[0].Details);
+        }
+
+        [TestMethod]
+        public void Run_PrepareBooking_TypedEmail_NotInResultOrAudit()
+        {
+            string result = Prepare(MakeBookingTools(), Guest(), "2", "ann@example.com");
+
+            Assert.AreEqual(BAD_SEATS, result);
+            Assert.IsFalse(_user_repository.AuditRows[0].Details.Contains("ann@example.com"));
+        }
+
+        [TestMethod]
+        public void Run_PrepareBooking_FailedCall_ClearsTheOldProposal()
+        {
+            Tools tools = MakeBookingTools();
+            Prepare(tools, Guest(), "2", "A1");
+
+            Prepare(tools, Guest(), "99", "A1");
+
+            Assert.IsNull(tools.LastProposal);
+        }
+
+        [TestMethod]
+        [DataRow(Tier.Standard)]
+        [DataRow(Tier.Silver)]
+        [DataRow(Tier.Gold)]
+        public void PrepareBooking_Member_MatchesBookSeats(Tier tier)
+        {
+            AddShowing(2, 3, LATER);
+            BookingService service = new BookingService(_database, _showing_table);
+            int member_id = AddMember(tier);
+            string[] seats = { "A1", "A2", "A3" };
+
+            Assert.IsTrue(service.PrepareBooking(Role.Customer, member_id, 2, seats, out BookingProposal? proposal, out _));
+            Assert.IsTrue(service.BookSeats(Role.Customer, member_id, "", "", "", 2, seats, 0, out Booking? booking, out _));
+
+            Assert.AreEqual(booking!.Total, proposal!.TotalPrice);
+            Assert.AreEqual(booking.PointsEarned, proposal.PointsEarned);
+        }
+
+        [TestMethod]
+        public void PrepareBooking_Guest_MatchesBookSeats()
+        {
+            AddShowing(2, 3, LATER);
+            BookingService service = new BookingService(_database, _showing_table);
+            string[] seats = { "A1" };
+
+            Assert.IsTrue(service.PrepareBooking(Role.Guest, null, 2, seats, out BookingProposal? proposal, out _));
+            Assert.IsTrue(service.BookSeats(Role.Guest, null, "Ann Lee", "ann@example.com", "57123456",
+                2, seats, 0, out Booking? booking, out _));
+
+            Assert.AreEqual(booking!.Total, proposal!.TotalPrice);
+            Assert.AreEqual(0, proposal.PointsEarned);
+        }
+
+        [TestMethod]
+        public void PrepareBooking_UnknownMember_IsRefused()
+        {
+            AddShowing(2, 3, LATER);
+            BookingService service = new BookingService(_database, _showing_table);
+
+            bool is_ready = service.PrepareBooking(Role.Customer, 999, 2, new string[] { "A1" },
+                out BookingProposal? proposal, out string error_message);
+
+            Assert.IsFalse(is_ready);
+            Assert.IsNull(proposal);
+            Assert.AreEqual("member not found", error_message);
+        }
     }
 }
