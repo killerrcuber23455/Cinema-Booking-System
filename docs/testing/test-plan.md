@@ -1080,24 +1080,40 @@ MSTest file: `tests/CinemaBooking.Tests/DatabaseSeatRaceTests.cs`. These use the
 
 Totals (card 466, run on 2026-12-07): 4 tests, all automatic, all Integration. Passed 4, failed 0, not run 0. Screenshot: `466-seat-race-green.png`.
 
+### AVL tree against the hash table (card 483)
+
+MSTest file: `tests/CinemaBooking.Tests/AvlEquivalenceTests.cs`. The same work goes into the AVL tree and into our HashTable and every answer is compared, because the hash table is the one we trust. No database is used. The same checks will be run on the open addressing table (card 481) when it is on dev. The timing half of card 483 for the AVL tree is already done by AvlTreeBenchmarks (card 482).
+
+| Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| AVLEQ-01 | White-box | Automatic | Data structures | 5000 random Add, Remove and Find steps give the same answers (RandomWork_AvlTreeAndHashTable_GiveTheSameAnswers, 3 seeds) | An AvlTree<int, int> and a HashTable<int, int>, both empty | Keys 0 to 499, seeds 1, 2 and 3 | - | Every return value and the Count are equal at every step, the tree is balanced at the end | As expected | Pass | 2026-12-08 | Akilesh | - |
+| AVLEQ-02 | White-box | Automatic | Data structures | ListInOrder is the hash table values sorted (ListInOrder_AfterRandomAdds_IsTheHashTableValuesSorted) | An AvlTree<int, int> and a HashTable<int, int>, both empty | 1000 random keys, value = key | - | Same values in the same order | As expected | Pass | 2026-12-08 | Akilesh | - |
+| AVLEQ-03 | Boundary/negative | Automatic | Data structures | Duplicate key (Add_DuplicateKey_BothRefuseAndKeepTheFirstValue) | An AvlTree<int, int> and a HashTable<int, int>, both empty | Add 7 twice with "first" then "second" | - | Both refuse the second add and both keep "first" | As expected | Pass | 2026-12-08 | Akilesh | - |
+| AVLEQ-04 | Boundary/negative | Automatic | Data structures | Key that was never added (Find_KeyThatWasNeverAdded_BothReturnTheDefault) | An AvlTree<int, int> and a HashTable<int, int>, both empty | Find 99 after adding 1 | - | Both return the default (null) | As expected | Pass | 2026-12-08 | Akilesh | - |
+| AVLEQ-05 | Boundary/negative | Automatic | Data structures | Remove a key that is not there (Remove_KeyThatIsNotThere_BothReturnFalse) | An AvlTree<int, int> and a HashTable<int, int>, both empty | Remove 5 from an empty structure | - | Both return false | As expected | Pass | 2026-12-08 | Akilesh | - |
+| AVLEQ-06 | White-box | Automatic | Data structures | Remove every key (Remove_EveryKey_BothEndEmpty) | An AvlTree<int, int> and a HashTable<int, int>, both empty | Add 0 to 999, then remove them all | - | Every Remove is equal, both Counts are 0, the tree list is empty and its Height is 0 | As expected | Pass | 2026-12-08 | Akilesh | - |
+| AVLEQ-07 | Performance | Automatic | Data structures | Rising keys keep the tree balanced (Add_KeysInRisingOrder_TreeStaysBalanced) | An AvlTree<int, int> and a HashTable<int, int>, both empty | Add 0 to 999 in order | - | IsBalanced is true and Height is at most 14 | As expected | Pass | 2026-12-08 | Akilesh | - |
+
+Totals (card 483, AVL part, run on 2026-12-08): 7 test methods (9 runs, because the first has 3 seeds), all automatic. White-box 3, Boundary/negative 3, Performance 1. Passed 7, failed 0. The open addressing part waits for card 481.
+
 ## 3. Totals
 
-Worked out on 7 Dec 2026. Update it after every run. It counts every row of the test-case table, including the data-side rows. The manual journeys J1 to J6 are steps, not rows, and are not counted.
+Worked out on 8 Dec 2026. Update it after every run. It counts every row of the test-case table, including the data-side rows. The manual journeys J1 to J6 are steps, not rows, and are not counted.
 
 | Item | Count |
 |---|---|
-| Tests of type White-box | 188 |
+| Tests of type White-box | 191 |
 | Tests of type Black-box | 51 |
 | Tests of type Integration | 89 |
 | Tests of type System | 16 |
 | Tests of type Regression | 3 |
-| Tests of type Performance | 19 |
+| Tests of type Performance | 20 |
 | Tests of type Security | 56 |
-| Tests of type Boundary/negative | 205 |
-| Automatic tests | 602 |
+| Tests of type Boundary/negative | 208 |
+| Automatic tests | 609 |
 | Manual tests | 25 |
-| Total tests | 627 |
-| Passed | 411 |
+| Total tests | 634 |
+| Passed | 418 |
 | Failed | 0 |
 | Not run | 216 |
 | Of the Not run: Not applicable (LOGIN-16 to LOGIN-24, role choice at sign-in not built) | 9 |
