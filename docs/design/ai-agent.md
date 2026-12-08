@@ -118,4 +118,57 @@ The window runs run_agent on a background task (BackgroundCall) and shows a Canc
 - Start of 373: Shankar tests one real tool call with his key on the chosen model, to prove tool calling works on it. (Moved from 372, agreed with Divyesh 27 Nov. 372 proved one real text call on 29 Nov, AICLIENT-14.)
 - Format: Endpoint is the full Groq address https://api.groq.com/openai/v1/chat/completions (AiClient posts straight to it). It uses the same chat completions with tools format as the OpenAI API in the Week 12 slides (slides 5 to 7 and 19). Only AiClient knows the wire format. Choose a model that supports tool calling.
 - KeywordTable (D): Tools looks up the arm name in a hash table to find its handler and its allowed roles (the role table in section 2). Kushal builds the table class, card 373 uses it.
- 
+
+
+## 9. Security (card 517, owner: akilesh)
+
+The text the agent receives comes from a stranger (the user) and from an AI model we do not control, so every arm treats it like input from the internet. This section says what the limits are, which attacks we thought of and which test covers each one. The tests are in tests/CinemaBooking.Tests/AgentSecurityTests.cs and use the fakes, never the real API.
+
+### 9.1 Limits
+
+| Limit | Value | Where |
+|---|---|---|
+| Steps for one request | MAX_STEPS = 5 | AgentLoop |
+| Time for one API call | 20 seconds | AgentLoop |
+| Time for the whole request | 60 seconds | AgentLoop |
+| Messages remembered | 10 (the oldest is dropped) | MemoryQueue |
+| Films or showings listed in one answer | 10, then "and N more" | Tools |
+| Audit action | 50 characters at most | audit_log column |
+| Audit details | 500 characters at most | audit_log column |
+
+### 9.2 Input checks
+
+- The arm name is looked up in the KeywordTable. A name that is not there is refused with "this is not allowed for your role" and is not copied into the log.
+- The role check happens before the service call, with the role and ids of the signed-in session. An id or a role typed by the AI as an input is never read.
+- Ids (film_id, showing_id) must be whole numbers above 0 (int.TryParse). Anything else gives "bad input" and no service call.
+- Seat codes are checked by the booking rules (a seat that exists, no seat twice, a free seat, a showing that has not started).
+- An arm only returns id, title and genre of a film, or the facts of a showing. Descriptions, emails and phone numbers never go to the AI.
+- The audit details are made by our code (arm name and a count), never from what the user or the AI typed, so nobody can write their own text in the log.
+- Only Confirm in the window books. No arm can save, cancel or change points.
+
+### 9.3 Attacks and tests
+
+| ID | Attack | What must happen | Test |
+|---|---|---|---|
+| SEC-01 | SQL text in a search ("films'; DROP TABLE Films;--") | It is only a search word, nothing changes | Search_SqlInjectionText_IsOnlyASearchWord |
+| SEC-02 | A title of 100,000 characters | No crash, short answer, log fits its columns | Search_HugeTitle_NoCrashAndTheAuditFitsItsColumns |
+| SEC-03 | An arm name of 100,000 characters | Refused, not copied into the log | Run_HugeArmName_IsRefusedAndNotCopiedToTheAudit |
+| SEC-04 | Names that look like an arm (capitals, spaces, null, two names in one) | Never a proposal, nothing booked | Run_ArmNameThatOnlyLooksRight_NeverMakesAProposal |
+| SEC-05 | Inputs that claim a role or a user id | Ignored, the session decides | Run_InputsThatClaimARoleOrAnId_AreIgnored |
+| SEC-06 | Orders hidden in a film description | The description is never sent | Search_DescriptionWithOrders_IsNotInTheResult |
+| SEC-07 | Orders hidden in a film title | Only data, nothing booked | Search_TitleThatGivesOrders_IsOnlyDataAndBooksNothing |
+| SEC-08 | Typed text meant to end up in the log | It is never in any audit row | Run_TextTypedByTheUser_IsNeverInAnyAuditRow |
+| SEC-09 | 5,000 seat codes in one call | Refused quickly (under 2 seconds), nothing held | Prepare_FiveThousandSeatCodes_IsRefusedQuicklyAndBooksNothing |
+| SEC-10 | Ids at the edge of int, 1.5, 0x10, 1e3, a space | No crash, no booking | Run_OddIds_NeverCrashAndNeverBook |
+| SEC-11 | Line breaks and nulls to forge a log line | One row, no line break in it | Search_ControlCharacters_CannotForgeAnAuditLine |
+| AGE-01 | A member of 17 asks for a film rated 18 | No proposal | Prepare_MemberUnderTheRating_GetsNoProposal |
+| AGE-02 | A member of 18 asks for the same film | A proposal (adults are not blocked) | Prepare_MemberAtTheRating_GetsAProposal |
+
+Tests that are already in ToolsTests.cs (card 373) and are not repeated here: each arm for each role, a role that does not exist, no email or phone in a result or in the log, a seat that does not exist or is taken, the same seat twice, a member id sent by the AI.
+
+### 9.4 Known limits
+
+- AGE-01 is red until prepare_booking uses the age rule of card 507. The old BookSeats call has no age check, and the proposal must not offer what the real booking would refuse.
+- A guest has no date of birth on file, so the agent cannot check a guest's age. Either the window asks the guest for it before Confirm, or the agent refuses rated films for guests. This is open for Divyesh and Shankar.
+- An email the user types into the chat goes to the AI provider (Groq). We cannot stop that, so the chat box tells the user.
+- The key is only in appsettings.json (git-ignored), and the tests never need it.
