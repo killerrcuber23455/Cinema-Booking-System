@@ -4,6 +4,7 @@ using CinemaBooking.DataStructures;
 using CinemaBooking.Models;
 using CinemaBooking.Services;
 using System;
+using System.Globalization;
 using System.Security.AccessControl;
 
 namespace CinemaBooking.Agent
@@ -11,27 +12,34 @@ namespace CinemaBooking.Agent
     public class Tools
     {
         private const string SEARCH_FILMS = "search_films";
+        private const string LIST_SHOWINGS = "list_showings";
         private const string REFUSED_TEXT = "this is not allowed for your role";
+        private const string BAD_FILM_ID = "bad input: film_id must be a number";
         private const string ACTION_DONE = "agent_done";
         private const string ACTION_DENIED = "agent_denied";
+        private const string ACTION_BAD_INPUT = "agent_bad_input";
 
         // a short list keeps the groq token use low
         private const int MAX_FILMS_SHOWN = 10;
+        private const int MAX_SHOWINGS_SHOWN = 10;
 
-        // the shape every arm has, audit_note is the short text for the log
-        private delegate string ArmHandler(AgentInput[] inputs, AgentSession session, out string audit_note);
+        // the shape every arm has, false means the input was bad
+        private delegate bool ArmHandler(AgentInput[] inputs, AgentSession session, out string result, out string audit_note);
 
         private readonly KeywordTable<ArmHandler> _arms = new KeywordTable<ArmHandler>();
         private readonly FilmService _film_service;
-        private readonly IUserRepository _user_repository;
 
+        private readonly IUserRepository _user_repository;
+        private readonly ShowingService _showing_service;
         public Tools(FilmService film_service, ShowingService showing_service, BookingService booking_service, IDatabase database, IUserRepository user_repository)
         {
             _film_service = film_service;
+            _showing_service = showing_service;
             _user_repository = user_repository;
 
             Role[] everyone = { Role.Guest, Role.Customer, Role.Staff, Role.Admin };
             _arms.Add(SEARCH_FILMS, everyone, SearchFilms);
+            _arms.Add(LIST_SHOWINGS, everyone, ListShowings);
         }
 
         // set by prepare_booking so the loop can hand the proposal to the window
@@ -63,22 +71,29 @@ namespace CinemaBooking.Agent
                 inputs = new AgentInput[0];
             }
 
+            string result;
             string audit_note;
-            string result = arm.Handler(inputs, session, out audit_note);
+            if (!arm.Handler(inputs, session, out result, out audit_note))
+            {
+                Audit(session, ACTION_BAD_INPUT, arm.Name);
+                return result;
+            }
+
             Audit(session, ACTION_DONE, arm.Name + ", " + audit_note);
             return result;
         }
 
-        public void Audit(AgentSession session, string action, string details)
+        private void Audit(AgentSession session, string action, string details)
         {
             _user_repository.WriteAudit(session.UserId, action, details);
         }
 
-        private string SearchFilms(AgentInput[] inputs, AgentSession session, out string audit_note)
+        private bool SearchFilms(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
         {
             Film[] found = FindFilms(ReadInput(inputs, "title"), ReadInput(inputs, "genre"));
             audit_note = found.Length + " films";
-            return DescribeFilms(found);
+            result = DescribeFilms(found);
+            return true;
         }
 
         // picks the same service search the films page would use
@@ -133,6 +148,63 @@ namespace CinemaBooking.Agent
                 result += "\nand " + (films.Length - shown_count) + " more";
             }
             return result;
+        }
+
+        private bool ListShowings(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            //the ai sends text, so it is checked before and service call
+            int film_id;
+            if (!int.TryParse(ReadInput(inputs, "film_id"), out film_id) || film_id <= 0)
+            {
+                result = BAD_FILM_ID;
+                audit_note = "";
+                return false;
+            }
+
+            result = DescribeShowings(_showing_service.GetShowingsForFilm(film_id), out int upcoming_count);
+            audit_note = upcoming_count + " showings";
+            return true;
+        }
+
+        // the service already sorts by start time, started showings are skipped
+        private static string DescribeShowings(Showing[] showings, out int upcoming_count)
+        {
+            upcoming_count = 0;
+            string result = "";
+            DateTime now = DateTime.Now;
+
+            for (int index = 0; index < showings.Length; index++)
+            {
+                Showing showing = showings[index];
+                if (showing.StartsAt <= now)
+                {
+                    continue;
+                }
+
+                upcoming_count++;
+                if (upcoming_count > MAX_SHOWINGS_SHOWN)
+                {
+                    continue;
+                }
+
+                if (result != "")
+                {
+                    result += "\n";
+                }
+                result += showing.Id + " | screen " + showing.ScreenId + " | " + showing.StartsAt.ToString("yyyy-MM-dd HH:mm",
+                    CultureInfo.InvariantCulture) + " | Rs " + showing.Price.ToString("0.00", CultureInfo.InvariantCulture);
+            }
+
+            if (upcoming_count == 0)
+            {
+                return "no showings found";
+            }
+            if (upcoming_count > MAX_SHOWINGS_SHOWN)
+            {
+                result += "\nand " + (upcoming_count - MAX_SHOWINGS_SHOWN) + " more";
+            }
+            return result;
+            
         }
     }
 }
