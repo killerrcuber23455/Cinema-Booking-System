@@ -22,6 +22,8 @@ namespace CinemaBooking.Agent
         // a short list keeps the groq token use low
         private const int MAX_FILMS_SHOWN = 10;
         private const int MAX_SHOWINGS_SHOWN = 10;
+        private const string CHECK_FREE_SEATS = "check_free_seats";
+        private const string BAD_SHOWING_ID = "bad input: showing_id must be a number";
 
         // the shape every arm has, false means the input was bad
         private delegate bool ArmHandler(AgentInput[] inputs, AgentSession session, out string result, out string audit_note);
@@ -40,6 +42,7 @@ namespace CinemaBooking.Agent
             Role[] everyone = { Role.Guest, Role.Customer, Role.Staff, Role.Admin };
             _arms.Add(SEARCH_FILMS, everyone, SearchFilms);
             _arms.Add(LIST_SHOWINGS, everyone, ListShowings);
+            _arms.Add(CHECK_FREE_SEATS, everyone, CheckFreeSeats);
         }
 
         // set by prepare_booking so the loop can hand the proposal to the window
@@ -205,6 +208,37 @@ namespace CinemaBooking.Agent
             }
             return result;
             
+        }
+
+        private bool CheckFreeSeats(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            int showing_id;
+            if (!int.TryParse(ReadInput(inputs, "showing_id"), out showing_id) || showing_id <= 0)
+            {
+                result = BAD_SHOWING_ID;
+                audit_note = "";
+                return false;
+            }
+
+            string[]? free_seats = _showing_service.GetFreeSeats(showing_id);
+            if (free_seats == null)
+            {
+                result = "showing not found";
+                audit_note = result;
+                return true;
+            }
+
+            // same rule as list_showings. A started showing cannot be booked
+            if (_showing_service.HasStarted(showing_id))
+            {
+                result = "this showing has already started";
+                audit_note = "already started";
+                return true;
+            }
+
+            audit_note = free_seats.Length + " free";
+            result = free_seats.Length == 0 ? "no free seats" : audit_note + ": " + string.Join(", ", free_seats);
+            return true;
         }
     }
 }

@@ -23,6 +23,8 @@ The agent always runs with the signed-in user's role and member id. It never get
  
 `list_showings` only returns showings that have not started: the agent is there to help someone book, and `BookingService` refuses a started showing, so offering one would only lead to a failed step.
 
+`check_free_seats` gives the number of free seats and their codes, read from the seat grid in the `ShowingTable`. A started showing is refused, as it cannot be booked.
+
 Proposal fields (D): showing_id, film title, start time, seat codes, total price after the tier discount, discount amount, points earned, points to use (always 0 until card 330). The agent never works out a price itself.
  
 Guest details: name, email and phone are never inputs of an arm. Divyesh's Confirm window asks the guest for them in its own boxes (one message per box, not through the chat) and passes them to BookSeats. Known limit: an email the user types into the chat for find_booking goes to the provider (Groq).
