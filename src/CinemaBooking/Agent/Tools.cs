@@ -6,6 +6,7 @@ using CinemaBooking.Services;
 using System;
 using System.Globalization;
 using System.Security.AccessControl;
+using System.Security.Cryptography;
 
 namespace CinemaBooking.Agent
 {
@@ -24,6 +25,8 @@ namespace CinemaBooking.Agent
         private const int MAX_SHOWINGS_SHOWN = 10;
         private const string CHECK_FREE_SEATS = "check_free_seats";
         private const string BAD_SHOWING_ID = "bad input: showing_id must be a number";
+        private const string PREPARE_BOOKING = "prepare_booking";
+        private const string BAD_SEATS = "bad input: seat_codes must list seats such as A1,A2";
 
         // the shape every arm has, false means the input was bad
         private delegate bool ArmHandler(AgentInput[] inputs, AgentSession session, out string result, out string audit_note);
@@ -33,26 +36,28 @@ namespace CinemaBooking.Agent
 
         private readonly IUserRepository _user_repository;
         private readonly ShowingService _showing_service;
+        private readonly BookingService _booking_service;
+
         public Tools(FilmService film_service, ShowingService showing_service, BookingService booking_service, IDatabase database, IUserRepository user_repository)
         {
             _film_service = film_service;
             _showing_service = showing_service;
             _user_repository = user_repository;
+            _booking_service = booking_service;
 
             Role[] everyone = { Role.Guest, Role.Customer, Role.Staff, Role.Admin };
             _arms.Add(SEARCH_FILMS, everyone, SearchFilms);
             _arms.Add(LIST_SHOWINGS, everyone, ListShowings);
             _arms.Add(CHECK_FREE_SEATS, everyone, CheckFreeSeats);
+            _arms.Add(PREPARE_BOOKING, everyone, PrepareBooking);
         }
 
-        // set by prepare_booking so the loop can hand the proposal to the window
-        public BookingProposal? LastProposal
-        {
-            get { throw new NotImplementedException(); }
-        }
+        // set by prepare_booking so the person can check it and confirm
+        public BookingProposal? LastProposal { get; private set; }
 
         public string Run(string arm_name, AgentInput[] inputs, AgentSession session)
         {
+            LastProposal = null;
             KeywordEntry<ArmHandler>? arm = _arms.Find(arm_name);
 
             //the name came from the ai, so it is not copied into the log
@@ -239,6 +244,68 @@ namespace CinemaBooking.Agent
             audit_note = free_seats.Length + " free";
             result = free_seats.Length == 0 ? "no free seats" : audit_note + ": " + string.Join(", ", free_seats);
             return true;
+        }
+
+        private bool PrepareBooking(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            audit_note = "";
+            int showing_id;
+            if (!int.TryParse(ReadInput(inputs, "showing_id"), out showing_id) || showing_id <= 0)
+            {
+                result = BAD_SHOWING_ID;
+                return false;
+            }
+
+            string[] seat_codes;
+            if (!TryReadSeats(ReadInput(inputs, "seat_codes"), out seat_codes))
+            {
+                result = BAD_SEATS;
+                return false;
+            }
+
+            // the member id comes from the sign in, never from the ai
+            BookingProposal? priced;
+            string error_message;
+            if (!_booking_service.PrepareBooking(session.Role, session.MemberId, showing_id, seat_codes,
+                out priced, out error_message) || priced == null)
+            {
+                result = error_message;
+                audit_note = "refused";
+                return true;
+            }
+
+            string film_title = "";
+            Film? film = _film_service.FindById(_showing_service.GetFilmId(showing_id));
+            if (film != null) film_title = film.Title;
+
+            LastProposal = new BookingProposal(showing_id, film_title, priced.StartTime, priced.SeatCodes,
+                priced.TotalPrice, priced.DiscountAmount, priced.PointsEarned, priced.PointsToUse);
+
+            result = "proposal, not booked yet: " + film_title
+                + " | " + priced.StartTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+                + " | seats " + string.Join(", ", seat_codes)
+                + " | Rs " + priced.TotalPrice.ToString("0.00", CultureInfo.InvariantCulture)
+                + " | discount Rs " + priced.DiscountAmount.ToString("0.00", CultureInfo.InvariantCulture)
+                + " | points earned " + priced.PointsEarned;
+            audit_note = seat_codes.Length + " seats";
+            return true;
+        }
+
+        // splits "a1, b2" into A1 and B2, false for anything not shaped like a seat code
+        private static bool TryReadSeats(string typed, out string[] seat_codes)
+        {
+            seat_codes = typed.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            for (int index = 0; index < seat_codes.Length; index++)
+            {
+                string code = seat_codes[index].ToUpperInvariant();
+                if (code.Length < 2 || code.Length > 3 || code[0] < 'A' || code[0] > 'Z') return false;
+                for (int position = 1; position < code.Length; position++)
+                {
+                    if (code[position] < '0' || code[position] > '9') return false;
+                }
+                seat_codes[index] = code;
+            }
+            return seat_codes.Length > 0;
         }
     }
 }

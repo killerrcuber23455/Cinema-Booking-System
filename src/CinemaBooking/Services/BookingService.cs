@@ -175,7 +175,73 @@ namespace CinemaBooking.Services
         public bool PrepareBooking(Role role, int? member_id, int showing_id, string[] seat_codes,
             out BookingProposal? proposal, out string error_message)
         {
-            throw new NotImplementedException();
+            proposal = null;
+
+            if (!CanBook(role))
+            {
+                error_message = "your role isnt allowed to book seats";
+                return false;
+            }
+            if (!Booking.IsValidShowingId(showing_id, out error_message)) return false;
+            if (!Booking.IsValidMemberId(member_id, out error_message)) return false;
+            if (!Booking.IsValidSeats(seat_codes, out error_message)) return false;
+            for (int index = 0; index < seat_codes.Length; index++)
+            {
+                if (!IsSeatOnScreen(seat_codes[index], out error_message)) return false;
+
+                //BookSeats finds a repeat when it books the grid, we never book so we check here
+                for (int earlier = 0; earlier < index; earlier++)
+                {
+                    if (seat_codes[earlier] == seat_codes[index])
+                    {
+                        error_message = "seat " + seat_codes[index] + " is listed twice";
+                        return false;
+                    }
+                }
+            }
+
+            Showing? showing = _showing_table.FindShowing(showing_id);
+            if (showing == null)
+            {
+                error_message = "this showing does not exist";
+                return false;
+            }
+            if (showing.StartsAt <= _now())
+            {
+                error_message = "this showing has already started";
+                return false;
+            }
+            for (int index = 0; index < seat_codes.Length; index++)
+            {
+                if (!showing.SeatGrid.IsSeatFree(seat_codes[index]))
+                {
+                    error_message = "seat " + seat_codes[index] + " is already taken";
+                    return false;
+                }
+            }
+
+            Tier tier = Tier.Standard;
+            if (member_id.HasValue)
+            {
+                Member? member = FindMember(member_id.Value);
+                if (member == null)
+                {
+                    error_message = "member not found";
+                    return false;
+                }
+                tier = member.Tier;
+            }
+
+            //same two helpers as BookSeats, so the price shown is the price charged
+            decimal amount_paid = AmountPaid(showing.Price, seat_codes.Length, tier);
+            int points_earned = PointsForBooking(!member_id.HasValue, amount_paid, tier);
+            decimal discount = showing.Price * seat_codes.Length - amount_paid;
+
+            //no film title here, this service has no film list
+            proposal = new BookingProposal(showing_id, "", showing.StartsAt, seat_codes,
+                amount_paid, discount, points_earned, 0);
+            error_message = "";
+            return true;
         }
 
         //another pc booked a seat, so get the taken seats from the database and mark them in our grid
