@@ -235,9 +235,9 @@ namespace CinemaBooking.Data
         {
             using (SqlConnection connection = OpenConnection())
             using (SqlCommand command = new SqlCommand(
-                "INSERT INTO members (name, email, phone, tier, points, lifetime_points, joined_at) " +
+                "INSERT INTO members (name, email, phone, tier, points, lifetime_points, joined_at, date_of_birth) " +
                 "OUTPUT INSERTED.id " +
-                "VALUES (@name, @email, @phone, @tier, @points, @lifetime_points, @joined_at)",
+                "VALUES (@name, @email, @phone, @tier, @points, @lifetime_points, @joined_at, @date_of_birth)",
                 connection))
             {
                 command.Parameters.AddWithValue("@name", member.Name);
@@ -247,6 +247,7 @@ namespace CinemaBooking.Data
                 command.Parameters.AddWithValue("@points", member.Points);
                 command.Parameters.AddWithValue("@lifetime_points", member.LifetimePoints);
                 command.Parameters.AddWithValue("@joined_at", member.JoinedAt);
+                command.Parameters.AddWithValue("@date_of_birth", member.DateOfBirth.HasValue ? member.DateOfBirth.Value : DBNull.Value);
 
                 try
                 {
@@ -273,7 +274,7 @@ namespace CinemaBooking.Data
 
             using (SqlConnection connection = OpenConnection())
             using (SqlCommand command = new SqlCommand(
-                "SELECT id, name, email, phone, tier, points, lifetime_points, joined_at FROM members",
+                "SELECT id, name, email, phone, tier, points, lifetime_points, joined_at, date_of_birth FROM members",
                 connection))
             using (SqlDataReader reader = command.ExecuteReader())
             {
@@ -293,6 +294,7 @@ namespace CinemaBooking.Data
                         reader.GetInt32(5),
                         reader.GetInt32(6),
                         reader.GetDateTime(7));
+                    members[count].DateOfBirth = ReadDateOfBirth(reader);
                     count++;
                 }
             }
@@ -305,7 +307,7 @@ namespace CinemaBooking.Data
         {
             using (SqlConnection connection = OpenConnection())
             using (SqlCommand command = new SqlCommand(
-                "SELECT id, name, email, phone, tier, points, lifetime_points, joined_at FROM members WHERE id = @id",
+                "SELECT id, name, email, phone, tier, points, lifetime_points, joined_at, date_of_birth FROM members WHERE id = @id",
                 connection))
             {
                 command.Parameters.AddWithValue("@id", member_id);
@@ -317,7 +319,7 @@ namespace CinemaBooking.Data
                         return null;
                     }
 
-                    return new Member(
+                    Member member = new Member(
                         reader.GetInt32(0),
                         reader.GetString(1),
                         reader.GetString(2),
@@ -326,8 +328,46 @@ namespace CinemaBooking.Data
                         reader.GetInt32(5),
                         reader.GetInt32(6),
                         reader.GetDateTime(7));
+                    member.DateOfBirth = ReadDateOfBirth(reader);
+                    return member;
                 }
             }
+        }
+
+        // sets or clears the date of birth of a member. returns true if the member was found.
+        public bool UpdateMemberDateOfBirth(int member_id, DateTime? date_of_birth)
+        {
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "UPDATE members SET date_of_birth = @date_of_birth WHERE id = @id",
+                connection))
+            {
+                command.Parameters.AddWithValue("@date_of_birth", date_of_birth.HasValue ? date_of_birth.Value : DBNull.Value);
+                command.Parameters.AddWithValue("@id", member_id);
+
+                return command.ExecuteNonQuery() > 0;
+            }
+        }
+
+        // the age rating of a film, -1 if there is no such film
+        public int GetFilmAgeRating(int film_id)
+        {
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "SELECT age_rating FROM films WHERE id = @id",
+                connection))
+            {
+                command.Parameters.AddWithValue("@id", film_id);
+
+                object? result = command.ExecuteScalar();
+                return result == null ? -1 : Convert.ToInt32(result);
+            }
+        }
+
+        // the date of birth is the 9th column of the member queries, empty for members without one
+        private static DateTime? ReadDateOfBirth(SqlDataReader reader)
+        {
+            return reader.IsDBNull(8) ? (DateTime?)null : reader.GetDateTime(8);
         }
 
         // updates a member's points, lifetime points and tier. returns true if the member was found.
@@ -807,53 +847,108 @@ namespace CinemaBooking.Data
         // has its booked seats marked as taken. returns how many showings were added.
         public int LoadShowings(ShowingTable showing_table)
         {
-            Showing[] showings = new Showing[8];
-            int count = 0;
-            int added = 0;
-
             using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(SHOWING_SELECT, connection))
             {
                 // read all the showings first, because one connection cannot run a second query while a reader is open
-                using (SqlCommand command = new SqlCommand(
-                    "SELECT s.id, s.film_id, s.screen_id, s.starts_at, s.price, sc.row_count, sc.seats_per_row " +
-                    "FROM showings s INNER JOIN screens sc ON sc.id = s.screen_id",
-                    connection))
-                using (SqlDataReader reader = command.ExecuteReader())
+                int count;
+                Showing[] showings = ReadShowings(command, out count);
+
+                return AddWithTakenSeats(connection, showings, count, showing_table);
+            }
+        }
+
+        // loads only the showings that start after from_time, each with a seat grid that already
+        // has its booked seats marked as taken. returns how many showings were added.
+        // showings that have started stay in the database, so the start-up reads and builds less
+        public int LoadFutureShowings(ShowingTable showing_table, DateTime from_time)
+        {
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(SHOWING_SELECT + " WHERE s.starts_at > @from_time", connection))
+            {
+                command.Parameters.AddWithValue("@from_time", from_time);
+
+                int count;
+                Showing[] showings = ReadShowings(command, out count);
+
+                return AddWithTakenSeats(connection, showings, count, showing_table);
+            }
+        }
+
+        // finds one showing by id, to show its film and time on a booking card. null if there is none.
+        // the taken seats are not read and the showing is never put in the table, so nobody can book on it
+        public Showing? FindShowingForDisplay(int showing_id)
+        {
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(SHOWING_SELECT + " WHERE s.id = @showing_id", connection))
+            {
+                command.Parameters.AddWithValue("@showing_id", showing_id);
+
+                int count;
+                Showing[] found = ReadShowings(command, out count);
+
+                if (count == 0)
                 {
-                    while (reader.Read())
-                    {
-                        if (count == showings.Length)
-                        {
-                            showings = Grow(showings);
-                        }
-
-                        SeatGrid grid = new SeatGrid(reader.GetInt32(5), reader.GetInt32(6));
-
-                        showings[count] = new Showing(
-                            reader.GetInt32(0),
-                            reader.GetInt32(1),
-                            reader.GetInt32(2),
-                            reader.GetDateTime(3),
-                            reader.GetDecimal(4),
-                            grid);
-                        count++;
-                    }
+                    return null;
                 }
 
-                // now mark the taken seats in each grid
-                for (int i = 0; i < count; i++)
+                return found[0];
+            }
+        }
+
+        // the columns and tables every showing query reads, the query adds its own WHERE if it needs one
+        private const string SHOWING_SELECT =
+            "SELECT s.id, s.film_id, s.screen_id, s.starts_at, s.price, sc.row_count, sc.seats_per_row " +
+            "FROM showings s INNER JOIN screens sc ON sc.id = s.screen_id";
+
+        // runs a showing query and gives back every row as a showing with an empty seat grid
+        private Showing[] ReadShowings(SqlCommand command, out int count)
+        {
+            Showing[] showings = new Showing[8];
+            count = 0;
+
+            using (SqlDataReader reader = command.ExecuteReader())
+            {
+                while (reader.Read())
                 {
-                    string[] taken = ReadTakenSeats(connection, showings[i].Id);
-
-                    if (taken.Length > 0)
+                    if (count == showings.Length)
                     {
-                        showings[i].SeatGrid.BookSeats(taken);
+                        showings = Grow(showings);
                     }
 
-                    if (showing_table.AddShowing(showings[i]))
-                    {
-                        added++;
-                    }
+                    SeatGrid grid = new SeatGrid(reader.GetInt32(5), reader.GetInt32(6));
+
+                    showings[count] = new Showing(
+                        reader.GetInt32(0),
+                        reader.GetInt32(1),
+                        reader.GetInt32(2),
+                        reader.GetDateTime(3),
+                        reader.GetDecimal(4),
+                        grid);
+                    count++;
+                }
+            }
+
+            return showings;
+        }
+
+        // marks the taken seats in each grid and adds the showings to the table. returns how many were added
+        private int AddWithTakenSeats(SqlConnection connection, Showing[] showings, int count, ShowingTable showing_table)
+        {
+            int added = 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                string[] taken = ReadTakenSeats(connection, showings[i].Id);
+
+                if (taken.Length > 0)
+                {
+                    showings[i].SeatGrid.BookSeats(taken);
+                }
+
+                if (showing_table.AddShowing(showings[i]))
+                {
+                    added++;
                 }
             }
 
