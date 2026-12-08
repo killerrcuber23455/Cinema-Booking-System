@@ -70,6 +70,11 @@ namespace CinemaBooking.Algorithms
             while (low < high)
             {
                 int middle = (low + high) / 2;
+                // a null prefix counts as an empty one, so every film matches (same rule as FilmService.SearchByTitlePrefix)
+                if (prefix == null)
+                {
+                    prefix = "";
+                }
                 comparison_count++;
 
                 if (ComparePrefix(sorted_films[middle].Title, prefix) < 0)
