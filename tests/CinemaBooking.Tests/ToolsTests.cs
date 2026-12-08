@@ -15,6 +15,7 @@ namespace CinemaBooking.Tests
 
         private readonly HashTable<int, Film> _films = new HashTable<int, Film>();
         private readonly FakeUserRepository _user_repository = new FakeUserRepository();
+        private readonly ShowingTable _showing_table = new ShowingTable();
 
         private void AddFilm(int film_id, string title, string genre)
         {
@@ -28,11 +29,10 @@ namespace CinemaBooking.Tests
             AddFilm(2, "A Star Is Born", "Drama");
             AddFilm(3, "Jaws", "Thriller");
 
-            ShowingTable showing_table = new ShowingTable();
             FakeDatabase database = new FakeDatabase();
 
-            return new Tools(new FilmService(_films), new ShowingService(showing_table),
-                new BookingService(database, showing_table), database, _user_repository);
+            return new Tools(new FilmService(_films), new ShowingService(_showing_table),
+                new BookingService(database, _showing_table), database, _user_repository);
         }
 
         private static string Search(Tools tools, params AgentInput[] inputs)
@@ -186,6 +186,144 @@ namespace CinemaBooking.Tests
             Assert.IsFalse(result.Contains("57123456"));
             Assert.IsFalse(_user_repository.AuditRows[0].Details.Contains("ann@example.com"));
             Assert.IsFalse(_user_repository.AuditRows[0].Details.Contains("57123456"));
+        }
+
+        // far in the future, so these tests never go out of date
+        private static readonly DateTime LATER = new DateTime(2099, 1, 5, 18, 0, 0);
+        private const string BAD_FILM_ID = "bad input: film_id must be a number";
+
+        private void AddShowing(int showing_id, int film_id, DateTime starts_at)
+        {
+            _showing_table.AddShowing(new Showing(showing_id, film_id, 1, starts_at, 200m, new SeatGrid(8, 12)));
+        }
+
+        private static string ListShowings(Tools tools, string film_id)
+        {
+            AgentInput[] inputs = { new AgentInput("film_id", film_id) };
+            return tools.Run("list_showings", inputs, new AgentSession(Role.Guest, null));
+        }
+
+        [TestMethod]
+        [DataRow(Role.Guest)]
+        [DataRow(Role.Customer)]
+        [DataRow(Role.Staff)]
+        [DataRow(Role.Admin)]
+        public void Run_ListShowings_EveryRole_IsAllowed(Role role)
+        {
+            Tools tools = MakeTools();
+            AddShowing(2, 3, LATER);
+            AgentInput[] inputs = { new AgentInput("film_id", "3") };
+
+            string result = tools.Run("list_showings", inputs, new AgentSession(role, null));
+
+            Assert.AreEqual("2 | screen 1 | 2099-01-05 18:00 | Rs 200.00", result);
+        }
+
+        [TestMethod]
+        public void Run_ListShowings_TwoShowings_EarliestFirstAndOnlyThatFilm()
+        {
+            Tools tools = MakeTools();
+            AddShowing(5, 1, LATER.AddDays(1));
+            AddShowing(6, 1, LATER);
+            AddShowing(7, 3, LATER);
+
+            string result = ListShowings(tools, "1");
+
+            Assert.AreEqual("6 | screen 1 | 2099-01-05 18:00 | Rs 200.00\n5 | screen 1 | 2099-01-06 18:00 | Rs 200.00", result);
+        }
+
+        [TestMethod]
+        public void Run_ListShowings_StartedShowing_IsLeftOut()
+        {
+            Tools tools = MakeTools();
+            AddShowing(1, 3, new DateTime(2020, 1, 1, 18, 0, 0));
+            AddShowing(2, 3, LATER);
+
+            string result = ListShowings(tools, "3");
+
+            Assert.AreEqual("2 | screen 1 | 2099-01-05 18:00 | Rs 200.00", result);
+        }
+
+        [TestMethod]
+        public void Run_ListShowings_FilmWithoutShowings_SaysNone()
+        {
+            string result = ListShowings(MakeTools(), "2");
+
+            Assert.AreEqual("no showings found", result);
+        }
+
+        [TestMethod]
+        [DataRow("")]
+        [DataRow("abc")]
+        [DataRow("0")]
+        [DataRow("-3")]
+        [DataRow("2.5")]
+        public void Run_ListShowings_BadFilmId_IsRefusedAndAudited(string film_id)
+        {
+            string result = ListShowings(MakeTools(), film_id);
+
+            Assert.AreEqual(BAD_FILM_ID, result);
+            Assert.AreEqual("agent_bad_input", _user_repository.AuditRows[0].Action);
+            Assert.AreEqual("list_showings", _user_repository.AuditRows[0].Details);
+        }
+
+        [TestMethod]
+        public void Run_ListShowings_NoInputs_IsBadInput()
+        {
+            string result = MakeTools().Run("list_showings", new AgentInput[0], new AgentSession(Role.Guest, null));
+
+            Assert.AreEqual(BAD_FILM_ID, result);
+        }
+
+        [TestMethod]
+        public void Run_ListShowings_TwelveShowings_ShowsTenAndCountsTheRest()
+        {
+            Tools tools = MakeTools();
+
+            for (int showing_id = 1; showing_id <= 12; showing_id++)
+            {
+                AddShowing(showing_id, 3, LATER.AddDays(showing_id));
+            }
+
+            string[] lines = ListShowings(tools, "3").Split('\n');
+
+            Assert.HasCount(11, lines);
+            Assert.AreEqual("and 2 more", lines[10]);
+        }
+
+        [TestMethod]
+        public void Run_ListShowings_RoleThatDoesNotExist_IsRefused()
+        {
+            AgentInput[] inputs = { new AgentInput("film_id", "3") };
+
+            string result = MakeTools().Run("list_showings", inputs, new AgentSession((Role)99, null));
+
+            Assert.AreEqual(REFUSED_TEXT, result);
+            Assert.AreEqual("list_showings", _user_repository.AuditRows[0].Details);
+        }
+
+        [TestMethod]
+        public void Run_ListShowings_SignedIn_WritesAuditRow()
+        {
+            Tools tools = MakeTools();
+            AddShowing(2, 3, LATER);
+            AgentInput[] inputs = { new AgentInput("film_id", "3") };
+
+            tools.Run("list_showings", inputs, new AgentSession(Role.Customer, 5, 7));
+
+            Assert.AreEqual(7, _user_repository.AuditRows[0].UserId);
+            Assert.AreEqual("agent_done", _user_repository.AuditRows[0].Action);
+            Assert.AreEqual("list_showings, 1 showings", _user_repository.AuditRows[0].Details);
+        }
+
+        [TestMethod]
+        public void Run_ListShowings_TypedEmail_NotInResultOrAudit()
+        {
+            string result = ListShowings(MakeTools(), "ann@example.com");
+
+            Assert.AreEqual(BAD_FILM_ID, result);
+            Assert.DoesNotContain("ann@example.com", result);
+            Assert.DoesNotContain("ann@example.com", _user_repository.AuditRows[0].Details);
         }
     }
 }
