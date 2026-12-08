@@ -228,6 +228,17 @@ namespace CinemaBooking.Services
 
         public bool SignUp(string name, string email, string phone, string password, out string error_message)
         {
+            return SignUpCore(name, email, phone, password, false, null, out error_message);
+        }
+
+        // sign up with a date of birth, the member rules check it and save it with the member (card 507)
+        public bool SignUp(string name, string email, string phone, string password, DateTime? date_of_birth, out string error_message)
+        {
+            return SignUpCore(name, email, phone, password, true, date_of_birth, out error_message);
+        }
+
+        private bool SignUpCore(string name, string email, string phone, string password, bool with_date_of_birth, DateTime? date_of_birth, out string error_message)
+        {
             // a null email counts as empty, we trim the email but never the password
             string clean_email = (email ?? "").Trim();
 
@@ -249,7 +260,9 @@ namespace CinemaBooking.Services
                 return false;
             }
 
-            int member_id = _member_service.RegisterMember(name, clean_email, phone, out error_message);
+            int member_id = with_date_of_birth
+                ? _member_service.RegisterMember(name, clean_email, phone, date_of_birth, out error_message)
+                : _member_service.RegisterMember(name, clean_email, phone, out error_message);
 
             if (member_id == -1)
             {
@@ -257,12 +270,6 @@ namespace CinemaBooking.Services
             }
 
             return SaveNewUser(clean_email, password, Role.Customer, member_id, out error_message);
-        }
-
-        // sign up with a date of birth, checked by the member rules (card 507)
-        public bool SignUp(string name, string email, string phone, string password, DateTime? date_of_birth, out string error_message)
-        {
-            throw new NotImplementedException();
         }
 
         public bool HasAnyAdmin()
