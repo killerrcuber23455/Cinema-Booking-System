@@ -282,5 +282,41 @@ namespace CinemaBooking.Services
 
             return index == -1 ? null : sorted_films[index];
         }
+
+        // how many titles the last prefix search looked at, so the tests can count the work (card 477)
+        private int _last_prefix_comparisons;
+        public int LastPrefixComparisons
+        {
+            get
+            {
+                lock (_sorted_lock)
+                {
+                    return _last_prefix_comparisons;
+                }
+            }
+        }
+
+        // finds the films whose title starts with the text, any case, in title order (card 477)
+        // it uses binary search on the sorted copy, so it looks at about log n titles and not at every film
+        // the films page does not use it: the page needs partial matching ("knight" finds "The Dark Knight") and
+        // this search is for starts-with only, so the page stays on SearchByTitle
+        public Film[] SearchByTitlePrefix(string search_text)
+        {
+            if (search_text == null)
+            {
+                search_text = "";
+            }
+
+            Film[] sorted_films = GetSortedByTitle();
+            int comparison_count;
+            Film[] matches = SortHelper.PrefixSearch(sorted_films, search_text, out comparison_count);
+
+            lock (_sorted_lock)
+            {
+                _last_prefix_comparisons = comparison_count;
+            }
+
+            return matches;
+        }
     }
 }

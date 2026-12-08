@@ -20,12 +20,21 @@ namespace CinemaBooking.Services
         private readonly ShowingTable _showings;
         private readonly FilmService _film_service;
 
+        // the clock, the same Func<DateTime> pattern as BookingService, so a test can give a fixed time
+        private readonly Func<DateTime> _now;
+
         public CatalogStore(IDatabase database, HashTable<int, Film> films, ShowingTable showings, FilmService film_service)
+            : this(database, films, showings, film_service, () => DateTime.Now)
+        {
+        }
+
+        public CatalogStore(IDatabase database, HashTable<int, Film> films, ShowingTable showings, FilmService film_service, Func<DateTime> now)
         {
             _database = database;
             _films = films;
             _showings = showings;
             _film_service = film_service;
+            _now = now;
         }
 
         // fills the film and showing tables from the database. false with a message if the database fails
@@ -34,7 +43,7 @@ namespace CinemaBooking.Services
             try
             {
                 _database.LoadFilms(_films);
-                _database.LoadShowings(_showings);
+                _database.LoadFutureShowings(_showings, _now());
             }
             catch (Exception)
             {
@@ -264,6 +273,27 @@ namespace CinemaBooking.Services
 
             message = "loaded " + added_count + " films, skipped " + skipped + " rows from " + Path.GetFileName(file_path);
             return true;
+        }
+
+        // finds a showing for the screen. the loaded ones come first. a showing that started is not loaded,
+        // so the database is asked for it, to show its film and time. if the database fails the card just shows less
+        public Showing? FindShowing(int showing_id)
+        {
+            Showing? loaded = _showings.FindShowing(showing_id);
+
+            if (loaded != null)
+            {
+                return loaded;
+            }
+
+            try
+            {
+                return _database.FindShowingForDisplay(showing_id);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
         }
     }
 }
