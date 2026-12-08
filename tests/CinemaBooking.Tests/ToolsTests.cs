@@ -492,6 +492,7 @@ namespace CinemaBooking.Tests
 
         //prepare_booking
         private const string BAD_SEATS = "bad input: seat_codes must list seats such as A1,A2";
+        private static readonly DateTime ADULT_BIRTHDAY = new DateTime(1990, 1, 1);
 
         // kept as a field so a test can add a member and check that nothing was saved
         private readonly FakeDatabase _database = new FakeDatabase();
@@ -500,6 +501,7 @@ namespace CinemaBooking.Tests
         private Tools MakeBookingTools()
         {
             AddFilm(3, "Jaws", "Thriller");
+            _database.AddFilm(_films.Find(3)!);
             AddShowing(2, 3,LATER);
             return new Tools(new FilmService(_films), new ShowingService(_showing_table),
                 new BookingService(_database, _showing_table), _database, _user_repository);
@@ -507,8 +509,10 @@ namespace CinemaBooking.Tests
 
         private int AddMember(Tier tier)
         {
-            return _database.SaveMember(new Member(0, "Ann Lee", "ann@example.com", "57123456",
-                tier, 0, 0, new DateTime(2026, 1, 1)));
+            Member member = new Member(0, "Ann Lee", "ann@example.com", "57123456",
+                tier, 0, 0, new DateTime(2026, 1, 1));
+            member.DateOfBirth = ADULT_BIRTHDAY;
+            return _database.SaveMember(member);
         }
 
         private static string Prepare(Tools tools, AgentSession session, string showing_id, string seat_codes)
@@ -519,7 +523,7 @@ namespace CinemaBooking.Tests
 
         private static AgentSession Guest()
         {
-            return new AgentSession(Role.Guest, null);
+            return new AgentSession(Role.Guest, null, null, ADULT_BIRTHDAY);
         }
 
         [TestMethod]
@@ -529,8 +533,7 @@ namespace CinemaBooking.Tests
         [DataRow(Role.Admin)]
         public void Run_PrepareBooking_EveryRole_IsAllowed(Role role)
         {
-            string result = Prepare(MakeBookingTools(), new AgentSession(role, null), "2", "A1,A2");
-
+            string result = Prepare(MakeBookingTools(), new AgentSession(role, null, null, ADULT_BIRTHDAY), "2", "A1,A2");
             Assert.AreEqual("proposal, not booked yet: Jaws | 2099-01-05 18:00 | seats A1, A2"
                 + " | Rs 400.00 | discount Rs 0.00 | points earned 0", result);
         }
@@ -756,6 +759,64 @@ namespace CinemaBooking.Tests
             Assert.IsFalse(is_ready);
             Assert.IsNull(proposal);
             Assert.AreEqual("member not found", error_message);
+        }
+
+        // card 507: the age check. the film goes in both places, like the real app
+        private void AddRatedShowing(int showing_id, int film_id, int age_rating)
+        {
+            Film film = new Film(film_id, "Rated " + age_rating, "Drama", 2020, 100, age_rating, "a film", "");
+            _films.Add(film_id, film);
+            _database.AddFilm(film);
+            AddShowing(showing_id, film_id, LATER);
+        }
+
+        [TestMethod]
+        public void Run_PrepareBooking_GuestNoDateOfBirth_Rated12_IsRefused()
+        {
+            Tools tools = MakeBookingTools();
+
+            string result = Prepare(tools, new AgentSession(Role.Guest, null), "2", "A1");
+
+            Assert.AreEqual("this film is rated 12, enter your date of birth on the sign-in page", result);
+            Assert.IsNull(tools.LastProposal);
+        }
+
+        [TestMethod]
+        public void Run_PrepareBooking_GuestNoDateOfBirth_AllAgesFilm_GetsProposal()
+        {
+            Tools tools = MakeBookingTools();
+            AddRatedShowing(6, 8, 0);
+
+            Prepare(tools, new AgentSession(Role.Guest, null), "6", "A1");
+
+            Assert.IsNotNull(tools.LastProposal);
+        }
+
+        [TestMethod]
+        public void Run_PrepareBooking_GuestTooYoungFor18_IsRefused()
+        {
+            Tools tools = MakeBookingTools();
+            AddRatedShowing(5, 4, 18);
+            AgentSession session = new AgentSession(Role.Guest, null, null, DateTime.Today.AddYears(-17));
+
+            string result = Prepare(tools, session, "5", "A1");
+
+            Assert.AreEqual("this film is rated 18, you must be 18 or older to book it", result);
+            Assert.IsNull(tools.LastProposal);
+        }
+
+        // the session claims an adult, but a member's age comes from the account
+        [TestMethod]
+        public void Run_PrepareBooking_MemberAge_ComesFromTheAccount()
+        {
+            Tools tools = MakeBookingTools();
+            AddRatedShowing(5, 4, 18);
+            int member_id = AddMember(Tier.Standard);
+            _database.UpdateMemberDateOfBirth(member_id, DateTime.Today.AddYears(-17));
+
+            Prepare(tools, new AgentSession(Role.Customer, member_id, 7, ADULT_BIRTHDAY), "5", "A1");
+
+            Assert.IsNull(tools.LastProposal);
         }
     }
 }
