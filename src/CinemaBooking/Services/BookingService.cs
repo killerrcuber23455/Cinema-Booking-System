@@ -2,6 +2,7 @@
 using CinemaBooking.Models;
 using CinemaBooking.Data;
 using CinemaBooking.DataStructures;
+using CinemaBooking.Agent;
 using System;
 
 namespace CinemaBooking.Services
@@ -201,6 +202,13 @@ namespace CinemaBooking.Services
             booking = new_booking;
             error_message = "";
             return true;
+        }
+
+        //prices a booking for the user to confirm, saves nothing
+        public bool PrepareBooking(Role role, int? member_id, int showing_id, string[] seat_codes,
+            out BookingProposal? proposal, out string error_message)
+        {
+            throw new NotImplementedException();
         }
 
         //another pc booked a seat, so get the taken seats from the database and mark them in our grid

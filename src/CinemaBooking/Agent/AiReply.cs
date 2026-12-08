@@ -25,5 +25,26 @@ namespace CinemaBooking.Agent
         {
             return new AiReply(false, "", error_message);
         }
+
+        // true when the ai asks us to run an arm instead of answering with text
+        public bool IsArmCall
+        {
+            get { throw new NotImplementedException(); }
+        }
+
+        public string ArmName
+        {
+            get { throw new NotImplementedException(); }
+        }
+
+        public AgentInput[] ArmInputs
+        {
+            get { throw new NotImplementedException(); }
+        }
+
+        public static AiReply ArmCall(string arm_name, AgentInput[] arm_inputs)
+        {
+            throw new NotImplementedException();
+        }
     }
 }

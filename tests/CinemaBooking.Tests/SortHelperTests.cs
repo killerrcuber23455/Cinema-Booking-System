@@ -47,7 +47,7 @@ namespace CinemaBooking.Tests
             };
         }
 
-        // ---------- merge sort ----------
+        // merge sort
 
         [TestMethod]
         public void MergeSort_ByTitle_SortsAToZ()
@@ -179,7 +179,7 @@ namespace CinemaBooking.Tests
             Assert.AreNotSame(films, result);
         }
 
-        // ---------- binary search ----------
+        // binary search
 
         //sorted by title, as binary search needs
         private static Film[] SortedFilms()
@@ -254,6 +254,19 @@ namespace CinemaBooking.Tests
             Film[] films = new Film[] { MakeFilm(1, "Avatar", 2009, 12) };
 
             Assert.AreEqual(-1, SortHelper.BinarySearch(films, "Matrix"));
+        }
+
+        // prefix search (card 477)
+
+        // a null prefix counts as an empty one, so every film matches, the same as FilmService.SearchByTitlePrefix
+        [TestMethod]
+        public void PrefixSearch_NullPrefix_ReturnsEveryFilm()
+        {
+            Film[] sorted_films = SortedFilms();
+
+            Film[] result = SortHelper.PrefixSearch(sorted_films, null!, out int comparison_count);
+
+            Assert.HasCount(sorted_films.Length, result);
         }
     }
 }
