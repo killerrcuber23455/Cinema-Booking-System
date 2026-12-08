@@ -73,6 +73,26 @@ namespace CinemaBooking.Tests
         }
 
         [TestMethod]
+        public void IsValidTrailerUrl_LinkOfExactly200Characters_IsAccepted()
+        {
+            string start = "https://www.youtube.com/watch?v=";
+            string link = start + new string('a', 200 - start.Length);
+
+            Assert.AreEqual(200, link.Length);
+            Assert.IsTrue(Film.IsValidTrailerUrl(link, out _));
+        }
+
+        [TestMethod]
+        public void IsValidTrailerUrl_LinkOfExactly201Characters_IsRefused()
+        {
+            string start = "https://www.youtube.com/watch?v=";
+            string link = start + new string('a', 201 - start.Length);
+
+            Assert.AreEqual(201, link.Length);
+            Assert.IsFalse(Film.IsValidTrailerUrl(link, out _));
+        }
+
+        [TestMethod]
         public void IsValid_FilmWithABadTrailerLink_IsInvalidAndSaysWhy()
         {
             Film film = MakeFilm("http://www.youtube.com/watch?v=sw7RElt-SvE");

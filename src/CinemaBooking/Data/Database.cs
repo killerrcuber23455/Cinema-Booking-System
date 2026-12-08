@@ -235,9 +235,9 @@ namespace CinemaBooking.Data
         {
             using (SqlConnection connection = OpenConnection())
             using (SqlCommand command = new SqlCommand(
-                "INSERT INTO members (name, email, phone, tier, points, lifetime_points, joined_at) " +
+                "INSERT INTO members (name, email, phone, tier, points, lifetime_points, joined_at, date_of_birth) " +
                 "OUTPUT INSERTED.id " +
-                "VALUES (@name, @email, @phone, @tier, @points, @lifetime_points, @joined_at)",
+                "VALUES (@name, @email, @phone, @tier, @points, @lifetime_points, @joined_at, @date_of_birth)",
                 connection))
             {
                 command.Parameters.AddWithValue("@name", member.Name);
@@ -247,6 +247,7 @@ namespace CinemaBooking.Data
                 command.Parameters.AddWithValue("@points", member.Points);
                 command.Parameters.AddWithValue("@lifetime_points", member.LifetimePoints);
                 command.Parameters.AddWithValue("@joined_at", member.JoinedAt);
+                command.Parameters.AddWithValue("@date_of_birth", member.DateOfBirth.HasValue ? member.DateOfBirth.Value : DBNull.Value);
 
                 try
                 {
@@ -273,7 +274,7 @@ namespace CinemaBooking.Data
 
             using (SqlConnection connection = OpenConnection())
             using (SqlCommand command = new SqlCommand(
-                "SELECT id, name, email, phone, tier, points, lifetime_points, joined_at FROM members",
+                "SELECT id, name, email, phone, tier, points, lifetime_points, joined_at, date_of_birth FROM members",
                 connection))
             using (SqlDataReader reader = command.ExecuteReader())
             {
@@ -293,6 +294,7 @@ namespace CinemaBooking.Data
                         reader.GetInt32(5),
                         reader.GetInt32(6),
                         reader.GetDateTime(7));
+                    members[count].DateOfBirth = ReadDateOfBirth(reader);
                     count++;
                 }
             }
@@ -305,7 +307,7 @@ namespace CinemaBooking.Data
         {
             using (SqlConnection connection = OpenConnection())
             using (SqlCommand command = new SqlCommand(
-                "SELECT id, name, email, phone, tier, points, lifetime_points, joined_at FROM members WHERE id = @id",
+                "SELECT id, name, email, phone, tier, points, lifetime_points, joined_at, date_of_birth FROM members WHERE id = @id",
                 connection))
             {
                 command.Parameters.AddWithValue("@id", member_id);
@@ -317,7 +319,7 @@ namespace CinemaBooking.Data
                         return null;
                     }
 
-                    return new Member(
+                    Member member = new Member(
                         reader.GetInt32(0),
                         reader.GetString(1),
                         reader.GetString(2),
@@ -326,8 +328,46 @@ namespace CinemaBooking.Data
                         reader.GetInt32(5),
                         reader.GetInt32(6),
                         reader.GetDateTime(7));
+                    member.DateOfBirth = ReadDateOfBirth(reader);
+                    return member;
                 }
             }
+        }
+
+        // sets or clears the date of birth of a member. returns true if the member was found.
+        public bool UpdateMemberDateOfBirth(int member_id, DateTime? date_of_birth)
+        {
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "UPDATE members SET date_of_birth = @date_of_birth WHERE id = @id",
+                connection))
+            {
+                command.Parameters.AddWithValue("@date_of_birth", date_of_birth.HasValue ? date_of_birth.Value : DBNull.Value);
+                command.Parameters.AddWithValue("@id", member_id);
+
+                return command.ExecuteNonQuery() > 0;
+            }
+        }
+
+        // the age rating of a film, -1 if there is no such film
+        public int GetFilmAgeRating(int film_id)
+        {
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "SELECT age_rating FROM films WHERE id = @id",
+                connection))
+            {
+                command.Parameters.AddWithValue("@id", film_id);
+
+                object? result = command.ExecuteScalar();
+                return result == null ? -1 : Convert.ToInt32(result);
+            }
+        }
+
+        // the date of birth is the 9th column of the member queries, empty for members without one
+        private static DateTime? ReadDateOfBirth(SqlDataReader reader)
+        {
+            return reader.IsDBNull(8) ? (DateTime?)null : reader.GetDateTime(8);
         }
 
         // updates a member's points, lifetime points and tier. returns true if the member was found.
