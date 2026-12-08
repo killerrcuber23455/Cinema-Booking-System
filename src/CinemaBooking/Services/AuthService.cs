@@ -259,6 +259,12 @@ namespace CinemaBooking.Services
             return SaveNewUser(clean_email, password, Role.Customer, member_id, out error_message);
         }
 
+        // sign up with a date of birth, checked by the member rules (card 507)
+        public bool SignUp(string name, string email, string phone, string password, DateTime? date_of_birth, out string error_message)
+        {
+            throw new NotImplementedException();
+        }
+
         public bool HasAnyAdmin()
         {
             return _user_repository.HasAnyAdmin();
