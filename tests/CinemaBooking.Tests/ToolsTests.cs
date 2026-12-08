@@ -325,5 +325,169 @@ namespace CinemaBooking.Tests
             Assert.DoesNotContain("ann@example.com", result);
             Assert.DoesNotContain("ann@example.com", _user_repository.AuditRows[0].Details);
         }
+
+        //check_free_seats
+        private const string BAD_SHOWING_ID = "bad input: showing_id must be a number";
+
+        // small 2 by 3 screen keeps the expected seat lists short
+        private void AddSmallShowing(int showing_id, DateTime starts_at, params string[] taken_seats)
+        {
+            SeatGrid grid = new SeatGrid(2, 3);
+            if (taken_seats.Length > 0)
+            {
+                grid.BookSeats(taken_seats);
+            }
+            _showing_table.AddShowing(new Showing(showing_id, 1, 1, starts_at, 200m, grid));
+        }
+
+        private static string CheckFreeSeats(Tools tools, string showing_id)
+        {
+            AgentInput[] inputs = { new AgentInput("showing_id", showing_id) };
+            return tools.Run("check_free_seats", inputs, new AgentSession(Role.Guest, null));
+        }
+
+        [TestMethod]
+        [DataRow(Role.Guest)]
+        [DataRow(Role.Customer)]
+        [DataRow(Role.Staff)]
+        [DataRow(Role.Admin)]
+        public void Run_CheckFreeSeats_EveryRole_IsAllowed(Role role)
+        {
+            AddSmallShowing(4, LATER);
+            Tools tools = MakeTools();
+            AgentInput[] inputs = { new AgentInput("showing_id", "4") };
+
+            string result = tools.Run("check_free_seats", inputs, new AgentSession(role, null));
+
+            Assert.AreEqual("6 free: A1, A2, A3, B1, B2, B3", result);
+        }
+
+        [TestMethod]
+        public void Run_CheckFreeSeats_TakenSeats_AreLeftOut()
+        {
+            AddSmallShowing(4, LATER, "A1", "B2");
+
+            string result = CheckFreeSeats(MakeTools(), "4");
+
+            Assert.AreEqual("4 free: A2, A3, B1, B3", result);
+        }
+
+        [TestMethod]
+        public void Run_CheckFreeSeats_SoldOut_SaysNoFreeSeats()
+        {
+            AddSmallShowing(4, LATER, "A1", "A2", "A3", "B1", "B2", "B3");
+
+            Assert.AreEqual("no free seats", CheckFreeSeats(MakeTools(), "4"));
+        }
+
+        [TestMethod]
+        public void Run_CheckFreeSeats_UnknownShowing_SaysNotFound()
+        {
+            Assert.AreEqual("showing not found", CheckFreeSeats(MakeTools(), "99"));
+        }
+
+        [TestMethod]
+        public void Run_CheckFreeSeats_StartedShowing_SaysStarted()
+        {
+            AddSmallShowing(4, new DateTime(2020, 1, 5, 18, 0, 0));
+
+            Assert.AreEqual("this showing has already started", CheckFreeSeats(MakeTools(), "4"));
+        }
+
+        [TestMethod]
+        [DataRow("")]
+        [DataRow("abc")]
+        [DataRow("0")]
+        [DataRow("-3")]
+        [DataRow("2.5")]
+        public void Run_CheckFreeSeats_BadShowingId_IsRefusedAndAudited(string showing_id)
+        {
+            string result = CheckFreeSeats(MakeTools(), showing_id);
+
+            Assert.AreEqual(BAD_SHOWING_ID, result);
+            Assert.AreEqual("agent_bad_input", _user_repository.AuditRows[0].Action);
+            Assert.AreEqual("check_free_seats", _user_repository.AuditRows[0].Details);
+        }
+
+        [TestMethod]
+        public void Run_CheckFreeSeats_NoInputs_IsBadInput()
+        {
+            string result = MakeTools().Run("check_free_seats", new AgentInput[0], new AgentSession(Role.Guest, null));
+
+            Assert.AreEqual(BAD_SHOWING_ID, result);
+        }
+
+        [TestMethod]
+        public void Run_CheckFreeSeats_RoleThatDoesNotExist_IsRefused()
+        {
+            AddSmallShowing(4, LATER);
+            AgentInput[] inputs = { new AgentInput("showing_id", "4") };
+
+            string result = MakeTools().Run("check_free_seats", inputs, new AgentSession((Role)99, null));
+
+            Assert.AreEqual(REFUSED_TEXT, result);
+            Assert.AreEqual("check_free_seats", _user_repository.AuditRows[0].Details);
+        }
+
+        [TestMethod]
+        public void Run_CheckFreeSeats_SignedIn_WritesAuditRow()
+        {
+            AddSmallShowing(4, LATER, "A1");
+            AgentInput[] inputs = { new AgentInput("showing_id", "4") };
+
+            MakeTools().Run("check_free_seats", inputs, new AgentSession(Role.Customer, 3, 7));
+
+            Assert.AreEqual(1, _user_repository.AuditRows.Count);
+            Assert.AreEqual(7, _user_repository.AuditRows[0].UserId);
+            Assert.AreEqual("agent_done", _user_repository.AuditRows[0].Action);
+            Assert.AreEqual("check_free_seats, 5 free", _user_repository.AuditRows[0].Details);
+        }
+
+        [TestMethod]
+        public void Run_CheckFreeSeats_TypedEmail_NotInResultOrAudit()
+        {
+            string result = CheckFreeSeats(MakeTools(), "ann@example.com");
+
+            Assert.AreEqual(BAD_SHOWING_ID, result);
+            Assert.IsFalse(_user_repository.AuditRows[0].Details.Contains("ann@example.com"));
+        }
+
+        [TestMethod]
+        public void Run_CheckFreeSeats_FullSizeScreen_ListsEverySeat()
+        {
+            AddShowing(4, 1, LATER);
+
+            string result = CheckFreeSeats(MakeTools(), "4");
+
+            Assert.IsTrue(result.StartsWith("96 free: A1, A2, "));
+            Assert.IsTrue(result.EndsWith(", H11, H12"));
+        }
+
+        [TestMethod]
+        public void GetFreeSeats_GivesFreeCodesRowByRow()
+        {
+            AddSmallShowing(4, LATER, "A2");
+
+            string[]? free_seats = new ShowingService(_showing_table).GetFreeSeats(4);
+
+            CollectionAssert.AreEqual(new string[] { "A1", "A3", "B1", "B2", "B3" }, free_seats);
+        }
+
+        [TestMethod]
+        public void GetFreeSeats_SoldOut_IsEmpty()
+        {
+            AddSmallShowing(4, LATER, "A1", "A2", "A3", "B1", "B2", "B3");
+
+            string[]? free_seats = new ShowingService(_showing_table).GetFreeSeats(4);
+
+            CollectionAssert.AreEqual(new string[0], free_seats);
+        }
+
+        [TestMethod]
+        public void GetFreeSeats_UnknownShowing_IsNull()
+        {
+            Assert.IsNull(new ShowingService(_showing_table).GetFreeSeats(99));
+        }
+
     }
 }
