@@ -92,6 +92,13 @@ public class AgentExtrasTests
         AddBooking("CB-OWN-0001", 20, _member_id, "B1");
     }
 
+    // a proposal really came back and it has no clash warning. a refusal text would also lack the word overlap
+    private static void AssertNoClash(string result)
+    {
+        Assert.IsTrue(result.StartsWith("proposal"), result);
+        Assert.IsFalse(result.ToLower().Contains("overlap"), result);
+    }
+
     // CLASH-01
     [TestMethod]
     public void Prepare_AnotherBookingOverlaps_WarnsWithTheOtherFilmAndItsEndTime()
@@ -114,7 +121,7 @@ public class AgentExtrasTests
         MemberHasAlphaTomorrowAt18();
         AddShowing(22, 2, Tomorrow(20, 30));
 
-        StringAssert.DoesNotMatch(Prepare(Member(), 22).ToLower(), new System.Text.RegularExpressions.Regex("overlap"));
+        AssertNoClash(Prepare(Member(), 22));
     }
 
     // CLASH-03: starts exactly when the other film ends, that is not an overlap
@@ -124,7 +131,7 @@ public class AgentExtrasTests
         MemberHasAlphaTomorrowAt18();
         AddShowing(23, 2, Tomorrow(20, 0));
 
-        StringAssert.DoesNotMatch(Prepare(Member(), 23).ToLower(), new System.Text.RegularExpressions.Regex("overlap"));
+        AssertNoClash(Prepare(Member(), 23));
     }
 
     // CLASH-04: a cancelled booking does not block anything
@@ -135,7 +142,7 @@ public class AgentExtrasTests
         AddBooking("CB-OWN-0002", 25, _member_id, "B1", BookingStatus.Cancelled);
         AddShowing(26, 2, Tomorrow(19, 0));
 
-        StringAssert.DoesNotMatch(Prepare(Member(), 26).ToLower(), new System.Text.RegularExpressions.Regex("overlap"));
+        AssertNoClash(Prepare(Member(), 26));
     }
 
     // CLASH-05: the bookings of another member are not the signed in member's business
@@ -146,7 +153,7 @@ public class AgentExtrasTests
         AddBooking("CB-OTHER-0001", 27, _other_member_id, "B1");
         AddShowing(28, 2, Tomorrow(19, 0));
 
-        StringAssert.DoesNotMatch(Prepare(Member(), 28).ToLower(), new System.Text.RegularExpressions.Regex("overlap"));
+        AssertNoClash(Prepare(Member(), 28));
     }
 
     // CLASH-06: a guest has no booking list, so nothing to compare and no warning
@@ -223,6 +230,7 @@ public class AgentExtrasTests
 
         string result = DoubleFeature(TODAY.AddDays(2).ToString("yyyy-MM-dd"));
 
+        Assert.IsTrue(HasPair(result, "Alpha Day", "Bravo Day"), "the answer must have pairs at all: " + result);
         Assert.IsFalse(HasPair(result, "Alpha Day", "Delta Day"), "gap of 46 minutes: " + result);
         Assert.IsFalse(HasPair(result, "Alpha Day", "Foxtrot Day"), "gap of 14 minutes: " + result);
         Assert.IsFalse(HasPair(result, "Alpha Day", "Golf Day"), "overlap: " + result);
@@ -301,6 +309,7 @@ public class AgentExtrasTests
 
         string result = MyBookings(Member());
 
+        Assert.IsTrue(result.Contains("CB-OWN-0001"), result);
         Assert.IsFalse(result.Contains("@"));
         Assert.IsFalse(result.Contains("57000000"));
     }

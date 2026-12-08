@@ -301,6 +301,7 @@ public class AgentNextBestTests
     {
         string result = Range(Day(0), Day(14));
 
+        Assert.IsTrue(result.Contains("Jaws"), result);
         Assert.IsFalse(result.StartsWith("bad input"), result);
     }
 
