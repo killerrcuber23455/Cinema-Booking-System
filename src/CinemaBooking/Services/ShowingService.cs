@@ -47,10 +47,38 @@ namespace CinemaBooking.Services
             return found;
         }
 
-        // free seat codes of one showing, null if the showing does not exist
+        // null means there is no such showing, an empty array means it is sold out
         public string[]? GetFreeSeats(int showing_id)
         {
-            throw new NotImplementedException();
+            Showing? showing = _showing_table.FindShowing(showing_id);
+            if (showing == null)
+            {
+                return null;
+            }
+
+            SeatGrid grid = showing.SeatGrid;
+            string[] free_seats = new string[grid.Rows * grid.SeatsPerRow - grid.ListTakenSeats().Length];
+            int next_index = 0;
+
+            for (int row = 0; row < grid.Rows; row++)
+            {
+                for (int seat = 1; seat <=  grid.SeatsPerRow; seat++)
+                {
+                    string seat_code = ((char)('A' + row)).ToString() + seat;
+                    if (grid.IsSeatFree(seat_code))
+                    {
+                        free_seats[next_index] = seat_code;
+                        next_index ++;
+                    }
+                }
+            }
+            return free_seats;
+        }
+
+        public bool HasStarted(int showing_id)
+        {
+            Showing? showing = _showing_table.FindShowing(showing_id);
+            return showing != null && showing.StartsAt <= DateTime.Now;
         }
     }
 }

@@ -1,14 +1,48 @@
 ﻿// the arms of the ai agent: each one calls our own services after the role check (owner: shankar)
-using System;
 using CinemaBooking.Data;
+using CinemaBooking.DataStructures;
+using CinemaBooking.Models;
 using CinemaBooking.Services;
+using System;
+using System.Globalization;
+using System.Security.AccessControl;
 
 namespace CinemaBooking.Agent
 {
     public class Tools
     {
-        public Tools(FilmService film_service, ShowingService showing_service, BookingService booking_service, IDatabase database, IUserRepository userRepository)
+        private const string SEARCH_FILMS = "search_films";
+        private const string LIST_SHOWINGS = "list_showings";
+        private const string REFUSED_TEXT = "this is not allowed for your role";
+        private const string BAD_FILM_ID = "bad input: film_id must be a number";
+        private const string ACTION_DONE = "agent_done";
+        private const string ACTION_DENIED = "agent_denied";
+        private const string ACTION_BAD_INPUT = "agent_bad_input";
+
+        // a short list keeps the groq token use low
+        private const int MAX_FILMS_SHOWN = 10;
+        private const int MAX_SHOWINGS_SHOWN = 10;
+        private const string CHECK_FREE_SEATS = "check_free_seats";
+        private const string BAD_SHOWING_ID = "bad input: showing_id must be a number";
+
+        // the shape every arm has, false means the input was bad
+        private delegate bool ArmHandler(AgentInput[] inputs, AgentSession session, out string result, out string audit_note);
+
+        private readonly KeywordTable<ArmHandler> _arms = new KeywordTable<ArmHandler>();
+        private readonly FilmService _film_service;
+
+        private readonly IUserRepository _user_repository;
+        private readonly ShowingService _showing_service;
+        public Tools(FilmService film_service, ShowingService showing_service, BookingService booking_service, IDatabase database, IUserRepository user_repository)
         {
+            _film_service = film_service;
+            _showing_service = showing_service;
+            _user_repository = user_repository;
+
+            Role[] everyone = { Role.Guest, Role.Customer, Role.Staff, Role.Admin };
+            _arms.Add(SEARCH_FILMS, everyone, SearchFilms);
+            _arms.Add(LIST_SHOWINGS, everyone, ListShowings);
+            _arms.Add(CHECK_FREE_SEATS, everyone, CheckFreeSeats);
         }
 
         // set by prepare_booking so the loop can hand the proposal to the window
@@ -19,7 +53,192 @@ namespace CinemaBooking.Agent
 
         public string Run(string arm_name, AgentInput[] inputs, AgentSession session)
         {
-            throw new NotImplementedException();
+            KeywordEntry<ArmHandler>? arm = _arms.Find(arm_name);
+
+            //the name came from the ai, so it is not copied into the log
+            if (arm == null)
+            {
+                Audit(session, ACTION_DENIED, "unknown arm");
+                return REFUSED_TEXT;
+            }
+
+            // same idea as a button: no right role, no service call
+            if (!arm.Allows(session.Role))
+            {
+                Audit(session, ACTION_DENIED, arm.Name);
+                return REFUSED_TEXT;
+            }
+
+            if (inputs == null)
+            {
+                inputs = new AgentInput[0];
+            }
+
+            string result;
+            string audit_note;
+            if (!arm.Handler(inputs, session, out result, out audit_note))
+            {
+                Audit(session, ACTION_BAD_INPUT, arm.Name);
+                return result;
+            }
+
+            Audit(session, ACTION_DONE, arm.Name + ", " + audit_note);
+            return result;
+        }
+
+        private void Audit(AgentSession session, string action, string details)
+        {
+            _user_repository.WriteAudit(session.UserId, action, details);
+        }
+
+        private bool SearchFilms(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            Film[] found = FindFilms(ReadInput(inputs, "title"), ReadInput(inputs, "genre"));
+            audit_note = found.Length + " films";
+            result = DescribeFilms(found);
+            return true;
+        }
+
+        // picks the same service search the films page would use
+        private Film[] FindFilms(string title, string genre)
+        {
+            if (genre == "")
+            {
+                return _film_service.SearchByTitle(title);
+            }
+            if (title == "")
+            {
+                return _film_service.SearchByGenre(genre);
+            }
+            return _film_service.Search(title, genre);
+        }
+
+        // the value of one input, empty text if the ai did not send it
+        private static string ReadInput(AgentInput[] inputs, string name)
+        {
+            for (int index = 0; index < inputs.Length; index++)
+            {
+                if (inputs[index] != null && string.Equals(inputs[index].Name, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return (inputs[index].Value ?? "").Trim();
+                }
+            }
+
+            return "";
+        }
+
+        // only id, title and genre go to the ai
+        private static string DescribeFilms(Film[] films)
+        {
+            if (films.Length == 0)
+            {
+                return "no films found";
+            }
+
+            int shown_count = Math.Min(films.Length, MAX_FILMS_SHOWN);
+            string result = "";
+
+            for (int index =0; index < shown_count; index++)
+            {
+                if (index > 0)
+                {
+                    result += "\n";
+                }
+                result += films[index].Id + " | " + films[index].Title + " | " + films[index].Genre;
+            }
+            if (films.Length > shown_count)
+            {
+                result += "\nand " + (films.Length - shown_count) + " more";
+            }
+            return result;
+        }
+
+        private bool ListShowings(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            //the ai sends text, so it is checked before and service call
+            int film_id;
+            if (!int.TryParse(ReadInput(inputs, "film_id"), out film_id) || film_id <= 0)
+            {
+                result = BAD_FILM_ID;
+                audit_note = "";
+                return false;
+            }
+
+            result = DescribeShowings(_showing_service.GetShowingsForFilm(film_id), out int upcoming_count);
+            audit_note = upcoming_count + " showings";
+            return true;
+        }
+
+        // the service already sorts by start time, started showings are skipped
+        private static string DescribeShowings(Showing[] showings, out int upcoming_count)
+        {
+            upcoming_count = 0;
+            string result = "";
+            DateTime now = DateTime.Now;
+
+            for (int index = 0; index < showings.Length; index++)
+            {
+                Showing showing = showings[index];
+                if (showing.StartsAt <= now)
+                {
+                    continue;
+                }
+
+                upcoming_count++;
+                if (upcoming_count > MAX_SHOWINGS_SHOWN)
+                {
+                    continue;
+                }
+
+                if (result != "")
+                {
+                    result += "\n";
+                }
+                result += showing.Id + " | screen " + showing.ScreenId + " | " + showing.StartsAt.ToString("yyyy-MM-dd HH:mm",
+                    CultureInfo.InvariantCulture) + " | Rs " + showing.Price.ToString("0.00", CultureInfo.InvariantCulture);
+            }
+
+            if (upcoming_count == 0)
+            {
+                return "no showings found";
+            }
+            if (upcoming_count > MAX_SHOWINGS_SHOWN)
+            {
+                result += "\nand " + (upcoming_count - MAX_SHOWINGS_SHOWN) + " more";
+            }
+            return result;
+            
+        }
+
+        private bool CheckFreeSeats(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            int showing_id;
+            if (!int.TryParse(ReadInput(inputs, "showing_id"), out showing_id) || showing_id <= 0)
+            {
+                result = BAD_SHOWING_ID;
+                audit_note = "";
+                return false;
+            }
+
+            string[]? free_seats = _showing_service.GetFreeSeats(showing_id);
+            if (free_seats == null)
+            {
+                result = "showing not found";
+                audit_note = result;
+                return true;
+            }
+
+            // same rule as list_showings. A started showing cannot be booked
+            if (_showing_service.HasStarted(showing_id))
+            {
+                result = "this showing has already started";
+                audit_note = "already started";
+                return true;
+            }
+
+            audit_note = free_seats.Length + " free";
+            result = free_seats.Length == 0 ? "no free seats" : audit_note + ": " + string.Join(", ", free_seats);
+            return true;
         }
     }
 }
