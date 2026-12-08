@@ -133,14 +133,20 @@
 
 @keyframes seat-pop { 0% { transform: scale(.7); } 100% { transform: scale(1); } }
 
-/* ---------- the neon light that runs slowly along each row, red and purple in turn ---------- */
-
+/* ---------- one neon light at a time: it runs round one row, then the next row takes over ---------- */
+/* 8 rows x 6s = a 48s loop. each row waits its turn (seats.js sets the delay) and is hidden the rest of the time */
 .row-lights { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
-.row-lights path { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 80 6000; animation: row-light 28s linear infinite; }
+.row-lights path { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 80 6000; opacity: 0; animation: row-light 48s linear infinite; }
 .row-lights path.red { stroke: #fff; filter: drop-shadow(0 0 3px #C9364E) drop-shadow(0 0 8px #9E1B32); }
-.row-lights path.purple { stroke: #f0e9ff; filter: drop-shadow(0 0 3px #A48DE3) drop-shadow(0 0 8px #8E72D8); animation-direction: reverse; }
+.row-lights path.purple { stroke: #f0e9ff; filter: drop-shadow(0 0 3px #A48DE3) drop-shadow(0 0 8px #8E72D8); }
 
-@keyframes row-light { from { stroke-dashoffset: 80; } to { stroke-dashoffset: -2297; } }
+@keyframes row-light {
+    0% { stroke-dashoffset: 80; opacity: 1; }
+    12.4% { stroke-dashoffset: -2297; opacity: 1; }
+    12.5%, 100% { stroke-dashoffset: -2297; opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) { .row-lights path { animation: none; opacity: 0; } }
 
 /* ---------- the key ---------- */
 

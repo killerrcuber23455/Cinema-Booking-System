@@ -142,7 +142,7 @@ function drawSeats(map) {
     drawRowLights(map, width, height);
 }
 
-// one path per row that goes round every seat in turn, so a short light can run along it
+// one path per row that goes round every seat in turn; only one row shows its light at a time
 function drawRowLights(map, width, height) {
     const svg = document.getElementById("row-lights");
     const svg_space = "http://www.w3.org/2000/svg";
@@ -169,7 +169,7 @@ function drawRowLights(map, width, height) {
         const path = document.createElementNS(svg_space, "path");
         path.setAttribute("d", d);
         path.setAttribute("class", r % 2 === 0 ? "red" : "purple");
-        path.style.animationDelay = (-r * 3.6) + "s";
+        path.style.animationDelay = (r * 6) + "s"; // one row at a time, 6 seconds each
         svg.appendChild(path);
     }
 }
