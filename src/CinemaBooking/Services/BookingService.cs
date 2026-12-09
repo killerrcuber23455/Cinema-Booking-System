@@ -1,4 +1,4 @@
-﻿//booking rules: book seats, make reference and work out the total(owner: shankar)
+//booking rules: book seats, make reference and work out the total(owner: shankar)
 using CinemaBooking.Models;
 using CinemaBooking.Data;
 using CinemaBooking.DataStructures;
@@ -59,6 +59,7 @@ namespace CinemaBooking.Services
         //book seats
         //true with the booking, false with a message
         //the old call, no age check, so nothing that already books has to change
+        [Obsolete("use the overload with guest_date_of_birth")]
         public bool BookSeats(Role role, int? member_id, string guest_name, string guest_email,
             string guest_phone, int showing_id, string[] seat_codes, int points_to_use,
             out Booking? booking, out string error_message)
