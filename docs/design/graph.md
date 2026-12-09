@@ -26,6 +26,7 @@ A graph of films. A film is a vertex (its id). An edge joins two films that are 
 | Vertex already there | AddVertex returns false |
 | RemoveVertex | Removes the film and every edge that touches it |
 | No path between two films | ShortestPath gives an empty array |
+| ShortestPath from a film to itself | Gives just that film id, for example [1], because both ends are included. An unknown film still gives an empty array |
 
 ## Methods and cost (V = films, E = edges, d = neighbours of one film)
 
