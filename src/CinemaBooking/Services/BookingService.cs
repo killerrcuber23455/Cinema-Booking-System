@@ -1,4 +1,4 @@
-//booking rules: book seats, make reference and work out the total(owner: shankar)
+﻿//booking rules: book seats, make reference and work out the total(owner: shankar)
 using CinemaBooking.Models;
 using CinemaBooking.Data;
 using CinemaBooking.DataStructures;
