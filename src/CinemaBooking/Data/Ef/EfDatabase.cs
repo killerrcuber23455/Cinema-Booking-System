@@ -135,7 +135,10 @@ namespace CinemaBooking.Data.Ef
         public bool UpdateMemberDateOfBirth(int member_id, DateTime? date_of_birth) =>
             _ado.UpdateMemberDateOfBirth(member_id, date_of_birth);
 
-        public int SaveBooking(Booking booking) => _ado.SaveBooking(booking);
+        public int SaveBooking(Booking booking)
+        {
+            throw new NotImplementedException();
+        }
 
         public bool ReferenceExists(string reference) => _ado.ReferenceExists(reference);
 
@@ -143,7 +146,10 @@ namespace CinemaBooking.Data.Ef
 
         public Booking? FindBooking(string reference) => _ado.FindBooking(reference);
 
-        public bool CancelBooking(int booking_id) => _ado.CancelBooking(booking_id);
+        public bool CancelBooking(int booking_id)
+        {
+            throw new NotImplementedException();
+        }
 
         public bool SaveShowing(Showing showing) => _ado.SaveShowing(showing);
 

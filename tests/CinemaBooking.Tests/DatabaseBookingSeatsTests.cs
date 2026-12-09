@@ -16,7 +16,7 @@ namespace CinemaBooking.Tests
         private const int SHOWING_ID = 1;
 
         private string _connection_string = "";
-        private Database _database = null!;
+        private IDatabase _database = null!;
 
         public TestContext TestContext { get; set; } = null!;
 
@@ -31,7 +31,7 @@ namespace CinemaBooking.Tests
             }
 
             _connection_string = value;
-            _database = new Database(_connection_string);
+            _database = TestDatabase.Create(_connection_string);
 
             Run("DELETE FROM booked_seats; DELETE FROM bookings; DELETE FROM showings; DELETE FROM films;");
             Run("INSERT INTO films (id, title, genre, [year], duration_minutes, age_rating, description, poster_file) VALUES (1, 'Test Film', 'Drama', 2024, 100, 12, 'x', 'x.jpg');");
