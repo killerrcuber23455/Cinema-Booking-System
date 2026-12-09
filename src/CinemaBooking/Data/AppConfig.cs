@@ -94,6 +94,12 @@ namespace CinemaBooking.Data
             }
         }
 
+        // reads the DataAccess setting: Ado or Ef, in any case. a missing or blank setting gives Ado.
+        // throws FileNotFoundException if the file is missing, and InvalidOperationException if the value is not Ado or Ef.
+        public DataAccessKind GetDataAccess()
+        {
+            throw new NotImplementedException();
+        }
         // the text of one setting, trimmed, or "" if it is missing or is not text (owner: shankar)
         private static string ReadText(JsonElement section, string name)
         {
