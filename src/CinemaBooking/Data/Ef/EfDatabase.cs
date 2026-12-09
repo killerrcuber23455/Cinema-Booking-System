@@ -3,7 +3,9 @@ using System;
 using System.Linq;
 using CinemaBooking.DataStructures;
 using CinemaBooking.Models;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace CinemaBooking.Data.Ef
 {
@@ -137,7 +139,48 @@ namespace CinemaBooking.Data.Ef
 
         public int SaveBooking(Booking booking)
         {
-            throw new NotImplementedException();
+            using CinemaDbContext context = new CinemaDbContext(_options);
+            using IDbContextTransaction transaction = context.Database.BeginTransaction();
+            try
+            {
+                BookingRow booking_row = new BookingRow
+                {
+                    Reference = booking.Reference,
+                    ShowingId = booking.ShowingId,
+                    MemberId = booking.MemberId,
+                    GuestName = booking.MemberId.HasValue ? null : booking.GuestName,
+                    GuestEmail = booking.MemberId.HasValue ? null : booking.GuestEmail,
+                    GuestPhone = booking.MemberId.HasValue ? null : booking.GuestPhone,
+                    Total = booking.Total,
+                    PointsEarned = booking.PointsEarned,
+                    PointsUsed = booking.PointsUsed,
+                    Status = booking.Status.ToString(),
+                    CreatedAt = booking.CreatedAt
+                };
+                context.Bookings.Add(booking_row);
+                context.SaveChanges();
+
+                foreach (string seat in booking.Seats)
+                {
+                    context.BookedSeats.Add(new BookedSeatRow { BookingId = booking_row.Id, ShowingId = booking.ShowingId, SeatCode = seat });
+                }
+                context.SaveChanges();
+
+                // a member booking changes the points in this same transaction, like the ADO.NET class
+                if (booking.MemberId.HasValue)
+                {
+                    ChangeMemberPoints(context, booking.MemberId.Value, booking.PointsEarned - booking.PointsUsed, booking.PointsEarned);
+                }
+
+                transaction.Commit();
+                return booking_row.Id;
+            }
+            catch (DbUpdateException error) when (IsTakenSeatError(error))
+            {
+                // only a taken seat returns -1, every other error is passed on
+                transaction.Rollback();
+                return -1;
+            }
         }
 
         public bool ReferenceExists(string reference) => _ado.ReferenceExists(reference);
@@ -148,7 +191,31 @@ namespace CinemaBooking.Data.Ef
 
         public bool CancelBooking(int booking_id)
         {
-            throw new NotImplementedException();
+            using CinemaDbContext context = new CinemaDbContext(_options);
+            using IDbContextTransaction transaction = context.Database.BeginTransaction();
+
+            // only a confirmed booking can be cancelled, so a second cancel changes nothing and gives false
+            int changed = context.Bookings
+                .Where(b => b.Id == booking_id && b.Status == "Confirmed")
+                .ExecuteUpdate(setters => setters.SetProperty(b => b.Status, "Cancelled"));
+            if (changed == 0)
+            {
+                transaction.Rollback();
+                return false;
+            }
+
+            context.BookedSeats.Where(s => s.BookingId == booking_id).ExecuteDelete();
+
+            // a member booking gives the points back in this same transaction
+            BookingRow booking_row = context.Bookings.AsNoTracking().First(b => b.Id == booking_id);
+            if (booking_row.MemberId.HasValue)
+            {
+                ChangeMemberPoints(context, booking_row.MemberId.Value,
+                    booking_row.PointsUsed - booking_row.PointsEarned, -booking_row.PointsEarned);
+            }
+
+            transaction.Commit();
+            return true;
         }
 
         public bool SaveShowing(Showing showing) => _ado.SaveShowing(showing);
@@ -226,6 +293,36 @@ namespace CinemaBooking.Data.Ef
                 }
             }
             return added;
+        }
+
+        // the name of the unique rule that stops two bookings of the same seat, it is in cinema.sql
+        private const string SEAT_RULE_NAME = "uq_booked_seats_showing_seat";
+
+        // only a broken seat rule means a taken seat, the error is inside the exception EF Core gives
+        private static bool IsTakenSeatError(DbUpdateException error)
+        {
+            SqlException? sql_error = error.InnerException as SqlException;
+            return sql_error != null && SqlErrors.IsUniqueError(sql_error) && sql_error.Message.Contains(SEAT_RULE_NAME);
+        }
+
+        // changes the points of a member in the transaction that is open, the same rules as the ADO.NET class:
+        // the points never go below 0 and the tier is worked out again from the lifetime points
+        private static void ChangeMemberPoints(CinemaDbContext context, int member_id, int points_change, int lifetime_change)
+        {
+            int changed = context.Members
+                .Where(m => m.Id == member_id)
+                .ExecuteUpdate(setters => setters
+                    .SetProperty(m => m.Points, m => m.Points + points_change < 0 ? 0 : m.Points + points_change)
+                    .SetProperty(m => m.LifetimePoints, m => m.LifetimePoints + lifetime_change < 0 ? 0 : m.LifetimePoints + lifetime_change));
+            if (changed == 0)
+            {
+                // no member row, so the whole transaction is undone
+                throw new InvalidOperationException("member not found, the points were not changed");
+            }
+
+            int new_lifetime_points = context.Members.AsNoTracking().Where(m => m.Id == member_id).Select(m => m.LifetimePoints).First();
+            string new_tier = CinemaBooking.Services.LoyaltyService.TierForLifetimePoints(new_lifetime_points).ToString();
+            context.Members.Where(m => m.Id == member_id).ExecuteUpdate(setters => setters.SetProperty(m => m.Tier, new_tier));
         }
     }
 }
