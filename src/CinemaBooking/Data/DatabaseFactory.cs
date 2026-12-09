@@ -10,6 +10,14 @@ public static class DatabaseFactory
 {
     public static IDatabase Create(DataAccessKind data_access, string connection_string)
     {
-        throw new NotImplementedException();
+        switch (data_access)
+        {
+            case DataAccessKind.Ado:
+                return new Database(connection_string);
+            case DataAccessKind.Ef:
+                return new EfDatabase(connection_string);
+            default:
+                throw new ArgumentOutOfRangeException(nameof(data_access), "DataAccess must be Ado or Ef.");
+        }
     }
 }
