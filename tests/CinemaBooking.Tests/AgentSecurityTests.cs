@@ -36,6 +36,9 @@ public class AgentSecurityTests
 
         _films.Add(3, new Film(3, "Jaws", "Thriller", 1975, 124, 12, "a shark", ""));
         _films.Add(4, new Film(4, "Night Show", "Horror", 2020, 100, 18, "late film", ""));
+        // the fake database needs the films too, so GetFilmAgeRating works like the real one
+        _database.AddFilm(_films.Find(3)!);
+        _database.AddFilm(_films.Find(4)!);
         _showing_table.AddShowing(new Showing(2, 3, 1, LATER, 200m, new SeatGrid(8, 12)));
         _showing_table.AddShowing(new Showing(5, 4, 1, LATER, 200m, new SeatGrid(8, 12)));
 
