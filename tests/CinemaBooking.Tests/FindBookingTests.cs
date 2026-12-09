@@ -18,6 +18,8 @@ namespace CinemaBooking.Tests
         private const string NOT_YOURS = "no booking found with this reference";
         private const string BAD_REFERENCE = "bad input: reference must look like CB-ABC234";
         private const string FOUND = "booking CB-ABC234 | Jaws | 2099-01-05 18:00 | seats A1, A2 | Confirmed";
+        private const string GUEST_NOT_FOUND = "No booking found with this reference and email";
+        private const string GUEST_EMAIL_NEEDED = "Enter the email used for the booking";
 
         // far in the future, so these tests never go out of date
         private static readonly DateTime LATER = new DateTime(2099, 1, 5, 18, 0, 0);

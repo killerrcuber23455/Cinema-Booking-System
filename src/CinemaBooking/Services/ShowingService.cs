@@ -88,5 +88,11 @@ namespace CinemaBooking.Services
             if (showing == null) return 0;
             return showing.FilmId;
         }
+
+        // one showing from the table, null if there is none
+        public Showing? FindShowing(int showing_id)
+        {
+            return _showing_table.FindShowing(showing_id);
+        }
     }
 }

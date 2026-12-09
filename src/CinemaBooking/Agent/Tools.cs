@@ -5,8 +5,11 @@ using CinemaBooking.Models;
 using CinemaBooking.Services;
 using System;
 using System.Globalization;
+using System.Reflection;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
+using System.Security.Policy;
+using static System.Net.Mime.MediaTypeNames;
 
 namespace CinemaBooking.Agent
 {
@@ -27,6 +30,9 @@ namespace CinemaBooking.Agent
         private const string BAD_SHOWING_ID = "bad input: showing_id must be a number";
         private const string PREPARE_BOOKING = "prepare_booking";
         private const string BAD_SEATS = "bad input: seat_codes must list seats such as A1,A2";
+        private const string FIND_BOOKING = "find_booking";
+        private const string BAD_REFERENCE = "bad input: reference must look like CB-ABC234";
+        private const string NO_BOOKING_TEXT = "no booking found with this reference";
 
         // the shape every arm has, false means the input was bad
         private delegate bool ArmHandler(AgentInput[] inputs, AgentSession session, out string result, out string audit_note);
@@ -37,6 +43,7 @@ namespace CinemaBooking.Agent
         private readonly IUserRepository _user_repository;
         private readonly ShowingService _showing_service;
         private readonly BookingService _booking_service;
+        private readonly IDatabase _database;
 
         public Tools(FilmService film_service, ShowingService showing_service, BookingService booking_service, IDatabase database, IUserRepository user_repository)
         {
@@ -44,12 +51,14 @@ namespace CinemaBooking.Agent
             _showing_service = showing_service;
             _user_repository = user_repository;
             _booking_service = booking_service;
+            _database = database;
 
             Role[] everyone = { Role.Guest, Role.Customer, Role.Staff, Role.Admin };
             _arms.Add(SEARCH_FILMS, everyone, SearchFilms);
             _arms.Add(LIST_SHOWINGS, everyone, ListShowings);
             _arms.Add(CHECK_FREE_SEATS, everyone, CheckFreeSeats);
             _arms.Add(PREPARE_BOOKING, everyone, PrepareBooking);
+            _arms.Add(FIND_BOOKING, everyone, FindBooking);
         }
 
         // set by prepare_booking so the person can check it and confirm
@@ -288,6 +297,83 @@ namespace CinemaBooking.Agent
                 + " | discount Rs " + priced.DiscountAmount.ToString("0.00", CultureInfo.InvariantCulture)
                 + " | points earned " + priced.PointsEarned;
             audit_note = seat_codes.Length + " seats";
+            return true;
+        }
+
+        // read only: it looks a booking up and never changes one
+        private bool FindBooking(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            string reference = ReadInput(inputs, "reference").ToUpperInvariant();
+            if (!IsReferenceShape(reference))
+            {
+                result = BAD_REFERENCE;
+                audit_note = "";
+                return false;
+            }
+
+            Booking? booking;
+            string not_found_text = NO_BOOKING_TEXT;
+            if (session.Role == Role.Guest)
+            {
+                // same lookup as the website: the email must match, a member booking is never found
+                booking = BookingLookup.Find(_database, reference, ReadInput(inputs, "email"), out not_found_text);
+            }
+            else
+            {
+                booking = _database.FindBooking(reference);
+                // a customer only sees their own bookings, staff and admin see any
+                if (booking != null && session.Role == Role.Customer && (!session.MemberId.HasValue || booking.MemberId != session.MemberId))
+                {
+                    booking = null;
+                }
+            }
+
+            // a booking that is missing and one that is not theirs give the same text
+            if (booking == null)
+            {
+                result = not_found_text;
+                audit_note = not_found_text == BookingLookup.EMAIL_TEXT ? "email needed" : "not found";
+                return true;
+            }
+
+            result = DescribeBooking(booking);
+            audit_note = booking.Reference;
+            return true;
+        }
+
+        // reference, film, time, seats and status. never the email, phone or name
+        private string DescribeBooking(Booking booking)
+        {
+            string showing_text = "showing no longer listed";
+            Showing? showing = _showing_service.FindShowing(booking.ShowingId)
+                ?? _database.FindShowingForDisplay(booking.ShowingId);
+
+            if (showing != null)
+            {
+                Film? film = _film_service.FindById(showing.FilmId);
+                string title = film == null ? "film no longer listed" : film.Title;
+                showing_text = title + " | " + showing.StartsAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+            }
+
+            return "booking " + booking.Reference + " | " + showing_text + " | seats " 
+                + string.Join(", ", booking.Seats) + " | " + booking.Status;
+        }
+
+        // CB- and then letters or digits, so the ai cannot send free text into the lookup
+        private static bool IsReferenceShape(string reference)
+        {
+            if (!reference.StartsWith("CB-", StringComparison.Ordinal) || reference.Length < 4 || reference.Length > 16)
+            {
+                return false;
+            }
+
+            for (int position = 3; position < reference.Length; position++)
+            {
+                char letter = reference[position];
+                bool is_capital = letter >= 'A' && letter <= 'Z';
+                bool is_digit = letter >= '0' && letter <= '9';
+                if (!is_capital && !is_digit) return false;
+            }
             return true;
         }
 

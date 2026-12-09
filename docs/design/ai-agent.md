@@ -28,6 +28,7 @@ The agent always runs with the signed-in user's role and member id. It never get
 
 `prepare_booking` checks the showing and the seats and prices them with the same rule as `BookSeats`, but saves nothing and takes no seats. The member id comes from the signed-in session, never from the AI. `PrepareBooking` leaves the film title empty and `Tools` adds it, as `BookingService` has no film list. It also applies the age rule of card 507 (`AgeRule.CanBook`): a member's age comes from the account, a guest's from the date of birth the website puts in the session, never from the AI, and with no date of birth only all-ages films are offered.
 
+`find_booking` only reads, and all four roles may use it. A guest needs the reference and the matching email and goes through `BookingLookup`, the same code as the website. A customer only gets their own bookings. Staff and Admin get any. Inside each role a missing booking, a wrong email and someone else's booking give the same not-found text, so the answer cannot be used to find out which references are real. The result has the reference, film, time, seats and status, never an email, phone or name, and the audit row holds only the reference.
 
 Proposal fields (D): showing_id, film title, start time, seat codes, total price after the tier discount, discount amount, points earned, points to use (always 0 until card 330). The agent never works out a price itself.
  
