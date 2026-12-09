@@ -726,7 +726,7 @@ namespace CinemaBooking.Tests
             string[] seats = { "A1", "A2", "A3" };
 
             Assert.IsTrue(service.PrepareBooking(Role.Customer, member_id, 2, seats, out BookingProposal? proposal, out _));
-            Assert.IsTrue(service.BookSeats(Role.Customer, member_id, "", "", "", 2, seats, 0, out Booking? booking, out _));
+            Assert.IsTrue(service.BookSeats(Role.Customer, member_id, "", "", "", 2, seats, 0, null, out Booking? booking, out _));
 
             Assert.AreEqual(booking!.Total, proposal!.TotalPrice);
             Assert.AreEqual(booking.PointsEarned, proposal.PointsEarned);
@@ -741,7 +741,7 @@ namespace CinemaBooking.Tests
 
             Assert.IsTrue(service.PrepareBooking(Role.Guest, null, 2, seats, out BookingProposal? proposal, out _));
             Assert.IsTrue(service.BookSeats(Role.Guest, null, "Ann Lee", "ann@example.com", "57123456",
-                2, seats, 0, out Booking? booking, out _));
+                2, seats, 0, null, out Booking? booking, out _));
 
             Assert.AreEqual(booking!.Total, proposal!.TotalPrice);
             Assert.AreEqual(0, proposal.PointsEarned);

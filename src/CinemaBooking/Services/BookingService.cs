@@ -205,9 +205,16 @@ namespace CinemaBooking.Services
             return true;
         }
 
-        //prices a booking for the user to confirm, saves nothing
+        //no date of birth given: a guest then only gets all-ages films, a member still uses the account
         public bool PrepareBooking(Role role, int? member_id, int showing_id, string[] seat_codes,
             out BookingProposal? proposal, out string error_message)
+        {
+            return PrepareBooking(role, member_id, showing_id, seat_codes, null, out proposal, out error_message);
+        }
+
+        //prices a booking for the user to confirm, saves nothing
+        public bool PrepareBooking(Role role, int? member_id, int showing_id, string[] seat_codes,
+            DateTime? guest_date_of_birth, out BookingProposal? proposal, out string error_message)
         {
             proposal = null;
 
@@ -255,6 +262,7 @@ namespace CinemaBooking.Services
             }
 
             Tier tier = Tier.Standard;
+            DateTime? date_of_birth = guest_date_of_birth;
             if (member_id.HasValue)
             {
                 Member? member = FindMember(member_id.Value);
@@ -264,6 +272,19 @@ namespace CinemaBooking.Services
                     return false;
                 }
                 tier = member.Tier;
+                date_of_birth = member.DateOfBirth;
+            }
+
+            //card 507: the same rating and the same rule as BookSeats
+            int age_rating = _database.GetFilmAgeRating(showing.FilmId);
+            if (age_rating > 0 && !date_of_birth.HasValue)
+            {
+                error_message = "this film is rated " + age_rating + ", enter your date of birth on the sign-in page";
+                return false;
+            }
+            if (!AgeRule.CanBook(date_of_birth, age_rating, _now(), out error_message))
+            {
+                return false;
             }
 
             //same two helpers as BookSeats, so the price shown is the price charged

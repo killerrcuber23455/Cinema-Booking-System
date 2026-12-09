@@ -267,7 +267,7 @@ namespace CinemaBooking.Agent
             BookingProposal? priced;
             string error_message;
             if (!_booking_service.PrepareBooking(session.Role, session.MemberId, showing_id, seat_codes,
-                out priced, out error_message) || priced == null)
+                session.DateOfBirth, out priced, out error_message) || priced == null)
             {
                 result = error_message;
                 audit_note = "refused";
