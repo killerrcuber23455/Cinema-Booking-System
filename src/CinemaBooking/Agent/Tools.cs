@@ -5,11 +5,8 @@ using CinemaBooking.Models;
 using CinemaBooking.Services;
 using System;
 using System.Globalization;
-using System.Reflection;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
-using System.Security.Policy;
-using static System.Net.Mime.MediaTypeNames;
 
 namespace CinemaBooking.Agent
 {
