@@ -5,8 +5,6 @@ using CinemaBooking.Models;
 using CinemaBooking.Services;
 using System;
 using System.Globalization;
-using System.Security.AccessControl;
-using System.Security.Cryptography;
 
 namespace CinemaBooking.Agent
 {
