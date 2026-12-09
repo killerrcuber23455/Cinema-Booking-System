@@ -36,7 +36,7 @@ Server=localhost\SQLEXPRESS;Database=CinemaBooking;Trusted_Connection=True;Trust
 
 The example files use LocalDB (`(localdb)\MSSQLLocalDB`). Change it if you use Express.
 
-The Windows app file also has an `Ai` section (`ApiKey`, `Endpoint`, `Model`). The example values are fake. Put in your own if you want the AI helper to work.
+The AI agent reads its settings from the `Ai` section (`ApiKey`, `Endpoint`, `Model`) of `appsettings.json`, through `AppConfig.GetAiSettings`. The Windows app example file has this section, with fake values. If you run the agent on the website, put the same section in `src/CinemaBooking.Web/appsettings.json`. Use your own free key (the default provider is Groq) and never commit it.
 ## Create the database
 
 Make an empty database, then run the script on it:
@@ -68,7 +68,7 @@ The Windows app is frozen. It uses the same services and the same database as th
 
 ## How to use it
 
-The website is growing step by step. At the moment it shows the film list, and more pages are being added. These are the rules of the system (they live in the services, so the website and the Windows app follow the same ones):
+The website is growing step by step. It has the film list, film details, a seat map, booking (guest and member) and ticket pages. The my bookings, account and admin pages are being added this week. These are the rules of the system (they live in the services, so the website and the Windows app follow the same ones):
 
 - Roles: guest, customer, staff and admin. A guest can browse, book and cancel. A customer has an account with bookings and points. Staff and admin manage films, showings and screens. Only an admin can create staff accounts and change roles.
 - Sign up needs a name, an email, a phone number, a password of at least 8 characters, and a date of birth.
@@ -111,7 +111,7 @@ The core data structures (hash table, seat grid, showing and member tables and s
 
 ## ADO.NET and EF Core
 
-The main data layer is ADO.NET (`Database.cs`), with parameterised SQL. A second data layer with EF Core is being built as its own project. It is meant to plug in behind the same `IDatabase` interface, so the services do not change.
+The main data layer is ADO.NET (`Database.cs`), with parameterised SQL. A second data layer with EF Core is being added inside `src/CinemaBooking/Data/Ef`. `DatabaseFactory` chooses ADO.NET or EF Core from one setting. Both sit behind the same `IDatabase` interface, so the services do not change.
 
 ## Branches
 
