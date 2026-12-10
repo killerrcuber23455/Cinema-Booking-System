@@ -153,7 +153,7 @@ namespace CinemaBooking.Tests
 
                 Assert.AreEqual(4, answer.GetProperty("films").GetArrayLength(), "locked films are still shown, greyed out");
                 JsonElement locked = FilmCalled(answer, "Silent Orbit");
-                Assert.AreEqual("this film is rated 15, you must be 15 or older to book it", locked.GetProperty("lockMessage").GetString());
+                Assert.AreEqual("This film is rated 15, you must be 15 or older to book it", locked.GetProperty("lockMessage").GetString());
                 Assert.AreEqual("", FilmCalled(answer, "Iron Harbour").GetProperty("lockMessage").GetString(), "an open film has no message");
             }
         }

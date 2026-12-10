@@ -74,7 +74,7 @@ namespace CinemaBooking.Web.Controllers
         // the same words as the age rule of card 507
         public static string LockMessageFor(int age_rating)
         {
-            return "this film is rated " + age_rating + ", you must be " + age_rating + " or older to book it";
+            return "This film is rated " + age_rating + ", you must be " + age_rating + " or older to book it";
         }
 
         // the age from the date in the address, or null if it is missing, not a date, or after today

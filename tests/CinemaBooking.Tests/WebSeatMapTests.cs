@@ -179,7 +179,7 @@ namespace CinemaBooking.Tests
                 JsonElement answer = await GetSeats(client, "/api/showings/20/seats?birth=" + BornYearsAgo(13));
 
                 Assert.IsFalse(answer.GetProperty("canBook").GetBoolean());
-                Assert.AreEqual("this film is rated 15, you must be 15 or older to book it", answer.GetProperty("lockMessage").GetString());
+                Assert.AreEqual("This film is rated 15, you must be 15 or older to book it", answer.GetProperty("lockMessage").GetString());
                 Assert.AreEqual(0, answer.GetProperty("rows").GetInt32(), "a locked showing sends no seat map");
             }
         }

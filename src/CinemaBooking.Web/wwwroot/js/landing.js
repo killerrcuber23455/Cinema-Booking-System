@@ -15,6 +15,16 @@ const SIGN_UP_BOXES = {
 // where people go after the landing page
 const AFTER_SIGN_IN = "/films.html";
 
+// pages that may ask to be sent back to after signing in (?next=). only these, so a link from
+// another site cannot send someone to a page of its choosing after they sign in
+const RETURN_PAGES = ["/details.html"];
+
+// the page to open after signing in: the booking they were making, or what's on
+function afterSignIn() {
+    const next = new URLSearchParams(window.location.search).get("next");
+    return RETURN_PAGES.indexOf(next) !== -1 ? next : AFTER_SIGN_IN;
+}
+
 // the guest's date of birth is kept only in this browser tab, until it is closed
 const GUEST_DOB_KEY = "guest_date_of_birth";
 
@@ -111,7 +121,7 @@ async function submitSignIn(event) {
     showBoxMessages(SIGN_IN_BOXES, result.answer.boxes);
 
     if (result.ok) {
-        window.location.href = AFTER_SIGN_IN;
+        window.location.href = afterSignIn();
     } else if (result.answer.message) {
         showFormMessage("signin-message", result.answer.message);
     }
@@ -125,14 +135,15 @@ async function submitSignUp(event) {
     showBoxMessages(SIGN_UP_BOXES, result.answer.boxes);
 
     if (result.ok) {
-        window.location.href = AFTER_SIGN_IN;
+        window.location.href = afterSignIn();
     } else if (result.answer.message) {
         showFormMessage("signup-message", result.answer.message);
     }
 }
 
 // the guest's age is checked again by the booking service when they book (card 507), this is only to grey out films
-function submitGuest(event) {
+// a guest is nobody signed in, so any account still signed in on this browser is signed out first
+async function submitGuest(event) {
     event.preventDefault();
 
     const date_of_birth = document.getElementById("guest-dob").value;
@@ -145,6 +156,11 @@ function submitGuest(event) {
         sessionStorage.setItem(GUEST_DOB_KEY, date_of_birth);
     } catch (error) {
         // a browser that blocks storage still lets the guest in, the server checks the age at booking
+    }
+    try {
+        await fetch("/api/account/signout", { method: "POST" });
+    } catch (error) {
+        // the server could not be reached, the films page will show the same
     }
     window.location.href = AFTER_SIGN_IN;
 }
