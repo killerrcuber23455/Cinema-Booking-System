@@ -20,6 +20,7 @@ The agent always runs with the signed-in user's role and member id. It never get
 | check_free_seats | showing_id | free seat codes (A1 to H12) | ShowingService.GetFreeSeats (new, 373). Reads the seat grid in the ShowingTable, the one source of truth (D) | all four |
 | prepare_booking | showing_id, seat codes only (no personal details) | proposal (below). Nothing is saved | BookingService.PrepareBooking (new small method, 373). Same price rule as BookSeats, so proposal and real booking always match (D) | all four |
 | find_booking | reference; email (Guest only) | booking summary (reference, film, time, seats, status, no email or phone) or "not found" (same text for a wrong email) | Guest: BookingLookup.Find(database, reference, email), which only finds guest bookings and needs the matching email. Customer: IDatabase.GetBookingsForMember(member_id), keep the one with that reference. Staff, Admin: IDatabase.FindBooking(reference) after the role check in Tools. No new method needed | Guest: matching email. Customer: own bookings only. Staff, Admin: any booking |
+| suggest_seats | showing_id; seat_count (1 to 6) | up to three lines, seat codes first, e.g. `D6, D7 \| together, with space, better spot`, or "no seats together". Wrong input or a showing that does not exist gives "bad input" | SeatGrid.FindTogether, FindWithSpace and MiddleScore (511). Only reads the seat grid, nothing is saved (D) | all four |
  
 `list_showings` only returns showings that have not started: the agent is there to help someone book, and `BookingService` refuses a started showing, so offering one would only lead to a failed step.
 
@@ -30,9 +31,15 @@ The agent always runs with the signed-in user's role and member id. It never get
 
 `find_booking` only reads, and all four roles may use it. A guest needs the reference and the matching email and goes through `BookingLookup`, the same code as the website. A customer only gets their own bookings. Staff and Admin get any. Inside each role a missing booking, a wrong email and someone else's booking give the same not-found text, so the answer cannot be used to find out which references are real. The result has the reference, film, time, seats and status, never an email, phone or name, and the audit row holds only the reference.
 
+`suggest_seats` only reads, and all four roles may use it. It takes the blocks from `FindTogether`, ranks them by the total `MiddleScore` of their seats and gives up to three lines. Every line says "together", a block that also has a free seat on both sides says "with space", and only the first line says "better spot". It never suggests a taken seat and saves nothing, and the person books through `prepare_booking` as before. Seat count outside 1 to 6, a bad number or a showing that does not exist gives "bad input", and a showing that has started is refused like in `check_free_seats`.
+
 Proposal fields (D): showing_id, film title, start time, seat codes, total price after the tier discount, discount amount, points earned, points to use (always 0 until card 330). The agent never works out a price itself.
  
 Guest details: name, email and phone are never inputs of an arm. Divyesh's Confirm window asks the guest for them in its own boxes (one message per box, not through the chat) and passes them to BookSeats. Known limit: an email the user types into the chat for find_booking goes to the provider (Groq).
+
+### Seat finding (card 511)
+
+The aisles are after seat 3 and three seats before the end of the row (after seat 9 on a 12-seat row), the same as the website (seats.js). SeatGrid.SameAisleBlock is the one place for this rule, so FindTogether, FindWithSpace and the agent agree with the screen. The AI is bad at counting seats, so our code finds the blocks and ranks them with MiddleScore (best seats are 6 and 7 in rows D and E), and the AI only talks about them.
  
 ## 3. Flow (this is the think, act, observe loop from Week 12)
  

@@ -19,7 +19,7 @@ namespace CinemaBooking.Tests
         private static readonly DateTime LATER = new DateTime(2099, 1, 5, 18, 0, 0);
 
         private static readonly string[] ARMS =
-            { "search_films", "list_showings", "check_free_seats", "prepare_booking", "find_booking" };
+            { "search_films", "list_showings", "check_free_seats", "prepare_booking", "find_booking", "suggest_seats" };
 
         private static readonly Role[] ROLES = { Role.Guest, Role.Customer, Role.Staff, Role.Admin };
 
