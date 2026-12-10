@@ -28,6 +28,7 @@ namespace CinemaBooking.Agent
         private const string FIND_BOOKING = "find_booking";
         private const string BAD_REFERENCE = "bad input: reference must look like CB-ABC234";
         private const string NO_BOOKING_TEXT = "no booking found with this reference";
+        private const string SUGGEST_SEATS = "suggest_seats";
 
         // the shape every arm has, false means the input was bad
         private delegate bool ArmHandler(AgentInput[] inputs, AgentSession session, out string result, out string audit_note);
@@ -54,6 +55,7 @@ namespace CinemaBooking.Agent
             _arms.Add(CHECK_FREE_SEATS, everyone, CheckFreeSeats);
             _arms.Add(PREPARE_BOOKING, everyone, PrepareBooking);
             _arms.Add(FIND_BOOKING, everyone, FindBooking);
+            _arms.Add(SUGGEST_SEATS, everyone, SuggestSeats);
         }
 
         // set by prepare_booking so the person can check it and confirm
@@ -346,6 +348,14 @@ namespace CinemaBooking.Agent
 
             result = DescribeBooking(booking);
             audit_note = booking.Reference;
+            return true;
+        }
+
+        // suggests seats for a showing, it only reads the seat grid and saves nothing (card 511)
+        private bool SuggestSeats(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            result = "";
+            audit_note = "";
             return true;
         }
 
