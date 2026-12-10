@@ -55,6 +55,11 @@ public class ChainListRemoveTests
 
         Assert.IsTrue(is_removed);
         CollectionAssert.AreEqual(new int[] { 3, 2 }, chain.ListAll());
+
+        // adding after removing the last node shows the chain is still joined up right
+        chain.Add(4);
+        Assert.AreEqual(3, chain.Count);
+        CollectionAssert.AreEqual(new int[] { 4, 3, 2 }, chain.ListAll());
     }
 
     // COV-04: nothing matches, so nothing changes

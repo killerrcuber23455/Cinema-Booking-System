@@ -11,7 +11,9 @@ namespace CinemaBooking.Tests;
 [TestClass]
 public class ScreenServiceOrderTests
 {
-    // COV-07: the hash table has 16 slots, so screens 17 and 33 go in the same slot as screen 1.
+    // COV-07: the hash table starts with 16 slots, so screens 17 and 33 go in the same slot as screen 1.
+    // if the starting size in HashTable changes, change 17 and 33 to 1 + the new size and 1 + twice the new size,
+    // or the screens come out in order and the sort has nothing to move.
     // they come out of the table as 1, 17, 33, 2, and the sort has to move screen 2 down past 33 and 17.
     [TestMethod]
     public void ListScreens_ScreensOutOfOrder_AreGivenBackLowestIdFirst()
