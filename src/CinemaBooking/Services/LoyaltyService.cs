@@ -1,6 +1,7 @@
 ﻿//loyalty number rules: points, tiers, discount, using points
-using System;
 using CinemaBooking.Models;
+using System;
+using System.Timers;
 
 namespace CinemaBooking.Services
 {
@@ -67,6 +68,23 @@ namespace CinemaBooking.Services
             if (lifetime_points >= GOLD_FROM_POINTS) return Tier.Gold;
             if (lifetime_points >= SILVER_FROM_POINTS) return Tier.Silver;
             return Tier.Standard;
+        }
+
+        //card 330: stubs so the tests can be written, the rules come in the green commit
+        public static decimal PointsDiscount(int points_to_use)
+        {
+            throw new NotImplementedException();
+        }
+
+        public static decimal ApplyPointsDiscount(decimal amount, int points_to_use)
+        {
+            throw new NotImplementedException();
+        }
+
+        public static bool IsPointsUseValid(int points_to_use, int balance, decimal amount_after_tier,
+            out string error_message)
+        {
+            throw new NotImplementedException();
         }
     }
 }
