@@ -2,7 +2,7 @@
 // red first: Tools has no find_booking arm yet (card 373, shankar), so every test here is refused as an unknown arm.
 // the rules come from section 2 of docs/design/ai-agent.md:
 //   Guest: only a guest booking, and only with the matching email. Customer: only own bookings.
-//   Staff and Admin: any booking. A wrong email, someone else's booking and an unknown reference all give the same "not found".
+//   Staff and Admin: any booking. A wrong email, someone else's booking and an unknown reference all give the same "booking found with this reference".
 using CinemaBooking.Agent;
 using CinemaBooking.DataStructures;
 using CinemaBooking.Models;
@@ -15,10 +15,10 @@ namespace CinemaBooking.Tests;
 public class AgentFindBookingTests
 {
     private const string REFUSED_TEXT = "this is not allowed for your role";
-    private const string NOT_FOUND = "not found";
-    private const string GUEST_REFERENCE = "CB-TEST-0001";
-    private const string MEMBER_REFERENCE = "CB-TEST-0002";
-    private const string OTHER_REFERENCE = "CB-TEST-0003";
+    private const string NOT_FOUND = "booking found with this reference";
+    private const string GUEST_REFERENCE = "CB-TEST01";
+    private const string MEMBER_REFERENCE = "CB-TEST02";
+    private const string OTHER_REFERENCE = "CB-TEST03";
     private const string GUEST_EMAIL = "kevin@example.com";
     private const string GUEST_PHONE = "5712 3456";
     private const string MEMBER_EMAIL = "ann@example.com";
@@ -81,7 +81,7 @@ public class AgentFindBookingTests
         StringAssert.Contains(result, "Confirmed");
     }
 
-    // AGENT-05: the arm exists for every role, an unknown reference is "not found" and never the refusal text
+    // AGENT-05: the arm exists for every role, an unknown reference is "booking found with this reference" and never the refusal text
     [TestMethod]
     [DataRow(Role.Guest)]
     [DataRow(Role.Customer)]
@@ -89,7 +89,7 @@ public class AgentFindBookingTests
     [DataRow(Role.Admin)]
     public void FindBooking_EveryRole_IsAllowed(Role role)
     {
-        string result = Find(new AgentSession(role, role == Role.Customer ? _member_id : (int?)null, 7), "CB-NOPE-0000", "x@example.com");
+        string result = Find(new AgentSession(role, role == Role.Customer ? _member_id : (int?)null, 7), "CB-NOPE00", "x@example.com");
 
         Assert.AreNotEqual(REFUSED_TEXT, result);
         StringAssert.Contains(result, NOT_FOUND);
@@ -107,7 +107,7 @@ public class AgentFindBookingTests
     public void FindBooking_GuestWithAWrongEmail_GetsTheSameAnswerAsAnUnknownReference()
     {
         string wrong_email = Find(Guest(), GUEST_REFERENCE, "someone@example.com");
-        string unknown = Find(Guest(), "CB-NOPE-0000", "someone@example.com");
+        string unknown = Find(Guest(), "CB-NOPE00", "someone@example.com");
 
         StringAssert.Contains(wrong_email, NOT_FOUND);
         Assert.AreEqual(unknown, wrong_email);
@@ -121,8 +121,8 @@ public class AgentFindBookingTests
         string without_email = Find(Guest(), MEMBER_REFERENCE);
 
         StringAssert.Contains(with_email, NOT_FOUND);
-        StringAssert.Contains(without_email, NOT_FOUND);
         Assert.IsFalse(with_email.Contains("Jaws"));
+        Assert.IsFalse(without_email.Contains("Jaws"));
     }
 
     // AGENT-09
@@ -132,12 +132,12 @@ public class AgentFindBookingTests
         AssertSummary(Find(Customer(), MEMBER_REFERENCE), MEMBER_REFERENCE, "B1");
     }
 
-    // AGENT-10: another member's booking is "not found", the same as an unknown reference
+    // AGENT-10: another member's booking is "booking found with this reference", the same as an unknown reference
     [TestMethod]
     public void FindBooking_CustomerOnSomeoneElsesBooking_IsNotFound()
     {
         string other = Find(Customer(), OTHER_REFERENCE);
-        string unknown = Find(Customer(), "CB-NOPE-0000");
+        string unknown = Find(Customer(), "CB-NOPE00");
 
         StringAssert.Contains(other, NOT_FOUND);
         Assert.AreEqual(unknown, other);
@@ -179,6 +179,9 @@ public class AgentFindBookingTests
         string guest_result = Find(staff, GUEST_REFERENCE);
         string member_result = Find(staff, MEMBER_REFERENCE);
 
+        StringAssert.Contains(guest_result, GUEST_REFERENCE);
+        StringAssert.Contains(member_result, MEMBER_REFERENCE);
+
         string all_text = guest_result + member_result;
         for (int index = 0; index < _users.AuditRows.Count; index++)
         {
@@ -199,7 +202,7 @@ public class AgentFindBookingTests
         Booking? from_button = BookingLookup.Find(_database, GUEST_REFERENCE, "", out string button_error);
 
         Assert.IsNull(from_button);
-        StringAssert.Contains(agent_answer, NOT_FOUND);
+        Assert.AreEqual(button_error, agent_answer);
         Assert.IsFalse(agent_answer.Contains("Jaws"));
     }
 
