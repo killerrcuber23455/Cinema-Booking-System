@@ -383,4 +383,61 @@ public class SeatGridFindTests
         Assert.AreEqual(-1, grid.MiddleScore("A0"));
         Assert.AreEqual(-1, grid.MiddleScore(""));
     }
+
+    // a 10-seat row has its second aisle after seat 7 (the website draws it at seats_per_row - 3)
+    [TestMethod]
+    public void SameAisleBlock_TenSeatRow_SecondAisleIsAfterSeatSeven()
+    {
+        SeatGrid grid = new SeatGrid(2, 10);
+
+        Assert.IsFalse(grid.SameAisleBlock(7, 8));
+        Assert.IsTrue(grid.SameAisleBlock(4, 7));
+        Assert.IsTrue(grid.SameAisleBlock(8, 10));
+        Assert.IsFalse(grid.SameAisleBlock(3, 4));
+    }
+
+    [TestMethod]
+    public void FindTogether_TenSeatRow_NeverGivesABlockWithBothSevenAndEight()
+    {
+        SeatGrid grid = new SeatGrid(2, 10);
+
+        string[][] blocks = grid.FindTogether(2);
+
+        Assert.IsGreaterThan(0, blocks.Length);
+
+        for (int block_index = 0; block_index < blocks.Length; block_index++)
+        {
+            bool has_seven = false;
+            bool has_eight = false;
+
+            for (int seat_index = 0; seat_index < blocks[block_index].Length; seat_index++)
+            {
+                int seat_number = int.Parse(blocks[block_index][seat_index].Substring(1));
+
+                if (seat_number == 7)
+                {
+                    has_seven = true;
+                }
+
+                if (seat_number == 8)
+                {
+                    has_eight = true;
+                }
+            }
+
+            Assert.IsFalse(has_seven && has_eight, "block " + block_index);
+        }
+    }
+
+    // seats 4 to 7 are the only block of four seats in a 10-seat row
+    [TestMethod]
+    public void FindTogether_TenSeatRow_FourSeatsFitOnlyInTheMiddleBlock()
+    {
+        SeatGrid grid = new SeatGrid(1, 10);
+
+        string[][] blocks = grid.FindTogether(4);
+
+        Assert.AreEqual(1, blocks.Length);
+        CollectionAssert.AreEqual(new string[] { "A4", "A5", "A6", "A7" }, blocks[0]);
+    }
 }
