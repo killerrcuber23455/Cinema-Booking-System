@@ -29,6 +29,12 @@ namespace CinemaBooking.Agent
         private const string BAD_REFERENCE = "bad input: reference must look like CB-ABC234";
         private const string NO_BOOKING_TEXT = "no booking found with this reference";
         private const string SUGGEST_SEATS = "suggest_seats";
+        private const string BAD_SEAT_COUNT = "bad input: seat_count must be a number from 1 to 6";
+        private const string NO_SUCH_SHOWING = "bad input: this showing does not exist";
+        private const string NO_SEATS_TOGETHER = "no seats together";
+        private const string SUGGEST_STARTED = "this showing has already started";
+        private const int MAX_SUGGEST_SEATS = 6;
+        private const int MAX_SUGGESTIONS = 3;
 
         // the shape every arm has, false means the input was bad
         private delegate bool ArmHandler(AgentInput[] inputs, AgentSession session, out string result, out string audit_note);
@@ -70,7 +76,8 @@ namespace CinemaBooking.Agent
                 new ArmInfo(LIST_SHOWINGS, "list the showings of a film that have not started", new string[] { "film_id" }),
                 new ArmInfo(CHECK_FREE_SEATS, "list the free seats of a showing", new string[] { "showing_id" }),
                 new ArmInfo(PREPARE_BOOKING, "price seats for a showing, nothing is saved until the person confirms", new string[] { "showing_id", "seat_codes" }),
-                new ArmInfo(FIND_BOOKING, "find a booking by its reference", new string[] { "reference", "email" })
+                new ArmInfo(FIND_BOOKING, "find a booking by its reference", new string[] { "reference", "email" }),
+                new ArmInfo(SUGGEST_SEATS, "suggests up to three blocks of seats for a showing, nothing is saved", new string[] { "showing_id", "seat_count" })
             };
         }
 
@@ -351,12 +358,115 @@ namespace CinemaBooking.Agent
             return true;
         }
 
-        // suggests seats for a showing, it only reads the seat grid and saves nothing (card 511)
+        // suggests up to 3 blocks of seats for a showing, it only reads the seat grid and saves nothing (card 511)
         private bool SuggestSeats(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
         {
             result = "";
             audit_note = "";
+
+            if (!int.TryParse(ReadInput(inputs, "showing_id"), out int showing_id) || showing_id <= 0)
+            {
+                result = BAD_SHOWING_ID;
+                return false;
+            }
+
+            if (!int.TryParse(ReadInput(inputs, "seat_count"), out int seat_count) || seat_count < 1 || seat_count > MAX_SUGGEST_SEATS)
+            {
+                result = BAD_SEAT_COUNT;
+                return false;
+            }
+
+            Showing? showing = _showing_service.FindShowing(showing_id);
+
+            if (showing == null)
+            {
+                result = NO_SUCH_SHOWING;
+                return false;
+            }
+
+            if (_showing_service.HasStarted(showing_id))
+            {
+                result = SUGGEST_STARTED;
+                audit_note = "already started";
+                return true;
+            }
+
+            string[][] together = showing.SeatGrid.FindTogether(seat_count);
+            string[][] with_space = showing.SeatGrid.FindWithSpace(seat_count);
+
+            if (together.Length == 0)
+            {
+                result = NO_SEATS_TOGETHER;
+                audit_note = "0 suggestions";
+                return true;
+            }
+
+            int[] scores = new int[together.Length];
+            bool[] used = new bool[together.Length];
+
+            for (int block_index = 0; block_index < together.Length; block_index++)
+            {
+                for (int seat_index = 0; seat_index < together[block_index].Length; seat_index++)
+                {
+                    scores[block_index] += showing.SeatGrid.MiddleScore(together[block_index][seat_index]);
+                }
+            }
+
+            int suggestion_count = together.Length < MAX_SUGGESTIONS ? together.Length : MAX_SUGGESTIONS;
+
+            for (int line_number = 0; line_number < suggestion_count; line_number++)
+            {
+                // best unused block, the block found first wins a tie
+                int best = -1;
+
+                for (int block_index = 0; block_index < together.Length; block_index++)
+                {
+                    if (!used[block_index] && (best == -1 || scores[block_index] > scores[best]))
+                    {
+                        best = block_index;
+                    }
+                }
+
+                used[best] = true;
+
+                string line = "";
+
+                for (int seat_index = 0; seat_index < together[best].Length; seat_index++)
+                {
+                    line = line + (seat_index == 0 ? "" : ", ") + together[best][seat_index];
+                }
+
+                line = line + " | together";
+
+                if (IsInBlockList(with_space, together[best][0]))
+                {
+                    line = line + ", with space";
+                }
+
+                if (line_number == 0)
+                {
+                    line = line + ", better spot";
+                }
+
+                result = result + (line_number == 0 ? "" : "\n") + line;
+            }
+
+            audit_note = suggestion_count + " suggestions";
             return true;
+        }
+
+        // blocks of the same size are told apart by their first seat
+        private static bool IsInBlockList(string[][] blocks, string first_seat)
+        {
+            for (int index = 0; index < blocks.Length; index++)
+            {
+                if (blocks[index][0] == first_seat)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // reference, film, time, seats and status. never the email, phone or name
