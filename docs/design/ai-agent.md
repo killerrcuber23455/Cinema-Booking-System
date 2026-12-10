@@ -40,32 +40,35 @@ Guest details: name, email and phone are never inputs of an arm. Divyesh's Confi
 run_agent(user_text, session, cancel_token)    // session has role and member_id
     memory.Add("user", user_text)
     steps = 0
-    start timer
+    start timer                                // one timer for the whole request
     work_list = empty                          // tool results live here, not in memory
-    while steps < MAX_STEPS and timer < TOTAL_TIMEOUT_SECONDS
+    while steps < MAX_STEPS
         if cancel_token is cancelled
             audit("agent_cancelled")
             return message "stopped"
-        reply = ai_client.AskAsync(memory.ListAll() + work_list, arm_list)
+        if timer >= TOTAL_TIMEOUT_SECONDS
+            audit("agent_timeout")
+            return message "this took longer than TOTAL_TIMEOUT_SECONDS seconds, please try again"
+        reply = ai_client.AskAsync(memory.ListAll() + work_list, tools.ListArms(), cancel_token)
         if reply is a failure
-            audit("agent_api_failed")
+            if cancel_token is cancelled
+                audit("agent_cancelled")
+                return message "stopped"
+            if timer >= TOTAL_TIMEOUT_SECONDS
+                audit("agent_timeout")
+                return message "this took longer than TOTAL_TIMEOUT_SECONDS seconds, please try again"
+            audit("agent_api_failed")          // also when one call took more than API_TIMEOUT_SECONDS
             return reply.error_message         // clear message, the app keeps working
         if reply is plain text
             memory.Add("assistant", reply.text)
             return reply.text
         steps = steps + 1
-        if not arm_allowed(session.role, reply.arm_name)
-            result = "this is not allowed for your role"
-            audit("agent_denied", arm_name)
-        else if inputs are bad (TryParse, empty, unknown arm)
-            result = "bad input: " + reason
-            audit("agent_bad_input", arm_name)
-        else
-            result = Tools.Run(reply.arm_name, reply.inputs, session)    // calls a service
-            audit("agent_done", arm_name + " " + short result)
-        if arm_name is prepare_booking and result is a proposal
+        result = Tools.Run(reply.arm_name, reply.inputs, session)    // Tools checks the role and the inputs, calls a service
+                                                                      // and writes the audit row (agent_done, agent_denied or agent_bad_input)
+        if Tools made a proposal (prepare_booking)
             return proposal to the window      // loop stops here
         add result to work_list
+    audit("agent_max_steps")
     return message "I could not finish in MAX_STEPS steps, please use the screens"
  
 window (Divyesh) shows the proposal with Confirm and Cancel

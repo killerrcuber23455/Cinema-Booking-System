@@ -62,7 +62,14 @@ namespace CinemaBooking.Agent
         // the arms as the ai is told about them (card 410)
         public ArmInfo[] ListArms()
         {
-            throw new NotImplementedException();
+            return new ArmInfo[]
+            {
+                new ArmInfo(SEARCH_FILMS, "find films by title or genre", new string[] { "title", "genre" }),
+                new ArmInfo(LIST_SHOWINGS, "list the showings of a film that have not started", new string[] { "film_id" }),
+                new ArmInfo(CHECK_FREE_SEATS, "list the free seats of a showing", new string[] { "showing_id" }),
+                new ArmInfo(PREPARE_BOOKING, "price seats for a showing, nothing is saved until the person confirms", new string[] { "showing_id", "seat_codes" }),
+                new ArmInfo(FIND_BOOKING, "find a booking by its reference", new string[] { "reference", "email" })
+            };
         }
 
         public string Run(string arm_name, AgentInput[] inputs, AgentSession session)

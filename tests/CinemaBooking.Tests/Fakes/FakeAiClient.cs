@@ -38,6 +38,7 @@ namespace CinemaBooking.Tests.Fakes
         {
             CallCount++;
             LastMessages = messages;
+            LastArms = arms;
 
             if (cancel_token.IsCancellationRequested)
             {
