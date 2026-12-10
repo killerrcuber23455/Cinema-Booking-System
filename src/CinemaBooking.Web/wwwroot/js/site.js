@@ -72,11 +72,9 @@ function drawHeader(current, user) {
     const nav = makeElement("nav", "top-nav");
     nav.setAttribute("aria-label", "Main");
 
-    // my bookings is only for someone signed in, a guest has no list of bookings
+    // a signed in member has a list of bookings, a guest can still find one with its reference (card 452)
     const links = [["films", "/films.html", "What's on"]];
-    if (user) {
-        links.push(["bookings", "/bookings.html", "My bookings"]);
-    }
+    links.push(["bookings", "/bookings.html", user ? "My bookings" : "Find a booking"]);
     for (const [key, href, label] of links) {
         const link = makeElement("a", "", label);
         link.href = href;
