@@ -47,8 +47,14 @@ namespace CinemaBooking.Agent
             get { return _arm_inputs; }
         }
 
+        // the id the AI gave the call, empty if it gave none (card 529)
+        public string ArmCallId
+        {
+            get { return ""; }
+        }
+
         // the ai wants this arm run with these inputs
-        public static AiReply ArmCall(string arm_name, AgentInput[] arm_inputs)
+        public static AiReply ArmCall(string arm_name, AgentInput[] arm_inputs, string call_id = "")
         {
             AiReply reply = new AiReply(true, "", "");
             reply._is_arm_call = true;

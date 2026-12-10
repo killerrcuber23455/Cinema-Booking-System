@@ -300,5 +300,40 @@ namespace CinemaBooking.Tests
             Assert.AreEqual(1, ai.CallCount);
             Assert.AreEqual(1, _user_repository.AuditRows.Count);
         }
+
+        // the next request must carry the call and its result with the same id (card 529)
+        [TestMethod]
+        public async Task RunAsync_ArmThenAnswer_SendsTheCallAndItsResultWithTheSameId()
+        {
+            AiReply call = AiReply.ArmCall("search_films", new AgentInput[] { new AgentInput("genre", "Action") }, "call_7");
+            FakeAiClient ai = new FakeAiClient(call, AiReply.Ok("Heat is an action film"));
+            AgentLoop loop = MakeLoop(ai);
+
+            await loop.RunAsync("find action films tonight", GuestSession(), CancellationToken.None);
+
+            AgentMessage? sent_call = null;
+            AgentMessage? sent_result = null;
+
+            for (int index = 0; index < ai.LastMessages.Length; index++)
+            {
+                AgentMessage message = ai.LastMessages[index];
+
+                if (message.Role == "assistant" && message.ToolCallId == "call_7")
+                {
+                    sent_call = message;
+                }
+
+                if (message.Role == "tool" && message.ToolCallId == "call_7")
+                {
+                    sent_result = message;
+                }
+            }
+
+            Assert.IsNotNull(sent_call);
+            Assert.AreEqual("search_films", sent_call.ToolName);
+            Assert.Contains("Action", sent_call.ToolArguments);
+            Assert.IsNotNull(sent_result);
+            Assert.Contains("Heat", sent_result.Text);
+        }
     }
 }
