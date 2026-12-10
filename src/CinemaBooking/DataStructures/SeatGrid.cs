@@ -181,28 +181,145 @@ namespace CinemaBooking.DataStructures
             return result;
         }
 
-        // the aisles are after seat 3 and after seat 9, only on a row of more than 6 seats (card 511)
+        // more than 6 seats in a row means the aisles are drawn, as on the website (card 511)
+        private const int MIN_SEATS_FOR_AISLES = 7;
+        private const int FIRST_AISLE_AFTER = 3;
+        private const int SECOND_AISLE_AFTER = 9;
+
+        // 0 is the left block (seats 1 to 3), 1 the middle (4 to 9), 2 the right (10 to 12).
+        // a row of 6 seats or less has no aisle, so every seat is in block 0.
+        private int AisleBlockOf(int seat_number)
+        {
+            if (_seats_per_row < MIN_SEATS_FOR_AISLES)
+            {
+                return 0;
+            }
+
+            if (seat_number <= FIRST_AISLE_AFTER)
+            {
+                return 0;
+            }
+
+            if (seat_number <= SECOND_AISLE_AFTER)
+            {
+                return 1;
+            }
+
+            return 2;
+        }
+
+        // true when no aisle lies between the two seat numbers (1 based).
+        // this is the one place for the aisle rule, FindTogether and FindWithSpace both use it.
         public bool SameAisleBlock(int seat_a, int seat_b)
         {
-            return false;
+            return AisleBlockOf(seat_a) == AisleBlockOf(seat_b);
         }
 
         // every block of count free seats side by side in one row, never across an aisle
         public string[][] FindTogether(int count)
         {
-            return new string[0][];
+            return FindBlocks(count, false);
         }
 
-        // the same blocks, but the seat before and the seat after each block must be free too
+        // the same blocks, but the seat before and the seat after the block must be free too,
+        // so a block at the end of a row is not offered
         public string[][] FindWithSpace(int count)
         {
-            return new string[0][];
+            return FindBlocks(count, true);
         }
 
-        // higher means closer to the middle of the room, -1 for a bad seat code
+        // goes through the rows from A, and through each row from seat 1, so the order is always the same
+        private string[][] FindBlocks(int count, bool need_space)
+        {
+            if (count < 1 || count > _seats_per_row)
+            {
+                return new string[0][];
+            }
+
+            // a row holds at most one block for every seat, the real ones are copied to a smaller array at the end
+            string[][] found = new string[_rows * _seats_per_row][];
+            int found_count = 0;
+
+            for (int row = 0; row < _rows; row++)
+            {
+                for (int first = 0; first + count <= _seats_per_row; first++)
+                {
+                    if (BlockFits(row, first, count, need_space))
+                    {
+                        found[found_count] = BuildBlock(row, first, count);
+                        found_count++;
+                    }
+                }
+            }
+
+            string[][] result = new string[found_count][];
+
+            for (int index = 0; index < found_count; index++)
+            {
+                result[index] = found[index];
+            }
+
+            return result;
+        }
+
+        // first is the 0 based index of the first seat of the block
+        private bool BlockFits(int row, int first, int count, bool need_space)
+        {
+            if (!SameAisleBlock(first + 1, first + count))
+            {
+                return false;
+            }
+
+            for (int index = first; index < first + count; index++)
+            {
+                if (_taken[row, index])
+                {
+                    return false;
+                }
+            }
+
+            if (!need_space)
+            {
+                return true;
+            }
+
+            // the end of a row has no seat on one side
+            if (first == 0 || first + count >= _seats_per_row)
+            {
+                return false;
+            }
+
+            return !_taken[row, first - 1] && !_taken[row, first + count];
+        }
+
+        private static string[] BuildBlock(int row, int first, int count)
+        {
+            string[] block = new string[count];
+
+            for (int index = 0; index < count; index++)
+            {
+                block[index] = ((char)('A' + row)).ToString() + (first + index + 1);
+            }
+
+            return block;
+        }
+
+        // higher means closer to the middle of the room, -1 for a bad seat code.
+        // the distances are doubled, so the middle of an even number of rows or seats is a whole number.
         public int MiddleScore(string seat_code)
         {
-            return 0;
+            int row_index;
+            int seat_index;
+
+            if (!TryGetPosition(seat_code, out row_index, out seat_index))
+            {
+                return -1;
+            }
+
+            int row_distance = Math.Abs(2 * row_index - (_rows - 1));
+            int seat_distance = Math.Abs(2 * seat_index - (_seats_per_row - 1));
+
+            return (_rows - 1) + (_seats_per_row - 1) - row_distance - seat_distance;
         }
     }
 }

@@ -33,6 +33,10 @@ The agent always runs with the signed-in user's role and member id. It never get
 Proposal fields (D): showing_id, film title, start time, seat codes, total price after the tier discount, discount amount, points earned, points to use (always 0 until card 330). The agent never works out a price itself.
  
 Guest details: name, email and phone are never inputs of an arm. Divyesh's Confirm window asks the guest for them in its own boxes (one message per box, not through the chat) and passes them to BookSeats. Known limit: an email the user types into the chat for find_booking goes to the provider (Groq).
+
+### Seat finding (card 511)
+
+The aisles are after seat 3 and after seat 9, only on a row of more than 6 seats, the same as the website (seats.js). SeatGrid.SameAisleBlock is the one place for this rule, so FindTogether, FindWithSpace and the agent agree with the screen. The AI is bad at counting seats, so our code finds the blocks and ranks them with MiddleScore (best seats are 6 and 7 in rows D and E), and the AI only talks about them.
  
 ## 3. Flow (this is the think, act, observe loop from Week 12)
  
