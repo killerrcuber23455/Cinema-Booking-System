@@ -120,6 +120,12 @@ public class UiFormTests
             Application.DoEvents();
             Thread.Sleep(10);
         }
+
+        // a form that never finishes fails here, so a timeout is not mixed up with a wrong message
+        if (!is_done())
+        {
+            Assert.Fail("the form did not finish in " + WAIT_SECONDS + " seconds");
+        }
     }
 
     // clicks the button the way a user would, then waits until the form has finished:
@@ -191,6 +197,7 @@ public class UiFormTests
 
         ClickAndWait(FindButton(form, "Sign in"));
 
+        // the words come from LoginInput, so this checks the form shows them; LoginInputTests checks the words themselves
         string shown = AllLabelText(form);
         string[] expected = LoginInput.CheckBoxes("", "");
         StringAssert.Contains(shown, expected[LoginInput.BOX_EMAIL]);
@@ -247,6 +254,7 @@ public class UiFormTests
 
         ClickAndWait(FindButton(form, "Create account"));
 
+        // the words come from SignUpInput, so this checks the form shows them; SignUpInputTests checks the words themselves
         string shown = AllLabelText(form);
         string[] expected = SignUpInput.CheckBoxes("", "", "", "", "");
         StringAssert.Contains(shown, expected[SignUpInput.BOX_NAME]);
