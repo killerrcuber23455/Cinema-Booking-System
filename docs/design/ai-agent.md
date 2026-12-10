@@ -78,6 +78,8 @@ on Confirm
 on Cancel
     audit("agent_booking_declined", booking reference)
 ```
+
+Only the first tool call of an AI reply is used; any further calls in the same reply are ignored (card 529).
  
 The window runs run_agent on a background task (BackgroundCall) and shows a Cancel button while it waits (D).
  
