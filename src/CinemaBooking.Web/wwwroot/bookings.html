@@ -6,7 +6,7 @@
   <title>My bookings · Île Cinema</title>
   <link rel="stylesheet" href="/css/site.css?v=4">
   <link rel="stylesheet" href="/css/booking.css?v=6">
-  <link rel="stylesheet" href="/css/account.css?v=1">
+  <link rel="stylesheet" href="/css/account.css?v=2">
 </head>
 <body>
   <header id="top-bar" class="top-bar"></header>
@@ -22,10 +22,10 @@
 
     <!-- a signed in member's bookings, drawn by bookings.js -->
     <ul class="booking-list" id="my-bookings" aria-labelledby="bookings-title" hidden></ul>
-    <p class="muted" id="no-bookings" hidden>You have no bookings yet. <a href="/films.html">See what's on</a></p>
+    <p class="muted empty-note" id="no-bookings" hidden>You have no bookings yet. <a href="/films.html">See what's on</a></p>
 
     <!-- anyone can find a booking with its reference and the email it was booked with -->
-    <section class="find-box" aria-labelledby="find-title">
+    <section class="find-box" id="find-box" aria-labelledby="find-title">
       <h2 id="find-title">Find a booking</h2>
       <p class="muted">Booked as a guest? Type the reference from your ticket and the email you booked with.</p>
       <form class="find-form" id="find-form" novalidate>
@@ -42,6 +42,6 @@
   </main>
 
   <script src="/js/site.js?v=5"></script>
-  <script src="/js/bookings.js?v=1"></script>
+  <script src="/js/bookings.js?v=2"></script>
 </body>
 </html>

@@ -165,7 +165,8 @@ namespace CinemaBooking.Web.Controllers
         }
 
         // GET api/account/me
-        // always 200: signedIn false for a visitor, or the name, role and current points of the signed in user
+        // always 200: signedIn false for a visitor, or the name, email, role, current points and tier of the signed in user
+        // the tier is sent so the account page shows it without working it out (card 452)
         [HttpGet("me")]
         public IActionResult Me()
         {
@@ -176,7 +177,10 @@ namespace CinemaBooking.Web.Controllers
 
             string name = User.FindFirstValue(ClaimTypes.Name) ?? "";
             string role = User.FindFirstValue(ClaimTypes.Role) ?? Role.Guest.ToString();
+            string email = User.FindFirstValue(ClaimTypes.Email) ?? "";
             int points = 0;
+            // staff and admin have no member row, so no tier
+            string tier = "";
 
             // points change after every booking, so they are read again instead of being kept in the cookie
             int member_id;
@@ -187,10 +191,11 @@ namespace CinemaBooking.Web.Controllers
                 {
                     points = member.Points;
                     name = member.Name;
+                    tier = member.Tier.ToString();
                 }
             }
 
-            return Ok(new { signedIn = true, name, role, points });
+            return Ok(new { signedIn = true, name, email, role, points, tier });
         }
 
         // checks the account with AuthService and, when it is right, writes the sign in cookie
