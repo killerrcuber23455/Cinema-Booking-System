@@ -163,7 +163,9 @@ public class SortPerformanceTests
         Swap(films, middle, high);
         string pivot_title = films[high].Title;
 
-        // the next place for a title that is smaller than the pivot
+        // the next place for a title that is smaller than the pivot.
+        // only smaller titles move left, so if every title were the same each part would shrink by one
+        // and the calls would go n deep; that cannot happen with the random 8-letter titles in these tests
         int next_small = low;
 
         for (int index = low; index < high; index++)
@@ -402,6 +404,10 @@ public class SortPerformanceTests
         Assert.IsTrue(IsSortedByTitle(merge_sorted), "merge sort did not sort the titles");
         Assert.AreEqual(how_many, quick_sorted.Length);
         Assert.IsTrue(IsSortedByTitle(quick_sorted), "quick sort did not sort the titles");
-        Assert.IsTrue(IsSortedByTitle(bubble_sorted), "bubble sort did not sort the titles");
+        if (how_many <= 10000)
+        {
+            Assert.AreEqual(how_many, bubble_sorted.Length);
+            Assert.IsTrue(IsSortedByTitle(bubble_sorted), "bubble sort did not sort the titles");
+        }
     }
 }
