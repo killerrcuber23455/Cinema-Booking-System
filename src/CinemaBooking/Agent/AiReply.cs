@@ -7,6 +7,11 @@ namespace CinemaBooking.Agent
         public string Text { get; }
         public string ErrorMessage { get; }
 
+        // set only by ArmCall: the arm the ai wants to run and its inputs
+        private bool _is_arm_call;
+        private string _arm_name = "";
+        private AgentInput[] _arm_inputs = new AgentInput[0];
+
         private AiReply(bool is_ok, string text, string error_message)
         {
             IsOk = is_ok;
@@ -29,22 +34,27 @@ namespace CinemaBooking.Agent
         // true when the ai asks us to run an arm instead of answering with text
         public bool IsArmCall
         {
-            get { throw new NotImplementedException(); }
+            get { return _is_arm_call; }
         }
 
         public string ArmName
         {
-            get { throw new NotImplementedException(); }
+            get { return _arm_name; }
         }
 
         public AgentInput[] ArmInputs
         {
-            get { throw new NotImplementedException(); }
+            get { return _arm_inputs; }
         }
 
+        // the ai wants this arm run with these inputs
         public static AiReply ArmCall(string arm_name, AgentInput[] arm_inputs)
         {
-            throw new NotImplementedException();
+            AiReply reply = new AiReply(true, "", "");
+            reply._is_arm_call = true;
+            reply._arm_name = arm_name;
+            reply._arm_inputs = arm_inputs;
+            return reply;
         }
     }
 }
