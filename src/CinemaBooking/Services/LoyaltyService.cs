@@ -1,7 +1,6 @@
 ﻿//loyalty number rules: points, tiers, discount, using points
-using CinemaBooking.Models;
 using System;
-using System.Timers;
+using CinemaBooking.Models;
 
 namespace CinemaBooking.Services
 {
@@ -16,6 +15,10 @@ namespace CinemaBooking.Services
         private const decimal PERCENT_BASE = 100m;
         private const int SILVER_FROM_POINTS = 100;
         private const int GOLD_FROM_POINTS = 300;
+
+        //100 points are worth Rs 50, and points are only used in whole blocks of 100
+        private const int POINTS_PER_BLOCK = 100;
+        private const decimal RUPEES_PER_BLOCK = 50m;
 
         //percent taken off the final ticket according to tier
         public static decimal TierDiscountPercent(Tier tier)
@@ -70,21 +73,50 @@ namespace CinemaBooking.Services
             return Tier.Standard;
         }
 
-        //card 330: stubs so the tests can be written, the rules come in the green commit
+        //rupees taken off for the points used, only whole blocks of 100 count
         public static decimal PointsDiscount(int points_to_use)
         {
-            throw new NotImplementedException();
+            if (points_to_use <= 0) return 0m;
+            int blocks = points_to_use / POINTS_PER_BLOCK;
+            return blocks * RUPEES_PER_BLOCK;
         }
 
+        //the amount left after the points discount, the tier discount is already taken off
         public static decimal ApplyPointsDiscount(decimal amount, int points_to_use)
         {
-            throw new NotImplementedException();
+            decimal left = amount - PointsDiscount(points_to_use);
+            if (left < 0m) left = 0m;
+            return Math.Round(left, 2);
         }
 
+        //true when the member may use this many points on this booking
         public static bool IsPointsUseValid(int points_to_use, int balance, decimal amount_after_tier,
             out string error_message)
         {
-            throw new NotImplementedException();
+            error_message = "";
+            if (points_to_use == 0) return true;
+
+            if (points_to_use < 0)
+            {
+                error_message = "points to use cannot be negative";
+                return false;
+            }
+            if (points_to_use % POINTS_PER_BLOCK != 0)
+            {
+                error_message = "points can only be used in multiples of " + POINTS_PER_BLOCK;
+                return false;
+            }
+            if (points_to_use > balance)
+            {
+                error_message = "you do not have that many points";
+                return false;
+            }
+            if (PointsDiscount(points_to_use) > amount_after_tier)
+            {
+                error_message = "the points discount cannot be more than the amount to pay";
+                return false;
+            }
+            return true;
         }
     }
 }

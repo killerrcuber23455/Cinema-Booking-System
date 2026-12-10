@@ -3,7 +3,6 @@
 using CinemaBooking.Models;
 using CinemaBooking.Services;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using System.Timers;
 
 namespace CinemaBooking.Tests
 {
