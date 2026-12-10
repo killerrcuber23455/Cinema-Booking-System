@@ -1,0 +1,71 @@
+/* my bookings and the account page (card 452) (owner: divyesh) */
+
+.account-page {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 40px var(--page-side) 80px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.account-page h1 { margin: 0; font: 800 48px/1 var(--font-title); }
+.account-lead { margin: -14px 0 0; }
+
+/* ---------- a booking as a row ---------- */
+.booking-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.booking-list[hidden] { display: none; }
+
+.booking-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding: 20px 22px;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: linear-gradient(150deg, var(--surface-raised), var(--surface));
+}
+
+/* a cancelled booking stays in the list, quieter, so the member still sees it happened */
+.booking-row.cancelled { opacity: .6; background: var(--surface); }
+
+.booking-row-film { margin: 0; font: 800 28px/1 var(--font-title); }
+.booking-row-when { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+.booking-row-facts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0; font-size: 15px; }
+.booking-row-reference { color: #B8A8E6; letter-spacing: .5px; }
+
+.booking-row-side { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; flex: none; }
+
+.status-chip { padding: 4px 12px; border-radius: 999px; font: 600 13px var(--font-body); }
+.status-chip.confirmed { background: #0f2a20; color: var(--success); }
+.status-chip.cancelled { background: #2a0f1a; color: #ff9aa6; }
+
+/* ---------- the find and password boxes ---------- */
+.find-box {
+    margin-top: 16px;
+    padding: 24px;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+}
+.find-box h2 { margin: 0 0 6px; font: 800 30px/1 var(--font-title); }
+.find-box > p { margin: 0 0 18px; }
+
+.find-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 16px;
+    align-items: end;
+}
+.find-form .button { height: 50px; }
+.find-box .booking-list { margin-top: 20px; }
+
+.account-actions { display: flex; gap: 14px; flex-wrap: wrap; }
+
+@media (max-width: 760px) {
+    .find-form { grid-template-columns: 1fr; }
+    .booking-row { flex-direction: column; align-items: stretch; }
+    .booking-row-side { flex-direction: row; justify-content: space-between; align-items: center; }
+}
+.message.good .message-badge { background: var(--success); color: #06140e; }

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Account · Île Cinema</title>
+  <link rel="stylesheet" href="/css/site.css?v=4">
+  <link rel="stylesheet" href="/css/booking.css?v=6">
+  <link rel="stylesheet" href="/css/account.css?v=1">
+</head>
+<body>
+  <header id="top-bar" class="top-bar"></header>
+
+  <main class="account-page">
+    <h1 id="account-title">Your account</h1>
+    <p class="muted account-lead" id="account-who"></p>
+
+    <div class="message" id="account-message" role="alert" hidden>
+      <span class="message-badge" id="account-message-badge" aria-hidden="true">!</span>
+      <div class="message-title" id="account-message-text"></div>
+    </div>
+
+    <section class="find-box" aria-labelledby="password-title">
+      <h2 id="password-title">Change password</h2>
+      <form class="find-form" id="password-form" novalidate>
+        <label class="field">Current password
+          <input id="current-password" name="current" type="password" autocomplete="current-password" required>
+        </label>
+        <label class="field">New password
+          <input id="new-password" name="new" type="password" autocomplete="new-password" minlength="8" required>
+          <span class="hint">At least 8 characters, and different from the current one.</span>
+        </label>
+        <button type="submit" class="button" id="password-button">Change password</button>
+      </form>
+    </section>
+
+    <div class="account-actions">
+      <a class="button quiet" href="/bookings.html">My bookings</a>
+      <button type="button" class="button quiet" id="sign-out">Sign out</button>
+    </div>
+  </main>
+
+  <script src="/js/site.js?v=5"></script>
+  <script src="/js/account.js?v=1"></script>
+</body>
+</html>
