@@ -39,7 +39,7 @@ Guest details: name, email and phone are never inputs of an arm. Divyesh's Confi
 
 ### Seat finding (card 511)
 
-The aisles are after seat 3 and after seat 9, only on a row of more than 6 seats, the same as the website (seats.js). SeatGrid.SameAisleBlock is the one place for this rule, so FindTogether, FindWithSpace and the agent agree with the screen. The AI is bad at counting seats, so our code finds the blocks and ranks them with MiddleScore (best seats are 6 and 7 in rows D and E), and the AI only talks about them.
+The aisles are after seat 3 and three seats before the end of the row (after seat 9 on a 12-seat row), the same as the website (seats.js). SeatGrid.SameAisleBlock is the one place for this rule, so FindTogether, FindWithSpace and the agent agree with the screen. The AI is bad at counting seats, so our code finds the blocks and ranks them with MiddleScore (best seats are 6 and 7 in rows D and E), and the AI only talks about them.
  
 ## 3. Flow (this is the think, act, observe loop from Week 12)
  

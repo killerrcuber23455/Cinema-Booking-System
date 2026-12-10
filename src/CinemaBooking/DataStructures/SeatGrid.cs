@@ -184,9 +184,10 @@ namespace CinemaBooking.DataStructures
         // more than 6 seats in a row means the aisles are drawn, as on the website (card 511)
         private const int MIN_SEATS_FOR_AISLES = 7;
         private const int FIRST_AISLE_AFTER = 3;
-        private const int SECOND_AISLE_AFTER = 9;
+        private const int SECOND_AISLE_BEFORE_END = 3;
 
-        // 0 is the left block (seats 1 to 3), 1 the middle (4 to 9), 2 the right (10 to 12).
+        // 0 is the left block (seats 1 to 3), 1 the middle, 2 the right block (the last 3 seats, as seats_per_row - 3
+        // in seats.js). on a 12-seat row that is seats 1-3, 4-9 and 10-12, on a 10-seat row 1-3, 4-7 and 8-10.
         // a row of 6 seats or less has no aisle, so every seat is in block 0.
         private int AisleBlockOf(int seat_number)
         {
@@ -200,7 +201,7 @@ namespace CinemaBooking.DataStructures
                 return 0;
             }
 
-            if (seat_number <= SECOND_AISLE_AFTER)
+            if (seat_number <= _seats_per_row - SECOND_AISLE_BEFORE_END)
             {
                 return 1;
             }
