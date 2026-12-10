@@ -1,0 +1,194 @@
+/* the details and ticket steps of a booking (card 451), from the Details and Ticket boards of the design (owner: divyesh).
+   the top row, the steps and the summary card come from seats.css, so the three booking steps look the same */
+
+/* ---------- steps already done ---------- */
+.step.done { color: #fff; }
+.step.done .step-dot { background: var(--marquee); border-color: var(--marquee); }
+.step-line.done { background: var(--marquee); }
+
+/* ---------- details: the form on the left, the summary on the right ---------- */
+.details-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    gap: 56px;
+    align-items: start;
+    padding: 32px var(--page-side) 72px;
+}
+
+/* the summary stays in view on a short screen while the form is filled in */
+.details-summary { position: sticky; top: 24px; }
+
+@media (max-width: 1000px) {
+    .details-layout { grid-template-columns: 1fr; }
+    .details-summary { position: static; }
+}
+
+@media (max-width: 700px) {
+    #guest-boxes { grid-template-columns: 1fr; }
+}
+
+.details-main h1 { margin: 0 0 8px; font: 800 44px/1 var(--font-title); }
+.details-lead { margin: 0 0 28px; }
+
+.details-form { display: flex; flex-direction: column; gap: 18px; }
+/* two boxes to a row on a wide screen, so the form fills the space up to the summary */
+#guest-boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 24px; align-items: start; }
+#guest-boxes[hidden] { display: none; }
+.birth-field input { max-width: none; }
+
+/* member or guest, a two-part switch like the design */
+.booking-as {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 22px;
+    max-width: 360px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid #241d45;
+}
+
+.booking-as-option {
+    flex: 1;
+    height: 42px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font: 600 14px var(--font-body);
+    cursor: pointer;
+    transition: background .25s, color .25s;
+}
+
+.booking-as-option[aria-checked="true"] { background: var(--marquee); color: #fff; }
+.booking-as-option:focus-visible { outline: 2px solid var(--marquee-glow); outline-offset: 3px; }
+
+.booking-as[hidden],
+.counter-note[hidden],
+.birth-field[hidden] { display: none; }
+
+.counter-note {
+    margin: 0 0 22px;
+    padding: 14px 18px;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: #D6CDF2;
+    font-size: 15px;
+}
+
+.member-card,
+.member-sign-in {
+    margin-bottom: 22px;
+    padding: 20px;
+    border-radius: 16px;
+    background: var(--velvet-deep);
+    border: 1px solid #3b2a6e;
+    animation: drop-in .3s ease-out;
+}
+
+.member-sign-in p { margin: 0 0 14px; color: #D6CDF2; }
+.member-card-name { font: 600 17px var(--font-body); }
+.member-card-tier { margin-top: 8px; font-size: 13px; color: #B8A8E6; }
+
+/* the refused message: a round badge and the words */
+.message-badge {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--marquee);
+    display: grid;
+    place-items: center;
+    font: 800 16px var(--font-title);
+}
+
+.message-title { font: 600 15px var(--font-body); color: #fff; }
+.message-link { display: inline-block; margin-top: 10px; color: var(--ink); text-underline-offset: 4px; }
+/* display above would beat the hidden attribute, so hidden must win again */
+.message-link[hidden] { display: none; }
+.message[hidden] { display: none; }
+
+/* the summary card: the same card as the seat page, with the price lines */
+.summary-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: 15px; }
+.summary-row.discount { color: #B8A8E6; }
+.summary-row[hidden] { display: none; }
+/* no picture on this step, the title starts at the top (Details board) */
+.details-summary .summary-body { margin-top: 0; padding: 24px; }
+.confirm-button { width: 100%; height: 54px; margin-top: 20px; font-size: 16px; }
+.pay-note { margin: 12px 0 0; font-size: 12px; color: #8f87ad; text-align: center; }
+
+/* ---------- the ticket ---------- */
+.ticket-page {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 48px var(--page-side) 80px;
+}
+
+.ticket-tick {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: rgba(63, 201, 143, .12);
+    display: grid;
+    place-items: center;
+    animation: tick-pop .5s cubic-bezier(.3, 1.8, .5, 1);
+}
+
+.ticket-tick svg { width: 30px; height: 30px; fill: none; stroke: var(--success); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+.ticket-page h1 { margin: 18px 0 6px; font: 800 56px/1 var(--font-title); }
+.ticket-lead { margin: 0 0 40px; }
+
+/* the ticket drops in once, like it is handed over */
+.ticket {
+    display: flex;
+    width: min(760px, 100%);
+    text-align: left;
+    filter: drop-shadow(0 24px 40px rgba(0, 0, 0, .6));
+    animation: ticket-in .9s cubic-bezier(.2, .9, .3, 1);
+}
+
+.ticket[hidden] { display: none; }
+.ticket-art { flex: none; width: 150px; border-radius: 20px 0 0 20px; }
+.ticket-main { flex: 1; padding: 26px 28px; background: linear-gradient(150deg, var(--surface-raised), var(--surface)); }
+.ticket-main h2 { margin: 0; font: 800 40px/.92 var(--font-title); }
+.ticket-where { margin-top: 6px; font-size: 13px; color: var(--muted); }
+
+.ticket-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; margin: 20px 0 0; }
+.ticket-facts div[hidden] { display: none; }
+.ticket-facts dt { font-size: 12px; color: var(--muted); }
+.ticket-facts dd { margin: 0; font: 800 22px var(--font-title); }
+.ticket-facts dd.points { color: #B8A8E6; }
+
+/* the torn-off stub with the reference */
+.ticket-stub {
+    flex: none;
+    width: 190px;
+    padding: 26px 18px;
+    border-radius: 0 20px 20px 0;
+    background: linear-gradient(150deg, var(--velvet-deep), var(--surface));
+    border-left: 2px dashed rgba(255, 255, 255, .18);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+}
+
+.stub-label { font-size: 12px; color: #B8A8E6; }
+.stub-reference { font: 800 28px var(--font-title); letter-spacing: 1px; word-break: break-all; }
+
+.ticket-actions { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-top: 40px; }
+
+@keyframes tick-pop { from { transform: scale(.7); } to { transform: none; } }
+@keyframes ticket-in { from { opacity: 0; transform: translateY(-40px) rotateX(20deg); } to { opacity: 1; transform: none; } }
+
+/* small screens: the ticket stands up, the stub goes underneath */
+@media (max-width: 700px) {
+    .ticket { flex-direction: column; }
+    .ticket-art { width: auto; height: 90px; border-radius: 20px 20px 0 0; }
+    .ticket-stub { width: auto; border-radius: 0 0 20px 20px; border-left: 0; border-top: 2px dashed rgba(255, 255, 255, .18); }
+}
