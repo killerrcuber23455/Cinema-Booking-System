@@ -1,0 +1,211 @@
+/* seat map page only, following the approved design (Seats board): the steps, the screen, the chair seats
+   with a neon light running along each row, the key and the summary card (owner: divyesh).
+   no starfield here, people are concentrating */
+
+/* ---------- the top: back button and the three steps ---------- */
+
+.seats-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 28px var(--page-side) 0;
+}
+
+.steps { display: flex; align-items: center; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
+.step { display: flex; align-items: center; gap: 8px; }
+.step-dot { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font: 600 12px var(--font-body); }
+.step.now { color: #fff; }
+.step.now .step-dot { background: var(--marquee); border-color: var(--marquee); }
+.step-line { width: 40px; height: 2px; background: var(--line); }
+
+.seat-lock {
+    margin: 24px var(--page-side) 0;
+    padding: 18px 20px;
+    border-radius: 12px;
+    border: 1px solid #5a5080;
+    background: var(--surface);
+    color: #E6E0F5;
+}
+
+.seat-lock a { color: #fff; text-underline-offset: 4px; }
+
+/* ---------- the layout: hall on the left, summary on the right ---------- */
+
+.seats-layout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 40px;
+    align-items: flex-start;
+    padding: 32px var(--page-side) 72px;
+}
+
+.seats-layout[hidden] { display: none; }
+
+.seat-hall {
+    flex: 1 1 640px;
+    min-width: 0;
+    padding: 40px 24px 32px;
+    border-radius: 24px;
+    background: linear-gradient(180deg, #140f2c, #0c0920);
+    border: 1px solid #1e1838;
+    overflow-x: auto;
+}
+
+.seat-hall h1 { margin: 0 0 6px; text-align: center; font-size: 40px; }
+.hall-when { margin: 0 0 26px; text-align: center; font-size: 14px; color: var(--muted); }
+
+/* the seats are placed by seats.js at fixed spots, like the design, so the row lights can follow them */
+.hall-floor { position: relative; margin: 0 auto; }
+
+/* ---------- the screen: a slightly tilted picture, gently lighting the first rows ---------- */
+
+.screen-edge { position: absolute; left: 70px; right: 70px; top: -6px; height: 78px; perspective: 700px; }
+
+.screen-frame {
+    position: absolute;
+    inset: 0;
+    padding: 5px;
+    transform: rotateX(-14deg);
+    transform-origin: bottom;
+    background: #050309;
+    border-radius: 3px;
+    box-shadow: 0 0 0 1px #1a1433, 0 20px 50px rgba(0, 0, 0, .6);
+}
+
+.screen-scene {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 1px;
+    background: linear-gradient(180deg, #f2c79a 0%, #d98a6a 38%, #6b3f6e 70%, #24163f 100%);
+    animation: screen-scene 18s ease-in-out infinite alternate;
+}
+
+.scene-sun { position: absolute; left: 62%; top: 22%; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle, #fff4dd, #ffd29a 55%, transparent 72%); }
+.scene-hill { position: absolute; left: -10%; right: -10%; bottom: 0; height: 34%; background: linear-gradient(176deg, transparent 40%, #1a1030 42%); }
+.scene-jet { position: absolute; top: 30%; left: -20%; width: 44px; height: 2px; background: linear-gradient(90deg, transparent, #fff); animation: screen-jet 7s linear infinite; }
+.scene-shade { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, .35)); }
+
+.screen-light { position: absolute; left: 4%; right: 4%; top: 86px; height: 70px; background: radial-gradient(ellipse at top, rgba(242, 190, 150, .16), transparent 72%); filter: blur(8px); }
+.screen-word { position: absolute; left: 0; right: 0; top: 80px; text-align: center; font-size: 11px; letter-spacing: 6px; color: #8f87ad; }
+
+@keyframes screen-scene { from { filter: brightness(.85) saturate(.85); } to { filter: brightness(1) saturate(1); } }
+@keyframes screen-jet { from { transform: translateX(0) rotate(-8deg); } to { transform: translateX(700px) rotate(-14deg); } }
+
+/* ---------- the seats: small chairs with a back, a cushion and two arms ---------- */
+
+.row-letter { position: absolute; width: 20px; text-align: center; font: 700 15px var(--font-title); color: #8f87ad; }
+
+.seat {
+    position: absolute;
+    width: 34px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    transition: transform .18s cubic-bezier(.3, 1.6, .5, 1);
+}
+
+.seat .back, .seat .cushion, .seat .arm { position: absolute; transition: background .25s, box-shadow .25s; }
+.seat .back { left: 5px; top: 0; width: 24px; height: 19px; border-radius: 9px 9px 4px 4px; background: linear-gradient(180deg, #5e5390, #433a6a); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .14); }
+.seat .cushion { left: 3px; bottom: 2px; width: 28px; height: 11px; border-radius: 5px; background: #3a3260; }
+.seat .arm { bottom: 0; width: 5px; height: 17px; border-radius: 3px; background: #2e2650; }
+.seat .arm.left { left: 0; }
+.seat .arm.right { right: 0; }
+.seat .mark { position: absolute; left: 0; right: 0; top: 2px; font: 12px var(--font-body); color: #5b5280; }
+
+.seat:hover { transform: translateY(-3px); }
+
+.seat[aria-pressed="true"] { animation: seat-pop .35s cubic-bezier(.3, 1.8, .5, 1); }
+.seat[aria-pressed="true"] .back { background: linear-gradient(180deg, #d94a62, #9E1B32); box-shadow: 0 0 10px #C9364E, 0 0 22px rgba(158, 27, 50, .8), inset 0 2px 0 rgba(255, 255, 255, .3); }
+.seat[aria-pressed="true"] .cushion { background: #7E1427; }
+.seat[aria-pressed="true"] .arm { background: #5E0F1D; }
+
+/* taken: dark, with a small cross, so it is clear without relying on colour alone */
+.seat:disabled { cursor: not-allowed; transform: none; }
+.seat:disabled .back { background: #1E1838; box-shadow: none; }
+.seat:disabled .cushion { background: #191430; }
+.seat:disabled .arm { background: #15112a; }
+
+@keyframes seat-pop { 0% { transform: scale(.7); } 100% { transform: scale(1); } }
+
+/* ---------- one neon light at a time: it runs round one row, then the next row takes over ---------- */
+/* 8 rows x 6s = a 48s loop. each row waits its turn (seats.js sets the delay) and is hidden the rest of the time */
+.row-lights { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.row-lights path { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 80 6000; opacity: 0; animation: row-light 48s linear infinite; }
+.row-lights path.red { stroke: #fff; filter: drop-shadow(0 0 3px #C9364E) drop-shadow(0 0 8px #9E1B32); }
+.row-lights path.purple { stroke: #f0e9ff; filter: drop-shadow(0 0 3px #A48DE3) drop-shadow(0 0 8px #8E72D8); }
+
+@keyframes row-light {
+    0% { stroke-dashoffset: 80; opacity: 1; }
+    12.4% { stroke-dashoffset: -2297; opacity: 1; }
+    12.5%, 100% { stroke-dashoffset: -2297; opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) { .row-lights path { animation: none; opacity: 0; } }
+
+/* ---------- the key ---------- */
+
+.seat-key { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; margin: 20px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+.seat-key li { display: flex; align-items: center; gap: 6px; }
+.key { width: 14px; height: 13px; border-radius: 5px 5px 3px 3px; }
+.key.free { background: #4d4378; }
+.key.yours { background: #9E1B32; box-shadow: 0 0 8px #C9364E; }
+.key.taken { background: #1E1838; }
+
+/* ---------- the summary card ---------- */
+
+.seat-summary {
+    flex: 0 1 340px;
+    position: sticky;
+    top: 24px;
+    border-radius: 24px;
+    background: var(--surface);
+    border: 1px solid #241d45;
+    overflow: hidden;
+}
+
+.summary-art { position: relative; height: 120px; }
+.summary-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, var(--surface)); }
+.summary-body { position: relative; margin-top: -28px; padding: 0 24px 24px; }
+.summary-body h2 { margin: 0; font-size: 32px; line-height: .95; }
+.summary-when { margin: 8px 0 18px; font-size: 14px; color: var(--muted); }
+.summary-label { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+
+.seat-chosen { display: flex; gap: 6px; flex-wrap: wrap; min-height: 30px; }
+.chosen-empty { font-size: 14px; color: #6f6894; }
+.seat-chip { font: 600 13px var(--font-body); padding: 5px 11px; border-radius: 999px; background: rgba(158, 27, 50, .2); border: 1px solid #9E1B32; animation: seat-chip .25s; }
+
+@keyframes seat-chip { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
+
+.summary-total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 20px; padding-top: 16px; border-top: 1px dashed var(--line); color: var(--muted); }
+.seat-total { font: 800 38px/1 var(--font-title); color: var(--ink); }
+.summary-note { margin: 8px 0 18px; font-size: 13px; color: #B8A8E6; }
+
+/* the continue button: dim until a seat is picked, then a white neon snake runs round it */
+.continue-wrap { position: relative; }
+.continue-button { width: 100%; height: 54px; font-size: 16px; }
+.continue-button:disabled { opacity: .4; }
+
+.continue-snake { position: absolute; left: -4px; top: -4px; width: calc(100% + 8px); height: 62px; overflow: visible; pointer-events: none; display: none; }
+.continue-wrap.ready .continue-snake { display: block; }
+.continue-snake rect {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-dasharray: 160 840;
+    vector-effect: non-scaling-stroke;
+    filter: drop-shadow(0 0 4px #C9364E) drop-shadow(0 0 12px #9E1B32);
+    animation: continue-snake 4s linear infinite;
+}
+
+@keyframes continue-snake { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -1000; } }
+
+@media (max-width: 1000px) {
+    .seat-summary { position: static; flex-basis: 100%; }
+}
