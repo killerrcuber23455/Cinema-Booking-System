@@ -62,5 +62,5 @@ Using points at booking is card 330 (Sprint 4). Until then PointsUsed stays 0.
 | Reach Silver | lifetime 100 | Silver |
 | Reach Gold | lifetime 300 | Gold |
 | Use 150 points | any | refused, not a multiple of 100 |
-| Use 100 points on Rs 40 total | Rs 40 | refused or capped, total cannot go below 0 |
+| Use 100 points on Rs 40 total | Rs 40 | refused, total cannot go below 0 |
 | Cancel with balance 20, earned 29 from it | | balance 0, not -9 |
