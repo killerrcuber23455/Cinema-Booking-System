@@ -1,33 +1,12 @@
-# Hand tests: every window (card 363)
+# Hand tests (card 363)
 
-Author: Irwin Chinathoo (Tester 2)
-Card: 363 (AB#363). Black-box system tests, done by hand through the screen only, without reading the code.
-Build tested: `feature/divyesh`, Debug build (so the demo showings are loaded), on a local development database `CinemaBooking` built from `database/cinema.sql`. Never the real database.
-Film file used: `films_sample.csv` (10 films load, 2 bad rows skipped). No film in this file has a poster image.
-Status: run on 22 and 23 Nov 2026. Several pages are not built yet (accounts, saving a booking), so their tests are marked Not run and should be run again when those parts are merged.
-Retest on 27 Nov 2026 (HT-45, BUG-09): `feature/divyesh` at `0e3177d` (Divyesh's fix in card 442, commits `6053ccd` and `23f250b`). The `CinemaBooking` database was reset with `database/cinema.sql` first, then a first admin, a staff account and a customer were made through the program, and the admin loaded `films_sample.csv`.
+Irwin Chinathoo (Tester 2). These are black-box tests: I used the program only through the screen and did not read the code. Each row is one thing to click or type, and the expected result comes from the team rules and the decision log. Moreover, every failure got a bug number, and the screenshots are in docs/testing/screenshots/hand.
 
-How to read the table: each row is one thing to click or type. Expected result comes from the team rules and the decision log, not from the code. Every Fail gets a Bug card in Azure and a Bug ID here. Screenshots are saved in `docs/testing/screenshots/hand/` as `HT-xx.png`.
+I tested on feature/divyesh in a Debug build, so the demo showings are loaded, with my local CinemaBooking database built from database/cinema.sql. I never used the real database. The film file was films_sample.csv, which loads 10 films and skips 2 bad rows.
 
-## Windows tested
+The first run was on 22 and 23 Nov 2026. At that time the accounts and the saving of a booking were not built yet, thus their rows are marked Not run. The windows I could reach were start-up, sign up, log in, the main window and side menu, films, film detail, the seat map and the booking summary. The showings page, admin films and my account needed a login, hence I could not reach them then.
 
-| Window | Who sees it | Built? |
-|---|---|---|
-| Start-up (settings and database) | Everyone | Yes |
-| Create first admin | First run only | Page yes, saving not yet |
-| Log in | Everyone | Page and checks yes, logging in not yet |
-| Sign up | Guest | Page and checks yes, saving not yet |
-| Main window and side menu | Everyone, buttons depend on the role | Yes (guest menu only, no account can be made yet) |
-| Films (browse and search) | Everyone | Yes |
-| Film detail (showings) | Everyone | Yes |
-| Seat map | Everyone | Yes |
-| Booking summary (guest details) | Everyone | Yes, but the booking is not saved yet |
-| Showings page | Staff, Admin | Not reachable yet (needs a login) |
-| Admin films | Admin | Not reachable yet (needs a login) |
-| My account | Everyone | Not reachable yet (needs a login) |
-| Cancel booking and other placeholder pages | Depends on the role | Placeholder pages only |
-
-## Test table
+On 27 Nov 2026 I retested HT-45 on feature/divyesh at 0e3177d, after Divyesh's fix in card 442. Before that, I also reset the CinemaBooking database with cinema.sql, made a first admin, a staff account and a customer through the program, and loaded films_sample.csv as the admin.
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID | Screenshot |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -81,33 +60,44 @@ How to read the table: each row is one thing to click or type. Expected result c
 | HT-45d | Security | Manual | Films | An admin can load the film file | Admin signed in, empty films table | Open Films, click Load film file, pick films_sample.csv | 10 films saved | Button shown, the films load | Button shown; "loaded 10 films, skipped 2 rows from films_sample.csv" and 10 films listed | Pass | 27 Nov 2026 | Irwin | BUG-09 | HT-45-admin.png |
 | HT-46 | Security | Manual | Settings | Change password, then 3 wrong current passwords lock the account (card 447) | Staff signed in | Right current password; then a wrong current password 3 times; then sign in with the right password during the lock | Password changed; account locked for 15 minutes | Change works; the 3rd wrong try shows the 15 minutes lock message; sign in refused during the lock | No change password screen yet (Sprint 4). Settings says "Changing your password is coming soon". The service is tested automatically by Shankar's ChangePasswordTests (35 pass on `feature/shankar` at `1974f67`) | Not run | 27 Nov 2026 | Irwin | - | - |
 
-## Summary
+Out of the 49 rows, not only were 24 run, but all 24 also passed. Moreover, 21 rows are Not run because that part was not built yet (accounts, saving a booking, change password), and 4 rows (HT-01, 02, 11 and 44) I skipped this time. Additionally, by type, 12 system, 6 boundary, 5 security and 1 performance test passed.
 
-| | Count |
-|---|---|
-| Tests in this plan | 49 (HT-45 is now 4 rows, one per role, and HT-46 is new) |
-| Passed | 24 |
-| Failed | 0 |
-| Not run, part not built yet (accounts, saving a booking, change password) | 21 |
-| Not run, skipped this time (HT-01, 02, 11, 44) | 4 |
-| Pass rate of the tests that were run | 24 of 24 (100%) |
+The only bug was HT-45 on 22 Nov: a guest could load the film file, because the role check was missing. It was logged as BUG-09 and Divyesh fixed it in card 442, so only staff and admin can load a film file now. On 27 Nov the button was hidden for a guest and a customer and shown for staff and admin, and the file loaded for the admin. Thus BUG-09 is closed.
 
-By type (run only): System 12 pass; Boundary/negative 6 pass; Security 5 pass; Performance 1 pass.
+On 22 Nov the "loaded 10 films, skipped 2" message also looked cut off once. Nevertheless, on 23 Nov it showed in full every time, so I did not raise a bug for it.
 
-Bug raised on 22 Nov: HT-45, a guest can load the film file (security, role check missing), logged as BUG-09. Fixed by Divyesh in card 442 (only Staff or Admin can load a film file). Retested on 27 Nov 2026 on `feature/divyesh` at `0e3177d`: hidden for guest and customer, shown for staff and admin, loading works. BUG-09 can be closed.
+When accounts and booking are merged, HT-06 to 09, 12, 13, 16 to 18, 30 and 32 to 41 need running again, in addition to the skipped HT-01, 02, 11 and 44.
 
-Not a bug: on 22 Nov the "loaded 10 films, skipped 2" message looked cut off once. On 23 Nov it showed in full every time, so no bug was raised.
+## ROLE-33 for Akilesh (card 336)
 
-To do when accounts and booking are merged: run HT-06 to 09, 12, 13, 16 to 18, 30, 32 to 41 again, plus the skipped HT-01, 02, 11, 44.
+On 28 Nov 2026 I agreed with Akilesh that I would run ROLE-33 by hand on the real window, and he would write the automatic rows and merge this row into test-plan.md. LOGIN-16 to LOGIN-24 are Not applicable, because Divyesh decided on 29 Nov that the sign-in window has no role choice.
 
-## Row done for Akilesh's test plan (card 336)
-
-Agreed with Akilesh on 28 Nov 2026: Irwin runs ROLE-33 by hand on the real window, Akilesh writes the automatic rows and merges this row into `test-plan.md`. LOGIN-16 to LOGIN-24 are Not applicable (no role choice in the sign-in window, decided by Divyesh on 29 Nov 2026).
-
-Build tested: `feature/divyesh` at `31adb6e`, Debug build, local development database `CinemaBooking` with the accounts made on 27 Nov (admin@test.com, staff1@test.com, customer test@test.com).
+I tested on feature/divyesh at 31adb6e in Debug, with the same local database and the accounts from 27 Nov (admin@test.com, staff1@test.com and the customer test@test.com).
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID | Screenshot |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | ROLE-33 | Security | Manual | Roles / Members page | The Members page opens only for Staff and Admin (RegisterMember has no role check in the service) | Customer, Staff and Admin accounts; signed in on the real window (card 342) | Customer: look for Members. Staff: open Members; register with all boxes blank; then name blank, email "abc", phone "abcdefgh"; then Role Test, roletest@test.com, 57123456. Admin: look for Members | Only the valid member is saved (list goes from 1 to 2 members) | Customer: no Members button. Staff: page opens; a red message under each wrong box; a valid member is saved | Customer: menu shows only Films and My bookings, no Members. Staff: Members page opens with the list, Find and Show all. All blank: a red message under name, email and phone, nothing saved. Wrong values: "name cannot be empty...", "email must look like name@site.com", "phone must have 7 to 15 digits...", nothing saved (still 1 member). Valid: "Member registered: roletest@test.com", Role Test listed, 2 members. Admin: Members is in the menu | Pass | 29 Nov 2026 | Irwin | - | ROLE-33-customer.png, ROLE-33-staff-page.png, ROLE-33-blank.png, ROLE-33-wrong.png, ROLE-33-saved.png, ROLE-33-admin.png |
 
-Small text points seen during ROLE-33 (not failures of the test, sent to Divyesh): the blank email message says "email cant be empty" (missing apostrophe, "can't" or "cannot"), and the count under the list says "1 members" for one member.
+In addition to that, I saw two small text mistakes on the Members page and sent them to Divyesh. The blank email message says "email cant be empty" without the apostrophe, and the count under the list says "1 members" for one member.
+
+## Automated UI tests (card 491)
+
+On 7 Dec 2026 I added UiFormTests.cs, which tests three windows automatically. Each test opens the real form inside the test, types in its boxes, clicks its button with PerformClick and reads the message the form shows. Moreover, it uses the fakes (FakeDatabase and FakeUserRepository), so no SQL Server is needed, and no package was added. Windows Forms needs an STA thread, hence every test is [STATestMethod]. The pseudocode is in docs/design/ui-tests.md.
+
+The first run was red: 7 of 9 failed, because the test did not yet wait for the answer that the form gets back from its background thread. Then the test let Windows Forms handle its waiting messages (Application.DoEvents) until the button worked again, and all 9 passed in the terminal and in the Test Explorer. The screenshots are 491-ui-tests-red.png, 491-ui-tests-green.png and 491-ui-tests-test-explorer.png.
+
+| Test ID | Form | What is typed | Expected result | Actual result | Pass/Fail |
+|---|---|---|---|---|---|
+| UI-01 | LoginForm | Right email and password of a customer | Signed in as a customer | Signed in as a customer | Pass |
+| UI-02 | LoginForm | Both boxes empty | A message under each box, nobody signed in | Both messages shown, nobody signed in | Pass |
+| UI-03 | LoginForm | Right email, wrong password | "email or password is wrong", password box cleared | Message shown, box cleared | Pass |
+| UI-04 | SignUpForm | Name, new email, phone and the same password twice | The account is made | Account made | Pass |
+| UI-05 | SignUpForm | All boxes empty | The name, email, phone and password messages, no account | All four shown, no account | Pass |
+| UI-06 | SignUpForm | An email that already has an account | "this email is already used", no account | Message shown, no account | Pass |
+| UI-07 | FindBookingForm | Right reference and email | The booking is shown with its reference and status | Booking shown | Pass |
+| UI-08 | FindBookingForm | Both boxes empty | "booking reference cannot be empty", no booking shown | Message shown | Pass |
+| UI-09 | FindBookingForm | Right reference, wrong email | "No booking found with this reference and email" | Message shown | Pass |
+
+What is automated now: the sign in boxes (like HT-07, HT-08 and HT-10), the sign up boxes (like HT-12, HT-13 and HT-14) and finding a guest booking. Additionally, the lock-out after 3 wrong passwords (HT-09) was already checked by the unit tests in LoginTests.cs.
+
+What is still manual: start-up without appsettings.json or SQL Server (HT-01, HT-02), creating the first admin, the menus for each role, the films page and search, the film detail, the seat map, the booking summary, the showings page, the admin films page, my account, settings and the full journeys of card 364. Nevertheless, the automated tests use the fakes, so they do not show that the real database and the whole window work together. Thus the hand tests above are still needed for that, and the UI tests only catch a broken form early.

@@ -25,6 +25,11 @@ The agent always runs with the signed-in user's role and member id. It never get
 
 `check_free_seats` gives the number of free seats and their codes, read from the seat grid in the `ShowingTable`. A started showing is refused, as it cannot be booked.
 
+
+`prepare_booking` checks the showing and the seats and prices them with the same rule as `BookSeats`, but saves nothing and takes no seats. The member id comes from the signed-in session, never from the AI. `PrepareBooking` leaves the film title empty and `Tools` adds it, as `BookingService` has no film list. It also applies the age rule of card 507 (`AgeRule.CanBook`): a member's age comes from the account, a guest's from the date of birth the website puts in the session, never from the AI, and with no date of birth only all-ages films are offered.
+
+`find_booking` only reads, and all four roles may use it. A guest needs the reference and the matching email and goes through `BookingLookup`, the same code as the website. A customer only gets their own bookings. Staff and Admin get any. Inside each role a missing booking, a wrong email and someone else's booking give the same not-found text, so the answer cannot be used to find out which references are real. The result has the reference, film, time, seats and status, never an email, phone or name, and the audit row holds only the reference.
+
 Proposal fields (D): showing_id, film title, start time, seat codes, total price after the tier discount, discount amount, points earned, points to use (always 0 until card 330). The agent never works out a price itself.
  
 Guest details: name, email and phone are never inputs of an arm. Divyesh's Confirm window asks the guest for them in its own boxes (one message per box, not through the chat) and passes them to BookSeats. Known limit: an email the user types into the chat for find_booking goes to the provider (Groq).
@@ -111,7 +116,7 @@ The window runs run_agent on a background task (BackgroundCall) and shows a Canc
  
 ## 8. Dates and open points
  
-- Sprint 3 ends Mon 30 Nov. "Finish by Mon 23 Nov" in the old team rules is out of date (D). Submission is Friday 18 December 2026, confirmed by the lecturer (D).
+- Sprint 3 ends Mon 30 Nov. "Finish by Mon 23 Nov" in the old team rules is out of date (D). Submission is Wednesday 16 December 2026, confirmed by the lecturer (D).
 - AI provider (D): Groq (groq.com, not Grok from xAI) is the default. Endpoint, Model and ApiKey all live in appsettings.json under "Ai" (the names in appsettings.example.json, agreed with Divyesh 27 Nov), never in code, so changing one line changes the model or the provider. Everyone makes their own free key in their own appsettings.json, never in chat or Git. AppConfig.GetAiSettings reads them (card 372).
 - Model (29 Nov): llama-3.3-70b-versatile is enterprise-only on Groq now (status 404 on a free key), so the default is openai/gpt-oss-120b. Only appsettings.json changed, no code.
 - Limits (checked 29 Nov on console.groq.com/docs/rate-limits, free plan): openai/gpt-oss-120b allows 30 requests a minute, 1,000 requests a day, 8,000 tokens a minute and 200,000 tokens a day. Limits are per account; check your own on console.groq.com. The token limit per minute is the tight one: with up to 5 calls per request and the tool list sent on every call, one request can use most of a minute. For the demo video, run one request at a time.

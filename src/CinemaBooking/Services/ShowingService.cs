@@ -80,5 +80,19 @@ namespace CinemaBooking.Services
             Showing? showing = _showing_table.FindShowing(showing_id);
             return showing != null && showing.StartsAt <= DateTime.Now;
         }
+
+        // film of one showing, 0 if the showing does not exist
+        public int GetFilmId(int showing_id)
+        {
+            Showing? showing = _showing_table.FindShowing(showing_id);
+            if (showing == null) return 0;
+            return showing.FilmId;
+        }
+
+        // one showing from the table, null if there is none
+        public Showing? FindShowing(int showing_id)
+        {
+            return _showing_table.FindShowing(showing_id);
+        }
     }
 }
