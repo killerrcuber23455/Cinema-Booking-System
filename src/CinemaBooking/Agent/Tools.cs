@@ -59,6 +59,12 @@ namespace CinemaBooking.Agent
         // set by prepare_booking so the person can check it and confirm
         public BookingProposal? LastProposal { get; private set; }
 
+        // the arms as the ai is told about them (card 410)
+        public ArmInfo[] ListArms()
+        {
+            throw new NotImplementedException();
+        }
+
         public string Run(string arm_name, AgentInput[] inputs, AgentSession session)
         {
             LastProposal = null;

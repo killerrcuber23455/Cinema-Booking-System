@@ -41,7 +41,7 @@ public class AiClientTests
     {
         FakeHttpHandler handler = new FakeHttpHandler(HttpStatusCode.OK, GOOD_JSON);
 
-        AiReply reply = await MakeClient(handler, KEY).AskAsync(OneMessage(), CancellationToken.None);
+        AiReply reply = await MakeClient(handler, KEY).AskAsync(OneMessage(), new ArmInfo[0], CancellationToken.None);
 
         Assert.IsTrue(reply.IsOk);
         Assert.AreEqual("Dune is on at 18:00", reply.Text);
@@ -53,7 +53,7 @@ public class AiClientTests
     {
         FakeHttpHandler handler = new FakeHttpHandler(HttpStatusCode.OK, GOOD_JSON);
 
-        AiReply reply = await MakeClient(handler, "  ").AskAsync(OneMessage(), CancellationToken.None);
+        AiReply reply = await MakeClient(handler, "  ").AskAsync(OneMessage(), new ArmInfo[0],CancellationToken.None);
 
         Assert.AreEqual(NO_KEY_MESSAGE, reply.ErrorMessage);
         Assert.AreEqual(0, handler.CallCount);
@@ -65,7 +65,7 @@ public class AiClientTests
     {
         FakeHttpHandler handler = new FakeHttpHandler(HttpStatusCode.OK, GOOD_JSON);
 
-        AiReply reply = await MakeClient(handler, PLACEHOLDER_KEY).AskAsync(OneMessage(), CancellationToken.None);
+        AiReply reply = await MakeClient(handler, PLACEHOLDER_KEY).AskAsync(OneMessage(), new ArmInfo[0],CancellationToken.None);
 
         Assert.AreEqual(NO_KEY_MESSAGE, reply.ErrorMessage);
         Assert.AreEqual(0, handler.CallCount);
@@ -77,7 +77,7 @@ public class AiClientTests
     {
         FakeHttpHandler handler = new FakeHttpHandler(HttpStatusCode.OK, GOOD_JSON);
 
-        await MakeClient(handler, KEY).AskAsync(OneMessage(), CancellationToken.None);
+        await MakeClient(handler, KEY).AskAsync(OneMessage(), new ArmInfo[0],CancellationToken.None);
 
         Assert.IsNotNull(handler.LastRequest);
         Assert.IsNotNull(handler.LastRequest.Headers.Authorization);
@@ -91,7 +91,7 @@ public class AiClientTests
     {
         FakeHttpHandler handler = new FakeHttpHandler(HttpStatusCode.InternalServerError, "");
 
-        AiReply reply = await MakeClient(handler, KEY).AskAsync(OneMessage(), CancellationToken.None);
+        AiReply reply = await MakeClient(handler, KEY).AskAsync(OneMessage(), new ArmInfo[0],CancellationToken.None);
 
         Assert.IsFalse(reply.IsOk);
         Assert.AreEqual("the AI service returned an error (status 500)", reply.ErrorMessage);
@@ -103,7 +103,7 @@ public class AiClientTests
     {
         FakeHttpHandler handler = new FakeHttpHandler(HttpStatusCode.TooManyRequests, "");
 
-        AiReply reply = await MakeClient(handler, KEY).AskAsync(OneMessage(), CancellationToken.None);
+        AiReply reply = await MakeClient(handler, KEY).AskAsync(OneMessage(), new ArmInfo[0],CancellationToken.None);
 
         Assert.AreEqual(BUSY_MESSAGE, reply.ErrorMessage);
     }
@@ -114,7 +114,7 @@ public class AiClientTests
     {
         FakeHttpHandler handler = new FakeHttpHandler(new TaskCanceledException());
 
-        AiReply reply = await MakeClient(handler, KEY).AskAsync(OneMessage(), CancellationToken.None);
+        AiReply reply = await MakeClient(handler, KEY).AskAsync(OneMessage(), new ArmInfo[0],CancellationToken.None);
 
         Assert.AreEqual(TIMEOUT_MESSAGE, reply.ErrorMessage);
     }
@@ -125,7 +125,7 @@ public class AiClientTests
     {
         FakeHttpHandler handler = new FakeHttpHandler(new HttpRequestException("no such host"));
 
-        AiReply reply = await MakeClient(handler, KEY).AskAsync(OneMessage(), CancellationToken.None);
+        AiReply reply = await MakeClient(handler, KEY).AskAsync(OneMessage(), new ArmInfo[0],CancellationToken.None);
 
         Assert.AreEqual(NO_NETWORK_MESSAGE, reply.ErrorMessage);
     }
@@ -136,7 +136,7 @@ public class AiClientTests
     {
         FakeHttpHandler handler = new FakeHttpHandler(HttpStatusCode.OK, "");
 
-        AiReply reply = await MakeClient(handler, KEY).AskAsync(OneMessage(), CancellationToken.None);
+        AiReply reply = await MakeClient(handler, KEY).AskAsync(OneMessage(), new ArmInfo[0],CancellationToken.None);
 
         Assert.AreEqual(BAD_JSON_MESSAGE, reply.ErrorMessage);
     }
@@ -147,7 +147,7 @@ public class AiClientTests
     {
         FakeHttpHandler handler = new FakeHttpHandler(HttpStatusCode.OK, "{not json");
 
-        AiReply reply = await MakeClient(handler, KEY).AskAsync(OneMessage(), CancellationToken.None);
+        AiReply reply = await MakeClient(handler, KEY).AskAsync(OneMessage(), new ArmInfo[0],CancellationToken.None);
 
         Assert.AreEqual(BAD_JSON_MESSAGE, reply.ErrorMessage);
     }
@@ -158,7 +158,7 @@ public class AiClientTests
     {
         FakeHttpHandler handler = new FakeHttpHandler(HttpStatusCode.OK, """{"id":"abc"}""");
 
-        AiReply reply = await MakeClient(handler, KEY).AskAsync(OneMessage(), CancellationToken.None);
+        AiReply reply = await MakeClient(handler, KEY).AskAsync(OneMessage(), new ArmInfo[0],CancellationToken.None);
 
         Assert.AreEqual(BAD_JSON_MESSAGE, reply.ErrorMessage);
     }
@@ -178,7 +178,7 @@ public class AiClientTests
 
         for (int index = 0; index < handlers.Length; index++)
         {
-            AiReply reply = await MakeClient(handlers[index], KEY).AskAsync(OneMessage(), CancellationToken.None);
+            AiReply reply = await MakeClient(handlers[index], KEY).AskAsync(OneMessage(), new ArmInfo[0],CancellationToken.None);
 
             Assert.IsFalse(reply.IsOk);
             Assert.DoesNotContain(KEY, reply.ErrorMessage);
@@ -193,7 +193,7 @@ public class AiClientTests
         CancellationTokenSource cancel_source = new CancellationTokenSource();
         cancel_source.Cancel();
 
-        AiReply reply = await MakeClient(handler, KEY).AskAsync(OneMessage(), cancel_source.Token);
+        AiReply reply = await MakeClient(handler, KEY).AskAsync(OneMessage(), new ArmInfo[0],cancel_source.Token);
 
         Assert.AreEqual(STOPPED_MESSAGE, reply.ErrorMessage);
     }
@@ -210,7 +210,7 @@ public class AiClientTests
             FakeHttpHandler handler = new FakeHttpHandler(HttpStatusCode.OK, GOOD_JSON);
             AiClient client = new AiClient(bad_endpoints[index], MODEL, KEY, handler);
 
-            AiReply reply = await client.AskAsync(OneMessage(), CancellationToken.None);
+            AiReply reply = await client.AskAsync(OneMessage(), new ArmInfo[0],CancellationToken.None);
 
             Assert.AreEqual(NO_ENDPOINT_MESSAGE, reply.ErrorMessage);
             Assert.AreEqual(0, handler.CallCount);

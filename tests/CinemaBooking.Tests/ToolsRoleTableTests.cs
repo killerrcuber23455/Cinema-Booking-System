@@ -145,5 +145,36 @@ namespace CinemaBooking.Tests
 
             Assert.AreEqual(1, _user_repository.AuditRows.Count);
         }
+
+
+        [TestMethod]
+        public void ListArms_HasOneEntryForEveryArm()
+        {
+            Tools tools = MakeTools();
+
+            ArmInfo[] arms = tools.ListArms();
+
+            Assert.AreEqual(ARMS.Length, arms.Length);
+            for (int index = 0; index < ARMS.Length; index++)
+            {
+                Assert.AreEqual(ARMS[index], arms[index].Name);
+                Assert.IsFalse(string.IsNullOrWhiteSpace(arms[index].Description), ARMS[index]);
+            }
+        }
+
+        // the list the ai sees and the role table cannot drift apart
+        [TestMethod]
+        public void ListArms_EveryListedArm_IsKnownToTheRoleTable()
+        {
+            Tools tools = MakeTools();
+            ArmInfo[] arms = tools.ListArms();
+
+            for (int index = 0; index < arms.Length; index++)
+            {
+                tools.Run(arms[index].Name, InputsFor(arms[index].Name), SessionFor(Role.Guest));
+
+                Assert.AreNotEqual(DENIED, LastAction(), arms[index].Name);
+            }
+        }
     }
 }

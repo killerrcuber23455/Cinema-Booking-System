@@ -17,6 +17,9 @@ namespace CinemaBooking.Tests.Fakes
         // the chat sent on the last call
         public AgentMessage[] LastMessages { get; private set; }
 
+        // the arm list sent on the last call
+        public ArmInfo[] LastArms { get; private set; }
+
         // wait this long before answering (0 = answer at once), used for the timeout and cancel tests
         public int DelayMilliseconds { get; set; }
 
@@ -27,10 +30,11 @@ namespace CinemaBooking.Tests.Fakes
             _next_reply = 0;
             CallCount = 0;
             LastMessages = new AgentMessage[0];
+            LastArms = new ArmInfo[0];
             DelayMilliseconds = 0;
         }
 
-        public async Task<AiReply> AskAsync(AgentMessage[] messages, CancellationToken cancel_token)
+        public async Task<AiReply> AskAsync(AgentMessage[] messages, ArmInfo[] arms, CancellationToken cancel_token)
         {
             CallCount++;
             LastMessages = messages;
