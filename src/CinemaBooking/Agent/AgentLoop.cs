@@ -1,5 +1,6 @@
 ﻿// the agent loop: asks the ai, runs the arm it wants, stops at the limits (owner: shankar)
 using System;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using CinemaBooking.Data;
@@ -62,7 +63,7 @@ namespace CinemaBooking.Agent
             _memory.Add(USER_ROLE, user_text);
 
             // tool results live here, not in memory
-            AgentMessage[] work_list = new AgentMessage[MAX_STEPS];
+            AgentMessage[] work_list = new AgentMessage[MAX_STEPS * 2];
             int work_count = 0;
             int steps = 0;
 
@@ -138,7 +139,10 @@ namespace CinemaBooking.Agent
                         return new AgentResult(result, _tools.LastProposal);
                     }
 
-                    work_list[work_count] = new AgentMessage(TOOL_ROLE, result);
+                    // the call and its result go back with the same id, the way the api wants them
+                    work_list[work_count] = new AgentMessage(ASSISTANT_ROLE, "", reply.ArmCallId, reply.ArmName, ArgumentsAsJson(reply.ArmInputs));
+                    work_count++;
+                    work_list[work_count] = new AgentMessage(TOOL_ROLE, result, reply.ArmCallId);
                     work_count++;
                 }
             }
@@ -163,6 +167,19 @@ namespace CinemaBooking.Agent
             }
 
             return chat;
+        }
+
+        // the inputs of a call as a json text, the form the api keeps them in
+        private static string ArgumentsAsJson(AgentInput[] inputs)
+        {
+            JsonObject arguments = new JsonObject();
+
+            for (int index = 0; index < inputs.Length; index++)
+            {
+                arguments[inputs[index].Name] = inputs[index].Value;
+            }
+
+            return arguments.ToJsonString();
         }
 
         // writes the audit row for a stop and gives back the text for the person
