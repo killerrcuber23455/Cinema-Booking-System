@@ -39,7 +39,7 @@ namespace CinemaBooking.Agent
             _api_key = api_key;
         }
 
-        public async Task<AiReply> AskAsync(AgentMessage[] messages, CancellationToken cancel_token)
+        public async Task<AiReply> AskAsync(AgentMessage[] messages, ArmInfo[] arms, CancellationToken cancel_token)
         {
             if (!HasRealKey())
             {
