@@ -269,6 +269,10 @@ async function start() {
         signed_in = null;
     }
     setBookingAs(is_customer);
+    // a signed in member always books on their own account, so the member or guest switch is not shown (card 452)
+    if (is_customer) {
+        document.getElementById("booking-as").hidden = true;
+    }
 
     const birth_box = document.getElementById("guest-birth");
     birth_box.value = storedBirth();

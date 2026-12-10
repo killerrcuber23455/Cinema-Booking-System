@@ -1,4 +1,5 @@
 // sign up, sign in, sign out and "who is signed in" for the website (owner: divyesh)
+// changing the password from the settings page (card 452)
 // the rules stay where they are: SignUpInput and LoginInput check the boxes, AuthService checks the account.
 // this controller only passes the boxes on and keeps a sign in cookie with the email, name, role, member id and date of birth, never the password
 using System.Globalization;
@@ -38,6 +39,13 @@ namespace CinemaBooking.Web.Controllers
             public string? Password { get; set; }
             public string? ConfirmPassword { get; set; }
             public string? DateOfBirth { get; set; }
+        }
+
+        // what the settings page sends to change the password
+        public class PasswordForm
+        {
+            public string? CurrentPassword { get; set; }
+            public string? NewPassword { get; set; }
         }
 
         public class SignInForm
@@ -131,8 +139,34 @@ namespace CinemaBooking.Web.Controllers
             return Ok(new { signedIn = false });
         }
 
+        // POST api/account/password   { currentPassword, newPassword }
+        // AuthService checks the current password, the lock and the new password rules. 401 when nobody is signed in
+        [HttpPost("password")]
+        public IActionResult ChangePassword(PasswordForm form)
+        {
+            if (User.Identity == null || !User.Identity.IsAuthenticated)
+            {
+                return Unauthorized(new { message = "sign in to change your password" });
+            }
+
+            Role role;
+            if (!Enum.TryParse(User.FindFirstValue(ClaimTypes.Role), out role))
+            {
+                role = Role.Guest;
+            }
+            string email = User.FindFirstValue(ClaimTypes.Email) ?? "";
+
+            string error_message;
+            if (!_auth_service.ChangePassword(role, email, form.CurrentPassword ?? "", form.NewPassword ?? "", out error_message))
+            {
+                return BadRequest(new { message = error_message });
+            }
+            return Ok(new { changed = true });
+        }
+
         // GET api/account/me
-        // always 200: signedIn false for a visitor, or the name, role and current points of the signed in user
+        // always 200: signedIn false for a visitor, or the name, email, role, current points and tier of the signed in user
+        // the tier is sent so the account page shows it without working it out (card 452)
         [HttpGet("me")]
         public IActionResult Me()
         {
@@ -143,7 +177,10 @@ namespace CinemaBooking.Web.Controllers
 
             string name = User.FindFirstValue(ClaimTypes.Name) ?? "";
             string role = User.FindFirstValue(ClaimTypes.Role) ?? Role.Guest.ToString();
+            string email = User.FindFirstValue(ClaimTypes.Email) ?? "";
             int points = 0;
+            // staff and admin have no member row, so no tier
+            string tier = "";
 
             // points change after every booking, so they are read again instead of being kept in the cookie
             int member_id;
@@ -154,10 +191,11 @@ namespace CinemaBooking.Web.Controllers
                 {
                     points = member.Points;
                     name = member.Name;
+                    tier = member.Tier.ToString();
                 }
             }
 
-            return Ok(new { signedIn = true, name, role, points });
+            return Ok(new { signedIn = true, name, email, role, points, tier });
         }
 
         // checks the account with AuthService and, when it is right, writes the sign in cookie
