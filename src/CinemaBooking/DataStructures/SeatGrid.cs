@@ -180,5 +180,29 @@ namespace CinemaBooking.DataStructures
 
             return result;
         }
+
+        // the aisles are after seat 3 and after seat 9, only on a row of more than 6 seats (card 511)
+        public bool SameAisleBlock(int seat_a, int seat_b)
+        {
+            return false;
+        }
+
+        // every block of count free seats side by side in one row, never across an aisle
+        public string[][] FindTogether(int count)
+        {
+            return new string[0][];
+        }
+
+        // the same blocks, but the seat before and the seat after each block must be free too
+        public string[][] FindWithSpace(int count)
+        {
+            return new string[0][];
+        }
+
+        // higher means closer to the middle of the room, -1 for a bad seat code
+        public int MiddleScore(string seat_code)
+        {
+            return 0;
+        }
     }
 }
