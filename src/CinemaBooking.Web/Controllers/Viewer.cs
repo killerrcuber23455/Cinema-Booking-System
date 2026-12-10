@@ -1,7 +1,7 @@
 // who is looking at a page, and how old they are, for the age lock of the films, film and seat pages (owner: divyesh)
 // a guest's age comes from the date of birth in the address, a member's from the account, never from the address.
 // staff and admin book for people at the counter, so they see every film open.
-// members have no date of birth until card 507 is merged, then it is read from the account here
+// a member's date of birth is put in the sign in cookie from the account (card 507), so a member with none sees only films for all ages
 using System.Globalization;
 using System.Security.Claims;
 using CinemaBooking.Models;
@@ -11,6 +11,7 @@ namespace CinemaBooking.Web.Controllers
     public class Viewer
     {
         private const string BIRTH_FORMAT = "yyyy-MM-dd";
+        private const string BIRTH_CLAIM = "birth";
 
         // rating 0 is for all ages, so anyone can book it, even with no date of birth
         private const int ALL_AGES = 0;
@@ -40,8 +41,8 @@ namespace CinemaBooking.Web.Controllers
                 else
                 {
                     viewer.Kind = "member";
+                    viewer.Age = AgeFromText(user.FindFirstValue(BIRTH_CLAIM), DateTime.Today);
                 }
-                viewer.Age = null;
                 return viewer;
             }
 

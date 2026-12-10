@@ -1,6 +1,7 @@
 // booking on the website (card 451): the price before booking, then the booking itself (owner: divyesh)
 // every rule stays in C#: BookingService books, LoyaltyService prices, Viewer holds the age lock.
 // the page only shows what this controller sends back, it never works out a price itself
+using System.Globalization;
 using System.Security.Claims;
 using CinemaBooking.DataStructures;
 using CinemaBooking.Models;
@@ -19,6 +20,7 @@ namespace CinemaBooking.Web.Controllers
         private const string NOT_SAVED_MESSAGE = "the booking could not be saved, please try again";
         private const string MEMBER_ID_CLAIM = "member_id";
         private const char FIRST_ROW = 'A';
+        private const string BIRTH_FORMAT = "yyyy-MM-dd";
 
         private readonly ShowingTable _showing_table;
         private readonly FilmService _film_service;
@@ -116,8 +118,21 @@ namespace CinemaBooking.Web.Controllers
             try
             {
                 // paying with points is card 330, so 0 points until it is done
-                is_booked = _booking_service.BookSeats(RoleOfVisitor(), member_id, guest_name, guest_email, guest_phone,
-                    found_showing.Id, seat_codes, 0, out booking, out error_message);
+                if (viewer.SeesEverything)
+                {
+                    // staff and admin book for people at the counter and check the age there, so the core skips it
+#pragma warning disable CS0618
+                    is_booked = _booking_service.BookSeats(RoleOfVisitor(), member_id, guest_name, guest_email, guest_phone,
+                        found_showing.Id, seat_codes, 0, out booking, out error_message);
+#pragma warning restore CS0618
+                }
+                else
+                {
+                    // BookingService checks the age again (card 507): a member's from the account, a guest's from the form
+                    DateTime? guest_date_of_birth = member == null ? ParseBirth(form.Birth) : null;
+                    is_booked = _booking_service.BookSeats(RoleOfVisitor(), member_id, guest_name, guest_email, guest_phone,
+                        found_showing.Id, seat_codes, 0, guest_date_of_birth, out booking, out error_message);
+                }
             }
             catch (Exception)
             {
@@ -188,6 +203,18 @@ namespace CinemaBooking.Web.Controllers
             }
             error_message = "";
             return true;
+        }
+
+        // the guest's date of birth from the form, or null when it is missing or not a date
+        private static DateTime? ParseBirth(string? birth)
+        {
+            DateTime date_of_birth;
+            if (string.IsNullOrWhiteSpace(birth)
+                || !DateTime.TryParseExact(birth.Trim(), BIRTH_FORMAT, CultureInfo.InvariantCulture, DateTimeStyles.None, out date_of_birth))
+            {
+                return null;
+            }
+            return date_of_birth;
         }
 
         // a seat code like C5: a row letter inside the screen, then a seat number inside the row

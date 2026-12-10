@@ -1,6 +1,7 @@
 // sign up, sign in, sign out and "who is signed in" for the website (owner: divyesh)
 // the rules stay where they are: SignUpInput and LoginInput check the boxes, AuthService checks the account.
-// this controller only passes the boxes on and keeps a sign in cookie with the email, name, role and member id, never the password
+// this controller only passes the boxes on and keeps a sign in cookie with the email, name, role, member id and date of birth, never the password
+using System.Globalization;
 using System.Security.Claims;
 using CinemaBooking.Models;
 using CinemaBooking.Services;
@@ -16,6 +17,8 @@ namespace CinemaBooking.Web.Controllers
     public class AccountController : ControllerBase
     {
         private const string MEMBER_ID_CLAIM = "member_id";
+        private const string BIRTH_CLAIM = "birth";
+        private const string BIRTH_FORMAT = "yyyy-MM-dd";
 
         private readonly AuthService _auth_service;
         private readonly MemberService _member_service;
@@ -26,7 +29,7 @@ namespace CinemaBooking.Web.Controllers
             _member_service = member_service;
         }
 
-        // what the sign up page sends. date of birth is read but not saved until card 507 adds it to the members table
+        // what the sign up page sends. the date of birth is saved with the member (card 507), as yyyy-MM-dd
         public class SignUpForm
         {
             public string? Name { get; set; }
@@ -67,8 +70,29 @@ namespace CinemaBooking.Web.Controllers
             }
 
             string error_message;
-            if (!_auth_service.SignUp((form.Name ?? "").Trim(), (form.Email ?? "").Trim(), (form.Phone ?? "").Trim(),
-                form.Password ?? "", out error_message))
+            string name = (form.Name ?? "").Trim();
+            string email = (form.Email ?? "").Trim();
+            string phone = (form.Phone ?? "").Trim();
+            bool is_signed_up;
+
+            // with a date of birth the member rules of card 507 check it and save it with the member.
+            // without one the account is made as before, and that member can only book films for all ages
+            if (string.IsNullOrWhiteSpace(form.DateOfBirth))
+            {
+                is_signed_up = _auth_service.SignUp(name, email, phone, form.Password ?? "", out error_message);
+            }
+            else
+            {
+                DateTime date_of_birth;
+                if (!DateTime.TryParseExact(form.DateOfBirth.Trim(), BIRTH_FORMAT, CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out date_of_birth))
+                {
+                    return BadRequest(new { message = "date of birth must be a date" });
+                }
+                is_signed_up = _auth_service.SignUp(name, email, phone, form.Password ?? "", date_of_birth, out error_message);
+            }
+
+            if (!is_signed_up)
             {
                 return BadRequest(new { message = error_message });
             }
@@ -161,6 +185,12 @@ namespace CinemaBooking.Web.Controllers
             if (member != null)
             {
                 claims.Add(new Claim(MEMBER_ID_CLAIM, member.Id.ToString()));
+
+                // the pages read a member's age from here, never from the address (card 507)
+                if (member.DateOfBirth.HasValue)
+                {
+                    claims.Add(new Claim(BIRTH_CLAIM, member.DateOfBirth.Value.ToString(BIRTH_FORMAT, CultureInfo.InvariantCulture)));
+                }
             }
 
             ClaimsIdentity identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
