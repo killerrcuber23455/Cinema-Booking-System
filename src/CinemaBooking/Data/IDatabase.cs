@@ -1,4 +1,5 @@
 // the database methods the services use, so a fake database can replace sql server in tests (owner: kushal)
+using System;
 using CinemaBooking.DataStructures;
 using CinemaBooking.Models;
 
@@ -30,6 +31,12 @@ namespace CinemaBooking.Data
         // updates points and tier, false if the member is not found
         bool UpdateMemberPoints(int member_id, int points, int lifetime_points, Tier tier);
 
+        // sets or clears the date of birth of a member, false if the member is not found (card 507)
+        bool UpdateMemberDateOfBirth(int member_id, DateTime? date_of_birth);
+
+        // the age rating (0, 12, 15 or 18) of a film, -1 if the film is not found (card 507)
+        int GetFilmAgeRating(int film_id);
+
         // saves the booking and its seats in one transaction, -1 if a seat is taken.
         // a member booking also adds its points in the same transaction
         int SaveBooking(Booking booking);
@@ -54,6 +61,15 @@ namespace CinemaBooking.Data
 
         // loads every showing into the table with its taken seats marked
         int LoadShowings(ShowingTable showing_table);
+
+        // loads only the showings that start after from_time, with their taken seats marked.
+        // a database class that does not write its own version loads every showing, like LoadShowings
+        int LoadFutureShowings(ShowingTable showing_table, DateTime from_time) => LoadShowings(showing_table);
+
+        // finds one showing by id so it can be shown on screen (film and time), null if there is none.
+        // it is for showing only and must never be put in the showing table.
+        // a database class that does not write its own version finds nothing
+        Showing? FindShowingForDisplay(int showing_id) => null;
 
         // deletes a showing by id, false if it is not found or the showing has bookings
         bool DeleteShowing(int showing_id);

@@ -192,6 +192,34 @@ public class FakeDatabase : IDatabase
         return CopyMember(stored, stored.Id);
     }
 
+    // sets or clears the date of birth of a member, false if the member id is not found
+    public bool UpdateMemberDateOfBirth(int member_id, DateTime? date_of_birth)
+    {
+        Member? member = FindMemberById(member_id);
+        if (member == null)
+        {
+            return false;
+        }
+
+        member.DateOfBirth = date_of_birth;
+        return true;
+    }
+
+    // the age rating of a film in the fake, -1 if there is no such film
+    public int GetFilmAgeRating(int film_id)
+    {
+        Film[] all_films = _films.ListAll();
+        for (int index = 0; index < all_films.Length; index++)
+        {
+            if (all_films[index].Id == film_id)
+            {
+                return all_films[index].AgeRating;
+            }
+        }
+
+        return -1;
+    }
+
     // changes a member's points and tier, false if the member id is not found
     public bool UpdateMemberPoints(int member_id, int points, int lifetime_points, Tier tier)
     {
@@ -535,8 +563,10 @@ public class FakeDatabase : IDatabase
     // a new member with the same details and the given id
     private static Member CopyMember(Member member, int id)
     {
-        return new Member(id, member.Name, member.Email, member.Phone, member.Tier,
+        Member copy = new Member(id, member.Name, member.Email, member.Phone, member.Tier,
             member.Points, member.LifetimePoints, member.JoinedAt);
+        copy.DateOfBirth = member.DateOfBirth;
+        return copy;
     }
 
     // a new booking with the same details and the given id

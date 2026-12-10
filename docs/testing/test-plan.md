@@ -2,33 +2,33 @@
 
 Author: Akilesh Sookhareea (Tester 1)
 Card: 354 (AB#354)
-Status: draft 4, 22 Nov 2026. Limits and decisions come from Shankar's validation rules table and Divyesh's messages. Rows still marked TBC wait for an answer.
+Status: updated 5 Dec 2026. Limits and decisions come from Shankar's validation rules table and Divyesh's messages.
 
 ## 1. Testing approach
 
 We use four kinds of test, because each one catches a different kind of mistake. The Test type column in the table below says which kind a row is.
 
-**White-box (unit) tests.** I write these while looking at the code, so every branch of a rule gets at least one test. Each test checks one class or method on its own: Film, Screen, Showing, Member, Booking, FilmService, and the booking, loyalty and login services. They are MSTest tests that follow Arrange, Act, Assert, with one idea per test. They don't open a window or touch the real database, so they run quickly and give the same answer every time.
+White-box (unit) tests. I write these while looking at the code, so every branch of a rule gets at least one test. Each test checks one class or method on its own: Film, Screen, Showing, Member, Booking, FilmService, and the booking, loyalty and login services. They are MSTest tests that follow Arrange, Act, Assert, with one idea per test. They don't open a window or touch the real database, so they run quickly and give the same answer every time.
 
-**Black-box tests.** These are written from the rules only, without reading the code. For each rule we try a valid value, an invalid value and the values at the edges. We write the cases this way first, using the validation rules table. After that I read the code and add a white-box test for any branch we missed.
+Black-box tests. These are written from the rules only, without reading the code. For each rule we try a valid value, an invalid value and the values at the edges. We write the cases this way first, using the validation rules table. After that I read the code and add a white-box test for any branch we missed.
 
-**Integration tests.** These check that parts work together, for example a service talking to the real Database class. They run on a separate test SQL Server database and never on the real one. Irwin writes the data-side rows (hash table, linked list, seat grid, search, file loader, database, users and audit log) and I merge them into this file.
+Integration tests. These check that parts work together, for example a service talking to the real Database class. They run on a separate test SQL Server database and never on the real one. Irwin writes the data-side rows (hash table, linked list, seat grid, search, file loader, database, users and audit log) and I merge them into this file.
 
-**System tests.** These run the whole program through its windows by hand. Irwin goes through the full journeys (a guest books, a guest signs up, a customer books and cancels, staff book for a walk-in, an admin adds a showing) and I help. We keep screenshots as proof.
+System tests. These run the whole program through its windows by hand. Irwin goes through the full journeys (a guest books, a guest signs up, a customer books and cancels, staff book for a walk-in, an admin adds a showing) and I help. We keep screenshots as proof.
 
-**More test types.** Regression means we run the whole suite again after every merge and every bug fix and write down the date and the result. Performance means we time things with about 1000 films (resize and search) and a booking, in ms. Security means SQL injection text in every text box, role checks, lock-out after 3 wrong passwords and no plain text passwords. Boundary/negative means the edge values and the wrong input for each rule. Every test is either Automatic (an MSTest test) or Manual (by hand, with a screenshot).
+More test types. Regression means we run the whole suite again after every merge and every bug fix and write down the date and the result. Performance means we time things with about 1000 films (resize and search) and a booking, in ms. Security means SQL injection text in every text box, role checks, lock-out after 3 wrong passwords and no plain text passwords. Boundary/negative means the edge values and the wrong input for each rule. Every test is either Automatic (an MSTest test) or Manual (by hand, with a screenshot).
 
-**Test-driven development.** From Sprint 3, for code that isn't written yet, we work in three steps. First red: write a test that fails and commit it. Then green: write just enough code to make it pass. Then refactor: tidy up and check the tests still pass. We save a Test Explorer screenshot of the red run and the green run in docs/testing/screenshots. The failing tests are pushed before the developer starts the code. The older code (Film, Member, Booking and the hash table) was tested after it was written, and the report says so.
+Test-driven development. From Sprint 3, for code that isn't written yet, we work in three steps. First red: write a test that fails and commit it. Then green: write just enough code to make it pass. Then refactor: tidy up and check the tests still pass. We save a Test Explorer screenshot of the red run and the green run in docs/testing/screenshots. The failing tests are pushed before the developer starts the code. The older code (Film, Member, Booking and the hash table) was tested after it was written, and the report says so.
 
-**Choosing test values.** For each rule we test a normal value, a clearly wrong value, and the values just inside and just outside the limit. For example, the seats run from A1 to H12, so A1 and H12 must be accepted while A0, A13 and I1 must be refused. For the tiers we test 99, 100, 299 and 300 lifetime points. We also test empty input and things that don't exist.
+Choosing test values. For each rule we test a normal value, a clearly wrong value, and the values just inside and just outside the limit. For example, the seats run from A1 to H12, so A1 and H12 must be accepted while A0, A13 and I1 must be refused. For the tiers we test 99, 100, 299 and 300 lifetime points. We also test empty input and things that don't exist.
 
-**When the tests are written.** The test cases and their expected results come from the requirements and the validation rules table, written before or while the code is built. We never copy what the program prints into the expected column. If the actual result is different, either the code or our reading of the rule is wrong, and we work out which.
+When the tests are written. The test cases and their expected results come from the requirements and the validation rules table, written before or while the code is built. We never copy what the program prints into the expected column. If the actual result is different, either the code or our reading of the rule is wrong, and we work out which.
 
-**Results.** The Pass/Fail column only holds Pass, Fail or Not run.
+Results. The Pass/Fail column only holds Pass, Fail or Not run.
 
-**Bugs.** Every failing test becomes a Bug card in Azure Boards with the steps to repeat it, the expected result, the actual result and how serious it is. The card goes to the developer who owns that code. After the fix we run all the unit tests again, repeat the steps that failed, and only then close the card.
+Bugs. Every failing test becomes a Bug card in Azure Boards with the steps to repeat it, the expected result, the actual result and how serious it is. The card goes to the developer who owns that code. After the fix we run all the unit tests again, repeat the steps that failed, and only then close the card.
 
-**What we don't test.** We don't test Visual Studio or .NET themselves. For the AI agent we don't judge what the model says, only that our own code checks the user's role and uses the same services as the buttons.
+What we don't test. We don't test Visual Studio or .NET themselves. For the AI agent we don't judge what the model says, only that our own code checks the user's role and uses the same services as the buttons.
 
 ## 2. Test-case table
 
@@ -93,17 +93,17 @@ A screen has Rows and SeatsPerRow (two screens of 8 rows by 12 seats to start). 
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| SHOWING-01 | White-box | Automatic | Showing | Valid showing is accepted | A valid screen and film exist; the showing table is empty | Existing film, existing screen, start time in the future, price 250 | Data matches the expected result | Accepted |  | Not run |  | Akilesh |  |
-| SHOWING-02 | White-box | Automatic | Showing | Film does not exist | A valid screen and film exist; the showing table is empty | Film ID not in the table | Nothing is stored or changed | Rejected with a clear message |  | Not run |  | Akilesh |  |
+| SHOWING-01 | White-box | Automatic | Showing | Valid showing is accepted | A valid screen and film exist; the showing table is empty | Existing film, existing screen, start time in the future, price 250 | Data matches the expected result | Accepted | As expected, covered by ShowingAdminServiceTests.AddShowing_GoodValues_ReturnsTrueAndTheShowingIsInTheTable | Pass | 2026-12-08 | Akilesh |  |
+| SHOWING-02 | White-box | Automatic | Showing | Film does not exist | A valid screen and film exist; the showing table is empty | Film ID not in the table | Nothing is stored or changed | Rejected with a clear message | As expected, covered by ShowingAdminServiceTests.AddShowing_FilmDoesNotExist_IsRefusedAndNothingIsAdded | Pass | 2026-12-08 | Akilesh |  |
 | SHOWING-03 | White-box | Automatic | Showing | Screen does not exist | A valid screen and film exist; the showing table is empty | Screen ID not in the table | Nothing is stored or changed | Rejected |  | Not run |  | Akilesh |  |
-| SHOWING-04 | Boundary/negative | Automatic | Showing | Price of zero is refused | A valid screen and film exist; the showing table is empty | Price 0 | Nothing is stored or changed | Rejected (the price must be above 0) |  | Not run |  | Akilesh |  |
-| SHOWING-05 | Boundary/negative | Automatic | Showing | Negative price | A valid screen and film exist; the showing table is empty | Price -1 | Nothing is stored or changed | Rejected |  | Not run |  | Akilesh |  |
-| SHOWING-06 | White-box | Automatic | Showing | Start time in the past is refused | A valid screen and film exist; the showing table is empty | Start time yesterday | Nothing is stored or changed | Rejected |  | Not run |  | Akilesh |  |
+| SHOWING-04 | Boundary/negative | Automatic | Showing | Price of zero is refused | A valid screen and film exist; the showing table is empty | Price 0 | Nothing is stored or changed | Rejected (the price must be above 0) | As expected, covered by ShowingInputTests.CheckBoxes_PriceIsZero_SaysAboveZero | Pass | 2026-12-08 | Akilesh |  |
+| SHOWING-05 | Boundary/negative | Automatic | Showing | Negative price | A valid screen and film exist; the showing table is empty | Price -1 | Nothing is stored or changed | Rejected | As expected, covered by ShowingInputTests.CheckBoxes_PriceIsNegative_SaysAboveZero | Pass | 2026-12-08 | Akilesh |  |
+| SHOWING-06 | White-box | Automatic | Showing | Start time in the past is refused | A valid screen and film exist; the showing table is empty | Start time yesterday | Nothing is stored or changed | Rejected | As expected, covered by ShowingInputTests.CheckBoxes_StartInThePast_SaysItMustBeInTheFuture | Pass | 2026-12-08 | Akilesh |  |
 | SHOWING-07 | White-box | Automatic | Showing | Two showings overlap on the same screen | A valid screen and film exist; the showing table is empty | Same screen, a second showing starting before the first one ends | Nothing is stored or changed | Rejected |  | Not run |  | Akilesh |  |
-| SCREEN-01 | White-box | Automatic | Screen | Valid screen | A valid screen and film exist; the showing table is empty | Name "Screen 1", rows 8, seats per row 12 | Data matches the expected result | Accepted, 96 seats |  | Not run |  | Akilesh |  |
-| SCREEN-02 | White-box | Automatic | Screen | Zero rows | A valid screen and film exist; the showing table is empty | Rows 0 | Nothing is stored or changed | Rejected |  | Not run |  | Akilesh |  |
-| SCREEN-03 | White-box | Automatic | Screen | Zero seats per row | A valid screen and film exist; the showing table is empty | Seats per row 0 | Nothing is stored or changed | Rejected |  | Not run |  | Akilesh |  |
-| SCREEN-04 | White-box | Automatic | Screen | Rows over the maximum | A valid screen and film exist; the showing table is empty | Rows [MAX_ROWS] + 1 | Nothing is stored or changed | Rejected |  | Not run |  | Akilesh |  |
+| SCREEN-01 | White-box | Automatic | Screen | Valid screen | A valid screen and film exist; the showing table is empty | Name "Screen 1", rows 8, seats per row 12 | Data matches the expected result | Accepted, 96 seats | As expected, covered by CinemaScreenTests.IsValid_GoodScreen_ReturnsTrueWithNoErrors | Pass | 2026-12-08 | Akilesh |  |
+| SCREEN-02 | White-box | Automatic | Screen | Zero rows | A valid screen and film exist; the showing table is empty | Rows 0 | Nothing is stored or changed | Rejected | As expected, covered by CinemaScreenTests.IsValidRowCount_Zero_ReturnsFalse | Pass | 2026-12-08 | Akilesh |  |
+| SCREEN-03 | White-box | Automatic | Screen | Zero seats per row | A valid screen and film exist; the showing table is empty | Seats per row 0 | Nothing is stored or changed | Rejected | As expected, covered by CinemaScreenTests.IsValidSeatsPerRow_Zero_ReturnsFalse | Pass | 2026-12-08 | Akilesh |  |
+| SCREEN-04 | White-box | Automatic | Screen | Rows over the maximum | A valid screen and film exist; the showing table is empty | Rows [MAX_ROWS] + 1 | Nothing is stored or changed | Rejected | As expected, covered by CinemaScreenTests.IsValidRowCount_TwentySeven_ReturnsFalse and ScreenServiceTests.AddScreen_TooManyRows_IsRefused | Pass | 2026-12-08 | Akilesh |  |
 
 ### Member
 
@@ -224,21 +224,21 @@ Card 336. These are written first (red), before the login code exists, and are i
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| LOGIN-01 | Integration | Automatic | Login | Correct email and password | TEST database with the users table and one Customer user (known password, failed attempts 0, not locked) | Valid user, correct password | The users table (failed attempts, lock state) matches the expected result; failed attempts stay 0 | Login succeeds |  | Not run |  | Akilesh |  |
-| LOGIN-02 | Black-box | Automatic | Login | Wrong password once | TEST database with the users table and one Customer user (known password, failed attempts 0, not locked) | Valid user, wrong password | The users table (failed attempts, lock state) matches the expected result; failed attempts is 1 | Refused, failed attempts becomes 1 |  | Not run |  | Akilesh |  |
-| LOGIN-03 | Black-box | Automatic | Login | Unknown email | TEST database with the users table; the email is not in it | Email that does not exist | No user changed; nothing is revealed about which part was wrong | Refused with a clear message |  | Not run |  | Akilesh |  |
-| LOGIN-04 | Integration | Automatic | Login | Three wrong tries lock the account | TEST database with the users table and one Customer user (known password, failed attempts 0, not locked) | Valid user, wrong password 3 times | The users table (failed attempts, lock state) matches the expected result; account locked | Account is locked; message: this account is locked, try again in N minutes |  | Not run |  | Akilesh |  |
-| LOGIN-05 | Black-box | Automatic | Login | Correct password while locked | TEST database with one locked Customer user | Locked user, correct password | The users table (failed attempts, lock state) matches the expected result; still locked | Refused, message: this account is locked, try again in N minutes |  | Not run |  | Akilesh |  |
-| LOGIN-06 | Integration | Automatic | Login | Lock ends after the lock time | TEST database with one locked user whose lock time has passed (set in the table, no waiting) | Locked user, 15 minutes (LOCK_MINUTES) have passed | The users table (failed attempts, lock state) matches the expected result; lock cleared | Login works again |  | Not run |  | Akilesh |  |
-| LOGIN-07 | Integration | Automatic | Login | Counter resets after a good login | TEST database with the users table and one Customer user (known password, failed attempts 0, not locked); 2 wrong tries already made | 2 wrong tries, then correct password | The users table (failed attempts, lock state) matches the expected result; failed attempts 0 | Login succeeds, failed attempts back to 0 (TBC with Shankar) |  | Not run |  | Akilesh |  |
+| LOGIN-01 | Integration | Automatic | Login | Correct email and password | TEST database with the users table and one Customer user (known password, failed attempts 0, not locked) | Valid user, correct password | The users table (failed attempts, lock state) matches the expected result; failed attempts stay 0 | Login succeeds | As expected on the fakes (FakeUserRepository, FakeDatabase), not on the real TEST database: LoginTests.Login_CorrectPasswordCustomer_ReturnsTrueWithRoleAndMember | Pass | 2026-12-08 | Akilesh |  |
+| LOGIN-02 | Black-box | Automatic | Login | Wrong password once | TEST database with the users table and one Customer user (known password, failed attempts 0, not locked) | Valid user, wrong password | The users table (failed attempts, lock state) matches the expected result; failed attempts is 1 | Refused, failed attempts becomes 1 | As expected on the fakes (FakeUserRepository, FakeDatabase), not on the real TEST database: LoginTests.Login_WrongPassword_IsRefusedWithTheSameMessage | Pass | 2026-12-08 | Akilesh |  |
+| LOGIN-03 | Black-box | Automatic | Login | Unknown email | TEST database with the users table; the email is not in it | Email that does not exist | No user changed; nothing is revealed about which part was wrong | Refused with a clear message | As expected on the fakes (FakeUserRepository, FakeDatabase), not on the real TEST database: LoginTests.Login_UnknownEmail_IsRefusedWithWrongLoginMessage | Pass | 2026-12-08 | Akilesh |  |
+| LOGIN-04 | Integration | Automatic | Login | Three wrong tries lock the account | TEST database with the users table and one Customer user (known password, failed attempts 0, not locked) | Valid user, wrong password 3 times | The users table (failed attempts, lock state) matches the expected result; account locked | Account is locked; message: this account is locked, try again in N minutes | As expected on the fakes (FakeUserRepository, FakeDatabase), not on the real TEST database: LoginTests.Login_ThirdWrongPassword_LocksTheAccountForFifteenMinutes | Pass | 2026-12-08 | Akilesh |  |
+| LOGIN-05 | Black-box | Automatic | Login | Correct password while locked | TEST database with one locked Customer user | Locked user, correct password | The users table (failed attempts, lock state) matches the expected result; still locked | Refused, message: this account is locked, try again in N minutes | As expected on the fakes (FakeUserRepository, FakeDatabase), not on the real TEST database: LoginTests.Login_AccountLocked_IsRefusedEvenWithCorrectPassword | Pass | 2026-12-08 | Akilesh |  |
+| LOGIN-06 | Integration | Automatic | Login | Lock ends after the lock time | TEST database with one locked user whose lock time has passed (set in the table, no waiting) | Locked user, 15 minutes (LOCK_MINUTES) have passed | The users table (failed attempts, lock state) matches the expected result; lock cleared | Login works again | As expected on the fakes (FakeUserRepository, FakeDatabase), not on the real TEST database: LoginTests.Login_CorrectPasswordAfterLockEnded_WorksAndResetsCounter | Pass | 2026-12-08 | Akilesh |  |
+| LOGIN-07 | Integration | Automatic | Login | Counter resets after a good login | TEST database with the users table and one Customer user (known password, failed attempts 0, not locked); 2 wrong tries already made | 2 wrong tries, then correct password | The users table (failed attempts, lock state) matches the expected result; failed attempts 0 | Login succeeds, failed attempts back to 0 (TBC with Shankar) | As expected on the fakes (FakeUserRepository, FakeDatabase), not on the real TEST database: LoginTests.Login_CorrectPasswordAfterWrongTries_ResetsCounterToZero | Pass | 2026-12-08 | Akilesh |  |
 | LOGIN-08 | Boundary/negative | Automatic | Login | Empty email | TEST database with the users table and one Customer user (known password, failed attempts 0, not locked) | Email "" | No user changed | Refused |  | Not run |  | Akilesh |  |
-| LOGIN-09 | Boundary/negative | Automatic | Login | Empty password | TEST database with the users table and one Customer user (known password, failed attempts 0, not locked) | Password "" | No user changed | Refused |  | Not run |  | Akilesh |  |
-| LOGIN-10 | Security | Automatic | Login | Password is not stored as plain text | TEST database with the users table empty | Create a user with password "abc123" | The Password column holds a hash and a salt, never the typed text | Stored hash is not "abc123"; two users with the same password get different hashes |  | Not run |  | Akilesh |  |
-| LOGIN-11 | Integration | Automatic | Login | A good login is written to the audit log (TBC with Shankar: is it logged?) | TEST database with the users table and one Customer user (known password, failed attempts 0, not locked) | Correct email and password | One new audit log row with the user and the time | One audit row: login, the user, the time |  | Not run |  | Akilesh |  |
-| LOGIN-12 | Integration | Automatic | Login | A failed login is written to the audit log (TBC with Shankar) | TEST database with the users table and one Customer user (known password, failed attempts 0, not locked) | Wrong password once | One new audit log row; the password is not in it | One audit row: failed login, the user, the time, no password |  | Not run |  | Akilesh |  |
+| LOGIN-09 | Boundary/negative | Automatic | Login | Empty password | TEST database with the users table and one Customer user (known password, failed attempts 0, not locked) | Password "" | No user changed | Refused | As expected on the fakes (FakeUserRepository, FakeDatabase), not on the real TEST database: LoginTests.Login_EmptyPassword_IsRefusedWithTheSameMessage | Pass | 2026-12-08 | Akilesh |  |
+| LOGIN-10 | Security | Automatic | Login | Password is not stored as plain text | TEST database with the users table empty | Create a user with password "abc123" | The Password column holds a hash and a salt, never the typed text | Stored hash is not "abc123"; two users with the same password get different hashes | As expected on the fakes (FakeUserRepository, FakeDatabase), not on the real TEST database: SignUpTests.SignUp_Password_IsStoredAsASaltedHash and PasswordHasherTests.HashPassword_SamePasswordTwoSalts_GivesDifferentHashes | Pass | 2026-12-08 | Akilesh |  |
+| LOGIN-11 | Integration | Automatic | Login | A good login is written to the audit log (TBC with Shankar: is it logged?) | TEST database with the users table and one Customer user (known password, failed attempts 0, not locked) | Correct email and password | One new audit log row with the user and the time | One audit row: login, the user, the time | As expected on the fakes (FakeUserRepository, FakeDatabase), not on the real TEST database: LoginTests.Login_GoodLogin_WritesALoginRow | Pass | 2026-12-08 | Akilesh |  |
+| LOGIN-12 | Integration | Automatic | Login | A failed login is written to the audit log (TBC with Shankar) | TEST database with the users table and one Customer user (known password, failed attempts 0, not locked) | Wrong password once | One new audit log row; the password is not in it | One audit row: failed login, the user, the time, no password | As expected on the fakes (FakeUserRepository, FakeDatabase), not on the real TEST database: LoginTests.Login_WrongPassword_WritesALoginFailedRowWithTheUser and Login_EveryOutcome_NeverWritesAPasswordOrHashInDetails | Pass | 2026-12-08 | Akilesh |  |
 | LOGIN-13 | Integration | Automatic | Login | Lock-out is kept in the database, not in memory | TEST database with the users table and one Customer user (known password, failed attempts 0, not locked) | 3 wrong passwords, then a new service object, then the right password | The users table says locked | Still refused, because the lock is read from the database |  | Not run |  | Akilesh |  |
 | LOGIN-14 | Integration | Automatic | Login | Each role logs in and gets its own role | TEST database with one Customer, one Staff and one Admin user | The right email and password of each | No user changed | Each one is logged in with the role stored for it; a Guest has no login |  | Not run |  | Akilesh |  |
-| LOGIN-15 | Boundary/negative | Automatic | Login | Wrong password on the third try and on the fourth try | TEST database with the users table and one Customer user (known password, failed attempts 0, not locked) | Wrong password 2 times (not locked), then a 3rd wrong password, then a 4th | Locked after the 3rd | 2 wrong tries: not locked; 3rd: locked; 4th: still refused |  | Not run |  | Akilesh |  |
+| LOGIN-15 | Boundary/negative | Automatic | Login | Wrong password on the third try and on the fourth try | TEST database with the users table and one Customer user (known password, failed attempts 0, not locked) | Wrong password 2 times (not locked), then a 3rd wrong password, then a 4th | Locked after the 3rd | 2 wrong tries: not locked; 3rd: locked; 4th: still refused | As expected on the fakes (FakeUserRepository, FakeDatabase), not on the real TEST database: LoginTests.Login_TwoWrongPasswords_DoesNotLockTheAccount, Login_ThirdWrongPassword_LocksTheAccountForFifteenMinutes and Login_WrongPasswordWhileLocked_DoesNotExtendTheLock | Pass | 2026-12-08 | Akilesh |  |
 | LOGIN-16 | Security | Automatic | Login / Roles | Customer account signs in as Staff | TEST database with a Customer, a Staff and an Admin account (known passwords) and the sign in window with a role choice (card 400 and Divyesh's sign in rework) | Customer email and password, role chosen: Staff | Not signed in, no lock count change | Refused, message TBC (Divyesh will send the exact text) | Not applicable: role choice at sign-in not built; the role comes from the account (Divyesh, 2026-11-29) | Not run |  | Akilesh |  |
 | LOGIN-17 | Security | Automatic | Login / Roles | Customer account signs in as Admin | TEST database with a Customer, a Staff and an Admin account (known passwords) and the sign in window with a role choice (card 400 and Divyesh's sign in rework) | Customer email and password, role chosen: Admin | Not signed in | Refused, message TBC | Not applicable: role choice at sign-in not built; the role comes from the account (Divyesh, 2026-11-29) | Not run |  | Akilesh |  |
 | LOGIN-18 | Security | Automatic | Login / Roles | Staff account signs in as Customer | TEST database with a Customer, a Staff and an Admin account (known passwords) and the sign in window with a role choice (card 400 and Divyesh's sign in rework) | Staff email and password, role chosen: Customer | Not signed in | Refused, message TBC | Not applicable: role choice at sign-in not built; the role comes from the account (Divyesh, 2026-11-29) | Not run |  | Akilesh |  |
@@ -248,19 +248,19 @@ Card 336. These are written first (red), before the login code exists, and are i
 | LOGIN-22 | White-box | Automatic | Login / Roles | Staff account signs in as Staff | TEST database with a Customer, a Staff and an Admin account (known passwords) and the sign in window with a role choice (card 400 and Divyesh's sign in rework) | Staff email and password, role chosen: Staff | Signed in as Staff | Allowed, the menu is the staff menu | Not applicable: role choice at sign-in not built; the role comes from the account (Divyesh, 2026-11-29) | Not run |  | Akilesh |  |
 | LOGIN-23 | White-box | Automatic | Login / Roles | Admin account signs in as Staff | TEST database with a Customer, a Staff and an Admin account (known passwords) and the sign in window with a role choice (card 400 and Divyesh's sign in rework) | Admin email and password, role chosen: Staff | Signed in with Staff rights | Allowed, the menu is the staff menu, no Admin button | Not applicable: role choice at sign-in not built; the role comes from the account (Divyesh, 2026-11-29) | Not run |  | Akilesh |  |
 | LOGIN-24 | White-box | Automatic | Login / Roles | Admin account signs in as Admin | TEST database with a Customer, a Staff and an Admin account (known passwords) and the sign in window with a role choice (card 400 and Divyesh's sign in rework) | Admin email and password, role chosen: Admin | Signed in as Admin | Allowed, the menu is the admin menu | Not applicable: role choice at sign-in not built; the role comes from the account (Divyesh, 2026-11-29) | Not run |  | Akilesh |  |
-| SIGN-01 | Integration | Automatic | Sign-up | Valid sign-up | TEST database; the email is not in the users or members table | New email, valid password and details | One new user (Customer) and one new member (Standard, 0 points) exist | Account made, role Customer, a member record is made with tier Standard and 0 points |  | Not run |  | Akilesh |  |
-| SIGN-02 | Integration | Automatic | Sign-up | Sign up with an email already used | TEST database with one user already using that email | Existing email | Still only one user with that email | Refused with a clear message |  | Not run |  | Akilesh |  |
-| SIGN-03 | White-box | Automatic | Sign-up | Invalid email | TEST database with the users table; the program is at the login or sign-up step | Email "abc" | Nothing is stored or changed | Refused |  | Not run |  | Akilesh |  |
+| SIGN-01 | Integration | Automatic | Sign-up | Valid sign-up | TEST database; the email is not in the users or members table | New email, valid password and details | One new user (Customer) and one new member (Standard, 0 points) exist | Account made, role Customer, a member record is made with tier Standard and 0 points | As expected on the fakes (FakeUserRepository, FakeDatabase), not on the real TEST database: SignUpTests.SignUp_ValidDetails_SavesCustomerUserAndOneMember | Pass | 2026-12-08 | Akilesh |  |
+| SIGN-02 | Integration | Automatic | Sign-up | Sign up with an email already used | TEST database with one user already using that email | Existing email | Still only one user with that email | Refused with a clear message | As expected on the fakes (FakeUserRepository, FakeDatabase), not on the real TEST database: SignUpTests.SignUp_EmailUsedByAnAccount_IsRefusedAndNoMemberIsMade | Pass | 2026-12-08 | Akilesh |  |
+| SIGN-03 | White-box | Automatic | Sign-up | Invalid email | TEST database with the users table; the program is at the login or sign-up step | Email "abc" | Nothing is stored or changed | Refused | As expected on the fakes (FakeUserRepository, FakeDatabase), not on the real TEST database: SignUpTests.SignUp_BadEmail_IsRefusedAndNothingIsSaved | Pass | 2026-12-08 | Akilesh |  |
 | SIGN-04 | White-box | Automatic | Sign-up | Empty or too short password is refused | TEST database with the users table; the program is at the login or sign-up step | Password "" and a password of 7 characters | User state matches the expected result; no password stored in plain text | Both refused (minimum is 8 characters) |  | Not run |  | Akilesh |  |
 | SIGN-05 | Security | Automatic | Sign-up | Sign-up cannot make a Staff or Admin | TEST database; sign-up request asks for role Staff or Admin | Try to sign up with role Staff | Any account made is a Customer; no Staff or Admin made | Account is a Customer or the request is refused |  | Not run |  | Akilesh |  |
 | SIGN-06 | White-box | Automatic | Sign-up | Password at the minimum length | TEST database with the users table; the program is at the login or sign-up step | Password of 8 characters | User state matches the expected result; no password stored in plain text | Accepted |  | Not run |  | Akilesh |  |
-| FIRST-01 | Integration | Automatic | First admin | No users exist | TEST database with the users table empty | Start with an empty users table | The create-first-admin step is offered; nothing is created until it is used | The create-first-admin step is offered |  | Not run |  | Akilesh |  |
-| FIRST-02 | Integration | Automatic | First admin | Users already exist | TEST database with at least one user | Start with at least one user | No new user is made | The create-first-admin step is not offered |  | Not run |  | Akilesh |  |
+| FIRST-01 | Integration | Automatic | First admin | No users exist | TEST database with the users table empty | Start with an empty users table | The create-first-admin step is offered; nothing is created until it is used | The create-first-admin step is offered | As expected on the fakes (FakeUserRepository, FakeDatabase), not on the real TEST database: FirstAdminTests.HasAnyAdmin_NoUsers_ReturnsFalse | Pass | 2026-12-08 | Akilesh |  |
+| FIRST-02 | Integration | Automatic | First admin | Users already exist | TEST database with at least one user | Start with at least one user | No new user is made | The create-first-admin step is not offered | As expected on the fakes (FakeUserRepository, FakeDatabase), not on the real TEST database: FirstAdminTests.HasAnyAdmin_AnAdminExists_ReturnsTrue and CreateFirstAdmin_AnAdminExists_IsRefused | Pass | 2026-12-08 | Akilesh |  |
 | FIRST-03 | White-box | Automatic | First admin | No default password | TEST database with the users table; the program is at the login or sign-up step | Check the code and database script | User state matches the expected result; no password stored in plain text | No default or hard-coded password exists |  | Not run |  | Akilesh |  |
 
 ### Roles
 
-The rules come from the "who may do what" table in the team rules document (section 6). Each test calls the service directly, with no window.
+The rules come from the "who may do what" table in the team's design document (section 6). Each test calls the service directly, with no window.
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -697,7 +697,7 @@ MSTest file: `tests/CinemaBooking.Tests/SeatGridTests.cs`. The grid is a plain 8
 | SEAT-19 | Boundary/negative | Automatic | Seat grid | Is a bad code free (IsSeatFree_BadCode_ReturnsFalse, 3 inputs) | Empty 8 x 12 SeatGrid | "", I1, A13 | No change | False, no crash | False for all 3 | Pass | 2026-11-20 | Irwin | - |
 | DB-06b | Integration | Automatic | Database | Same seat booked twice, real database (card 361) | Local CinemaBookingTest database with showing 10 | C5 for showing 10, twice | 1 booking | Second save returns -1 (unique key uq_booked_seats_showing_seat) | Not run yet: waits for the CinemaBookingTest database. Covered in memory by SEAT-04 and in the fake by FAKE-08 | Not run | - | Irwin | - |
 
-Summary (card 361, run on 2026-11-20): 29 test methods (35 runs, because SEAT-10, SEAT-11 and SEAT-19 have several inputs), all automatic. White-box 9, Boundary/negative 20. Passed 29, failed 0. DB-06b (real database) not run yet. Pass rate 100% of what was run. Open bugs: none. Screenshot: `361-seat-grid-tests-green.png`.
+Totals (card 361, run on 2026-11-20): 29 test methods (35 runs, because SEAT-10, SEAT-11 and SEAT-19 have several inputs), all automatic. White-box 9, Boundary/negative 20. Passed 29, failed 0. DB-06b (real database) not run yet. Pass rate 100% of what was run. Open bugs: none. Screenshot: `361-seat-grid-tests-green.png`.
 
 ### Search (card 409)
 
@@ -719,7 +719,7 @@ Search is in Shankar's `FilmService` (card 305). It checks every film, because t
 | SRCH-12 | White-box | Automatic | Search | Title search after resize (SearchByTitle_AfterResize_FindsFilm) | 1000 plain films plus Inception (ID 1001) | "incep" | No change | Inception only | Inception only | Pass | 2026-11-20 | Irwin | - |
 | SRCH-13 | White-box | Automatic | Search | Genre search after resize (SearchByGenre_AfterResize_FindsAllThousand) | 1000 Drama films | "drama" | No change | All 1000 films | 1000 films | Pass | 2026-11-20 | Irwin | - |
 
-Summary (card 409, run on 2026-11-20):
+Totals (card 409, run on 2026-11-20):
 
 | Test type | Tests | Passed | Failed | Not run |
 |---|---|---|---|---|
@@ -727,13 +727,13 @@ Summary (card 409, run on 2026-11-20):
 | Boundary/negative | 5 | 5 | 0 | 0 |
 | Security | 1 | 1 | 0 | 0 |
 | Performance | 1 | 1 | 0 | 0 |
-| **Total** | **22** | **22** | **0** | **0** |
+| Total | 22 | 22 | 0 | 0 |
 
 All 22 are automatic (MSTest). Pass rate 100%. Open bugs: none. Screenshot: `docs/testing/screenshots/409-resize-search-tests-green.png`.
 
 ### File loader
 
-Sample files are kept in the test folder. The format is the team film CSV: `id,title,genre,year,duration_minutes,age_rating,description,poster_file`.
+Sample files are kept in the test folder. The format is the CSV from the team's design document: `id,title,genre,year,duration_minutes,age_rating,description,poster_file`.
 
 | Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -792,7 +792,7 @@ MSTest file: `tests/CinemaBooking.Tests/DatabaseUserTests.cs`, integration tests
 | USER-02 | Security | Automatic | Users | No plain password stored | Local CinemaBookingTest database built from cinema.sql | Save a user with password "abc123" | - | The password column holds a hash, not "abc123" | Not run yet: the hash is made by Shankar's PasswordHasher (card 333), tested with the login service | Not run | - | Irwin | - |
 | AUD-02 | Integration | Automatic | Audit log | Rows come back in order | Local CinemaBookingTest database built from cinema.sql | Write 3 rows | - | Read back oldest to newest (or newest first, TBC) | Not run: UserRepository has no method to read audit rows back in order | Not run | - | Irwin | - |
 
-Run on 2026-11-22: 15 runs, 11 passed, 4 failed. The 4 failures are real bugs (BUG-05 to BUG-08): when a database rule refuses the data, UserRepository lets the SqlException out instead of returning -1 or false. The team rules say normal problems return -1 or false and SqlException is caught in the Data layer. Assigned to Kushal (card 318). Screenshot: `337-database-user-tests.png`.
+Run on 2026-11-22: 15 runs, 11 passed, 4 failed. The 4 failures are real bugs (BUG-05 to BUG-08): when a database rule refuses the data, UserRepository lets the SqlException out instead of returning -1 or false. File 27 says normal problems return -1 or false and SqlException is caught in the Data layer. Assigned to Kushal (card 318). Screenshot: `337-database-user-tests.png`.
 
 Retest on 2026-11-26, after cherry-picking Kushal's 318 fix (`116ebf6` and `e637a18`) onto `feature/irwin`: 15 runs, 15 passed, 0 failed. BUG-05 to BUG-08 are closed. Screenshot: `337-database-user-tests-retest.png`.
 
@@ -802,7 +802,7 @@ Run on the app from `main`. For each step, also try bad input: blank boxes, lett
 
 The step by step hand tests HT-01 to HT-46 (Irwin, card 363) are in `docs/testing/hand-tests.md`, with a screenshot for each. HT-45a to HT-45d (BUG-09 retest) all pass on 2026-11-27; HT-46 (change password) is Not run because there is no screen yet.
 
-**J1. Guest books seats**
+J1. Guest books seats
 1. Start the app. Click "Book without an account".
 2. Pick a film, then a showing.
 3. Click two free seats. Check that the price is right.
@@ -810,32 +810,32 @@ The step by step hand tests HT-01 to HT-46 (Irwin, card 363) are in `docs/testin
 5. Leave name, email or phone empty and click Book. A clear message should appear.
 6. Fill in the details and book. A booking reference should be shown.
 
-**J2. Guest finds and cancels a booking**
+J2. Guest finds and cancels a booking
 1. Open "Find my booking". Type the reference and the email.
 2. Try the right reference with the wrong email. It should be refused.
 3. Cancel the booking and confirm Yes. The seats should be free again on the seat map.
 4. Try to cancel the same booking again. It should be refused.
 
-**J3. Guest signs up**
+J3. Guest signs up
 1. From the booking summary, click "Create account".
 2. Sign up. The new member should be Standard with 0 points.
 3. Try to sign up again with the same email. It should be refused.
 
-**J4. Customer books and cancels**
+J4. Customer books and cancels
 1. Log in. Check the name, tier and points in the side menu.
 2. Book seats. Check the discount for the tier and the points earned.
 3. Use points on a booking. Check the money taken off (100 points = Rs 50).
 4. Open "My tickets" and cancel. The points earned should be taken back and the points used returned.
 5. Type a wrong password 3 times. The account should lock.
 
-**J5. Staff books for a walk-in**
+J5. Staff books for a walk-in
 1. Log in as staff.
 2. Book seats for a walk-in customer.
 3. Register a new member, then edit them.
 4. Cancel another person's booking.
 5. Check that staff cannot see the Admin windows (films, showings, staff accounts).
 
-**J6. Admin adds a showing**
+J6. Admin adds a showing
 1. Log in as admin.
 2. Add a film with a poster. Remove the poster file, then reopen the film. A placeholder should show, with no crash.
 3. Add a showing. Type letters in the price box. A clear message should appear.
@@ -871,7 +871,7 @@ MSTest files: `tests/CinemaBooking.Tests/Fakes/FakeDatabase.cs` and `tests/Cinem
 
 Not run yet: the same 20 tests on the real `Database` with the local CinemaBookingTest database (Integration). They wait until the test database is set up. Known differences, by design: the fake does not sort `GetTakenSeats` or `GetBookingsForMember` (the real database does), and it does not check that the film and screen of a showing exist (the real database uses foreign keys).
 
-Summary (card 432, run on 2026-11-20): 20 tests, all automatic. White-box 11, Boundary/negative 8, Integration 1. Passed 20, failed 0, not run 0 (plus the real-database run still to do). Pass rate 100%. Open bugs: none. Screenshots: `432-fake-database-red.png` and `432-fake-database-green.png`.
+Totals (card 432, run on 2026-11-20): 20 tests, all automatic. White-box 11, Boundary/negative 8, Integration 1. Passed 20, failed 0, not run 0 (plus the real-database run still to do). Pass rate 100%. Open bugs: none. Screenshots: `432-fake-database-red.png` and `432-fake-database-green.png`.
 
 ### Sort and search timings (card 425)
 
@@ -896,9 +896,9 @@ MSTest file: `tests/CinemaBooking.Tests/SortPerformanceTests.cs`. Week 8: Kushal
 
 Big O check: when n grows 10 times, merge sort gets about 12 to 16 times slower (O(n log n) predicts about 12.5 to 13.3), and bubble sort gets 124 times slower (O(n squared) predicts 100). Linear search grows about 10 times (O(n)), while binary search and hash lookup stay flat at a few hundredths of a millisecond for 100 searches (O(log n) and O(1)); their small ups and downs are stopwatch noise.
 
-Summary (card 425, run on 2026-11-26): 14 tests, all automatic, all Performance. Passed 14, failed 0, not run 0. Bubble sort at 100,000 films was left out on purpose (about 3 minutes per sort).
+Totals (card 425, run on 2026-11-26): 14 tests, all automatic, all Performance. Passed 14, failed 0, not run 0. Bubble sort at 100,000 films was left out on purpose (about 3 minutes per sort).
 
-### Extra test types (card 418) and summary
+### Extra test types (card 418) and totals
 
 MSTest file: `tests/CinemaBooking.Tests/PerformanceSecurityTests.cs`. These run without SQL Server (the booking tests use the FakeDatabase from card 432). The times are printed by the tests and shown in Test Explorer under Standard Output.
 
@@ -1067,26 +1067,55 @@ File: `tests/CinemaBooking.Tests/Fakes/FakeAiClient.cs` (our own fake, no mock l
 | FAKEAI-07 | Boundary/negative | Automatic | Agent / Fake AI client | Cancelled while waiting (AskAsync_CancelledWhileWaiting_ReturnsStoppedMessage) | No database and no network; a FakeAiClient built with scripted AiReply values | Delay 5000 ms, token cancelled after 50 ms | Nothing is stored or changed | IsOk is false, "the request was stopped", the call does not wait the full 5 seconds | As expected | Pass | 2026-11-30 | Akilesh | - |
 | FAKEAI-08 | White-box | Automatic | Agent / Fake AI client | The last messages sent are kept (AskAsync_LastMessages_AreTheOnesSent) | No database and no network; a FakeAiClient built with scripted AiReply values | One call with an array of messages | Nothing is stored or changed | LastMessages is the same array that was sent | As expected | Pass | 2026-11-30 | Akilesh | - |
 
-## 3. Summary
+### Two connections, same seat (card 466)
 
-Worked out on 30 Nov 2026. Update it after every run. It counts every row of the test-case table, including the data-side rows. The manual journeys J1 to J6 are steps, not rows, and are not counted.
+MSTest file: `tests/CinemaBooking.Tests/DatabaseSeatRaceTests.cs`. These use the real Database class on the separate test database and no fake. BookingConcurrencyTests uses a fake database, so there only the lock in BookingService stops a double booking. Here the unique key `uq_booked_seats_showing_seat` must refuse the second booking. Each test repeats its race 20 times, because a race only shows up now and then. The tests clear the bookings of the test database before they run and after they finish.
+
+| Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| RACE-01 | Integration | Automatic | Database | Two connections save the same seat at the same moment (SaveBooking_TwoConnectionsSameSeat_OneSavedOneRefused) | Local CinemaBookingTest database built from cinema.sql, one film and showing 1; every thread has its own Database object and so its own connection | C5 from both connections, started together with a Barrier | 1 booking and 1 booked seat in the database | One SaveBooking returns a new id, the other returns -1, the refused booking is rolled back | As expected | Pass | 2026-12-07 | Akilesh | - |
+| RACE-02 | Integration | Automatic | Database | Six connections save the same seat at the same moment (SaveBooking_ManyConnectionsSameSeat_OnlyOneSaved) | Local CinemaBookingTest database built from cinema.sql, one film and showing 1; every thread has its own Database object and so its own connection | C5 from all six connections | 1 booking and 1 booked seat | One new id, five times -1 | As expected | Pass | 2026-12-07 | Akilesh | - |
+| RACE-03 | Integration | Automatic | Database | Two connections save different seats at the same moment (SaveBooking_TwoConnectionsDifferentSeats_BothSaved) | Local CinemaBookingTest database built from cinema.sql, one film and showing 1; every thread has its own Database object and so its own connection | C5 and C6 | 2 bookings and 2 booked seats | Both return a new id, the unique key does not refuse people who want different seats | As expected | Pass | 2026-12-07 | Akilesh | - |
+| RACE-04 | Integration | Automatic | Database | A cancelled booking gives its seat back (SaveBooking_SameSeatAfterCancel_CanBeBookedAgain) | Local CinemaBookingTest database built from cinema.sql, one film and showing 1; every thread has its own Database object and so its own connection | Book C5, cancel it, book C5 again from a new connection | 1 booked seat C5 | The second save returns a new id | As expected | Pass | 2026-12-07 | Akilesh | - |
+
+Totals (card 466, run on 2026-12-07): 4 tests, all automatic, all Integration. Passed 4, failed 0, not run 0. Screenshot: `466-seat-race-green.png`.
+
+### AVL tree against the hash table (card 483)
+
+MSTest file: `tests/CinemaBooking.Tests/AvlEquivalenceTests.cs`. The same work goes into the AVL tree and into our HashTable and every answer is compared, because the hash table is the one we trust. No database is used. The same checks will be run on the open addressing table (card 481) when it is on dev. The timing half of card 483 for the AVL tree is already done by AvlTreeBenchmarks (card 482).
+
+| Test ID | Test type | Mode | Area | What is tested | Preconditions | Test data | Post-conditions | Expected result | Actual result | Pass/Fail | Executed date | Tester | Bug ID |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| AVLEQ-01 | White-box | Automatic | Data structures | 5000 random Add, Remove and Find steps give the same answers (RandomWork_AvlTreeAndHashTable_GiveTheSameAnswers, 3 seeds) | An AvlTree<int, int> and a HashTable<int, int>, both empty | Keys 0 to 499, seeds 1, 2 and 3 | - | Every return value and the Count are equal at every step, the tree is balanced at the end | As expected | Pass | 2026-12-08 | Akilesh | - |
+| AVLEQ-02 | White-box | Automatic | Data structures | ListInOrder is the hash table values sorted (ListInOrder_AfterRandomAdds_IsTheHashTableValuesSorted) | An AvlTree<int, int> and a HashTable<int, int>, both empty | 1000 random keys, value = key | - | Same values in the same order | As expected | Pass | 2026-12-08 | Akilesh | - |
+| AVLEQ-03 | Boundary/negative | Automatic | Data structures | Duplicate key (Add_DuplicateKey_BothRefuseAndKeepTheFirstValue) | An AvlTree<int, int> and a HashTable<int, int>, both empty | Add 7 twice with "first" then "second" | - | Both refuse the second add and both keep "first" | As expected | Pass | 2026-12-08 | Akilesh | - |
+| AVLEQ-04 | Boundary/negative | Automatic | Data structures | Key that was never added (Find_KeyThatWasNeverAdded_BothReturnTheDefault) | An AvlTree<int, int> and a HashTable<int, int>, both empty | Find 99 after adding 1 | - | Both return the default (null) | As expected | Pass | 2026-12-08 | Akilesh | - |
+| AVLEQ-05 | Boundary/negative | Automatic | Data structures | Remove a key that is not there (Remove_KeyThatIsNotThere_BothReturnFalse) | An AvlTree<int, int> and a HashTable<int, int>, both empty | Remove 5 from an empty structure | - | Both return false | As expected | Pass | 2026-12-08 | Akilesh | - |
+| AVLEQ-06 | White-box | Automatic | Data structures | Remove every key (Remove_EveryKey_BothEndEmpty) | An AvlTree<int, int> and a HashTable<int, int>, both empty | Add 0 to 999, then remove them all | - | Every Remove is equal, both Counts are 0, the tree list is empty and its Height is 0 | As expected | Pass | 2026-12-08 | Akilesh | - |
+| AVLEQ-07 | Performance | Automatic | Data structures | Rising keys keep the tree balanced (Add_KeysInRisingOrder_TreeStaysBalanced) | An AvlTree<int, int> and a HashTable<int, int>, both empty | Add 0 to 999 in order | - | IsBalanced is true and Height is at most 14 | As expected | Pass | 2026-12-08 | Akilesh | - |
+
+Totals (card 483, AVL part, run on 2026-12-08): 7 test methods (9 runs, because the first has 3 seeds), all automatic. White-box 3, Boundary/negative 3, Performance 1. Passed 7, failed 0. The open addressing part waits for card 481.
+
+## 3. Totals
+
+Worked out on 8 Dec 2026. Update it after every run. It counts every row of the test-case table, including the data-side rows. The manual journeys J1 to J6 are steps, not rows, and are not counted.
 
 | Item | Count |
 |---|---|
-| Tests of type White-box | 188 |
+| Tests of type White-box | 191 |
 | Tests of type Black-box | 51 |
-| Tests of type Integration | 85 |
+| Tests of type Integration | 89 |
 | Tests of type System | 16 |
 | Tests of type Regression | 3 |
-| Tests of type Performance | 19 |
+| Tests of type Performance | 20 |
 | Tests of type Security | 56 |
-| Tests of type Boundary/negative | 205 |
-| Automatic tests | 598 |
+| Tests of type Boundary/negative | 208 |
+| Automatic tests | 609 |
 | Manual tests | 25 |
-| Total tests | 623 |
-| Passed | 407 |
+| Total tests | 634 |
+| Passed | 444 |
 | Failed | 0 |
-| Not run | 216 |
+| Not run | 190 |
 | Of the Not run: Not applicable (LOGIN-16 to LOGIN-24, role choice at sign-in not built) | 9 |
 | Pass rate (passed out of tests run) | 100% |
 | Open bugs (BUG-12) | 1 |
