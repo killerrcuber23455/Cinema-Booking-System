@@ -46,5 +46,11 @@ namespace CinemaBooking.Services
             }
             return found;
         }
+
+        // free seat codes of one showing, null if the showing does not exist
+        public string[]? GetFreeSeats(int showing_id)
+        {
+            throw new NotImplementedException();
+        }
     }
 }

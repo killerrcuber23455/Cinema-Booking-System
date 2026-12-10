@@ -40,6 +40,7 @@ namespace CinemaBooking.UI
         private readonly TextBox txtAgeRating = new TextBox();
         private readonly TextBox txtDescription = new TextBox();
         private readonly TextBox txtPoster = new TextBox();
+        private readonly TextBox txtTrailer = new TextBox();
         private readonly Label lblMessage = new Label();
 
         // the red message under each box, the place of each one is the BOX_ number in FilmInput
@@ -126,11 +127,13 @@ namespace CinemaBooking.UI
             btnChoose.Click += (sender, e) => ClickChoosePoster();
             Controls.Add(btnChoose);
 
+            AddRow("Trailer link", txtTrailer, box_top + (7 * ROW_HEIGHT), BOX_HEIGHT, FilmInput.BOX_TRAILER);
+
             // the description is taller than the other boxes
             txtDescription.Multiline = true;
-            AddRow("Description", txtDescription, box_top + (7 * ROW_HEIGHT), 90, FilmInput.BOX_DESCRIPTION);
+            AddRow("Description", txtDescription, box_top + (8 * ROW_HEIGHT), 90, FilmInput.BOX_DESCRIPTION);
 
-            int button_top = box_top + (7 * ROW_HEIGHT) + 90 + 2 + MESSAGE_HEIGHT + 10;
+            int button_top = box_top + (8 * ROW_HEIGHT) + 90 + 2 + MESSAGE_HEIGHT + 10;
             btnAdd = MakeButton("Add film", UiTheme.ACCENT_RED);
             btnAdd.SetBounds(BOX_LEFT + BOX_WIDTH - 160, button_top, 160, 40);
             btnAdd.Click += (sender, e) => ClickAdd();
@@ -213,14 +216,14 @@ namespace CinemaBooking.UI
 
             // every wrong box shows its own message under it, and nothing is saved while one is wrong
             string[] box_errors = FilmInput.CheckBoxes(txtId.Text, txtTitle.Text, txtGenre.Text, txtYear.Text,
-                txtDuration.Text, txtAgeRating.Text, txtDescription.Text, txtPoster.Text);
+                txtDuration.Text, txtAgeRating.Text, txtDescription.Text, txtPoster.Text, txtTrailer.Text);
             if (FormParts.ShowBoxMessages(_box_messages, box_errors))
             {
                 return;
             }
 
             if (!FilmInput.TryRead(txtId.Text, txtTitle.Text, txtGenre.Text, txtYear.Text, txtDuration.Text,
-                    txtAgeRating.Text, txtDescription.Text, txtPoster.Text, out film, out error_message))
+                    txtAgeRating.Text, txtDescription.Text, txtPoster.Text, txtTrailer.Text, out film, out error_message))
             {
                 ShowError(error_message);
                 return;
@@ -293,6 +296,7 @@ namespace CinemaBooking.UI
             txtAgeRating.Text = film.AgeRating.ToString();
             txtDescription.Text = film.Description;
             txtPoster.Text = film.PosterFile;
+            txtTrailer.Text = film.TrailerUrl;
 
             lblFormHeading.Text = "Edit film";
             btnAdd.Text = "Save changes";
@@ -421,6 +425,7 @@ namespace CinemaBooking.UI
             txtAgeRating.Text = "";
             txtDescription.Text = "";
             txtPoster.Text = "";
+            txtTrailer.Text = "";
         }
 
         private void ShowError(string message)

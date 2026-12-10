@@ -65,7 +65,7 @@ GO
 CREATE INDEX ix_showings_film ON showings (film_id);
 GO
 
--- stores cinema members, columns match Member.cs
+-- stores cinema members, columns match Member.cs, and the optional date of birth (card 507)
 -- points are spendable points, lifetime_points are all points ever earned
 -- loyalty rules are checked in the services layer, not here, because Admin can change tier rules:
 -- 1 point per Rs 10, silver from 100 lifetime points (5% off, 1.25x points), gold from 300 (10% off, 1.5x points)
@@ -79,6 +79,7 @@ CREATE TABLE members (
     points INT NOT NULL CONSTRAINT df_members_points DEFAULT 0,
     lifetime_points INT NOT NULL CONSTRAINT df_members_lifetime DEFAULT 0,
     joined_at DATETIME2 NOT NULL CONSTRAINT df_members_joined DEFAULT SYSDATETIME(),
+    date_of_birth DATE NULL,
     CONSTRAINT pk_members PRIMARY KEY (id),
     CONSTRAINT uq_members_email UNIQUE (email),
     CONSTRAINT ck_members_tier CHECK (tier IN ('Standard', 'Silver', 'Gold')),

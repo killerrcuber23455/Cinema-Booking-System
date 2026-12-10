@@ -218,3 +218,58 @@ For finding, the three were close in Release. In Debug the hash table was a lot 
 To get all the keys in order, the sorted array only has to copy itself, and the tree just walks through its nodes. The hash table has to sort first, so it was about 3 times slower than the tree.
 
 So we keep the hash table in the program. We look things up by film id, member id and email, and for that the hash table is the fastest to add and remove and close enough to find. The tree would only be the better choice if we needed the keys in order while they keep changing, and the program does not need that right now. The tree stays in the code for the report, but nothing in the program uses it.
+
+## Prefix search: binary search against linear search (card 477)
+
+Shankar Gokulsing. Card 477 (AB#477), benchmark B4.
+
+I wanted to see how much faster `FilmService.SearchByTitlePrefix` (binary search on the sorted films, then a walk forward over the matches) is than a linear prefix search that looks at every film. The search is in `SortHelper.PrefixSearch`. The timing test is `tests/CinemaBooking.Tests/PrefixSearchBenchmarks.cs`.
+
+### How it was measured
+
+- Each test makes n films with random 8-letter titles. The random seed is fixed (477), so every run uses the same films.
+- Each search uses a 4-letter prefix taken from a title that exists, so every search finds at least one film. There are 100 different prefixes, and a timing is for the 100 searches together.
+- The linear search lists every film from the hash table and checks each title with `StartsWith`, like `FilmService` did before this card. It only counts the matches.
+- The binary search is `SearchByTitlePrefix`, which also copies its matches into a new array.
+- Each timing runs once to warm up (not counted), then 5 more times. The table shows the average of those 5 runs.
+- "Titles compared" is counted inside the search (`LastPrefixComparisons`). The sort is not counted.
+- The first binary search on a new service builds the sorted copy with the merge sort. It is timed once on its own, and it is a single measurement, not an average.
+- The tests only run when `CINEMA_BENCHMARK` is set to 1, so the normal suite skips them. They check that both searches find the same number of films.
+- Machine: my PC. Run on 6 Dec 2026 on `feature/shankar`, on top of commit `c76963b`, once in a Debug build and once in a Release build.
+
+Commands used (PowerShell, from the repository folder):
+
+```
+$env:CINEMA_BENCHMARK = "1"
+dotnet test tests\CinemaBooking.Tests --filter "FullyQualifiedName~PrefixSearchBenchmarks" --logger "console;verbosity=detailed"
+dotnet test tests\CinemaBooking.Tests -c Release --filter "FullyQualifiedName~PrefixSearchBenchmarks" --logger "console;verbosity=detailed"
+Remove-Item Env:CINEMA_BENCHMARK
+```
+
+### Results (Debug / Release)
+
+| What | n = 1,000 | n = 10,000 | n = 100,000 |
+|---|---|---|---|
+| Linear prefix search, 100 searches (ms) | 6.0823 / 3.5019 | 33.3656 / 14.6196 | 425.8006 / 270.9665 |
+| Binary prefix search, 100 searches (ms) | 0.0314 / 0.0163 | 0.0389 / 0.0194 | 0.0504 / 0.0504 |
+| Binary search is this many times faster | 194 / 215 | 858 / 754 | 8,448 / 5,376 |
+| Titles compared per search, linear | 1,000 | 10,000 | 100,000 |
+| Titles compared per search, binary (average) | 12.0 | 15.4 | 18.9 |
+| First binary search with the sort, once (ms) | 1.7243 / 0.9950 | 4.5459 / 5.5323 | 119.9206 / 111.5390 |
+
+### What the numbers show
+
+Number of comparisons: the linear search looks at every film, so it compares 1,000, 10,000 and 100,000 titles in each search. The binary search compares 12.0, 15.4 and 18.9. That is about 83, 649 and 5,291 times fewer. It matches the plan: about 10, 14 and 17 steps to find the first match, then one check for each match and one more to see the prefix has stopped matching. In these tests each prefix matched about one film.
+
+Time: the linear search grows with n (O(n)). From 1,000 to 100,000 films it is 70 times slower in Debug and 77 times slower in Release. The binary search stays between 0.0163 and 0.0504 ms for 100 searches at every size, as O(log n) predicts. At 100,000 films the binary search is about 8,448 times faster in Debug and 5,376 times faster in Release.
+
+Cost of the sort: the sorted copy is built once, by the first search after the films change. At 100,000 films that first search took 119.9 ms in Debug and 111.5 ms in Release, about the same as the merge sort times in the card 425 table above. Using the numbers in this table, the sort has paid for itself after about 14 to 41 searches, depending on the size and the build. In the program the copy is reused until a film is added or removed, so later searches do not pay for it again.
+
+### Limits of these numbers
+
+- The binary search times are a few hundredths of a millisecond for 100 searches, close to what the stopwatch can measure. Their small ups and downs (for example 0.0504 ms in both builds at 100,000) are noise, not a real change.
+- The first-search time is one measurement, so it includes the time .NET needs to prepare the sort code. That is why Release was slower than Debug at 10,000 films (5.5323 ms against 4.5459 ms). Compare the trend, not one number.
+- The linear search here only counts matches and does not copy them, which is a little kind to the linear search. It still lists every film each time, as the old code did.
+- Every prefix matched about one film. I did not time prefixes that match many films. In that case the walk forward takes one check for each match, and an empty prefix returns every film, so it costs O(n).
+- The linear times here are lower than the "Linear search" row in the card 425 table. That row times `SearchByTitle`, which makes a new lower-case string for every title, and this one does not.
+- One PC, one run in Debug and one in Release. Times will be different on another PC, but the growth from one size to the next should be similar.
