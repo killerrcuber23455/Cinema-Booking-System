@@ -1,4 +1,5 @@
 // sign up, sign in, sign out and "who is signed in" for the website (owner: divyesh)
+// changing the password from the settings page (card 452)
 // the rules stay where they are: SignUpInput and LoginInput check the boxes, AuthService checks the account.
 // this controller only passes the boxes on and keeps a sign in cookie with the email, name, role, member id and date of birth, never the password
 using System.Globalization;
@@ -38,6 +39,13 @@ namespace CinemaBooking.Web.Controllers
             public string? Password { get; set; }
             public string? ConfirmPassword { get; set; }
             public string? DateOfBirth { get; set; }
+        }
+
+        // what the settings page sends to change the password
+        public class PasswordForm
+        {
+            public string? CurrentPassword { get; set; }
+            public string? NewPassword { get; set; }
         }
 
         public class SignInForm
@@ -129,6 +137,31 @@ namespace CinemaBooking.Web.Controllers
         {
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return Ok(new { signedIn = false });
+        }
+
+        // POST api/account/password   { currentPassword, newPassword }
+        // AuthService checks the current password, the lock and the new password rules. 401 when nobody is signed in
+        [HttpPost("password")]
+        public IActionResult ChangePassword(PasswordForm form)
+        {
+            if (User.Identity == null || !User.Identity.IsAuthenticated)
+            {
+                return Unauthorized(new { message = "sign in to change your password" });
+            }
+
+            Role role;
+            if (!Enum.TryParse(User.FindFirstValue(ClaimTypes.Role), out role))
+            {
+                role = Role.Guest;
+            }
+            string email = User.FindFirstValue(ClaimTypes.Email) ?? "";
+
+            string error_message;
+            if (!_auth_service.ChangePassword(role, email, form.CurrentPassword ?? "", form.NewPassword ?? "", out error_message))
+            {
+                return BadRequest(new { message = error_message });
+            }
+            return Ok(new { changed = true });
         }
 
         // GET api/account/me

@@ -1,8 +1,10 @@
 // booking on the website (card 451): the price before booking, then the booking itself (owner: divyesh)
+// my bookings, finding one by reference and cancelling it (card 452)
 // every rule stays in C#: BookingService books, LoyaltyService prices, Viewer holds the age lock.
 // the page only shows what this controller sends back, it never works out a price itself
 using System.Globalization;
 using System.Security.Claims;
+using CinemaBooking.Data;
 using CinemaBooking.DataStructures;
 using CinemaBooking.Models;
 using CinemaBooking.Services;
@@ -21,15 +23,19 @@ namespace CinemaBooking.Web.Controllers
         private const string MEMBER_ID_CLAIM = "member_id";
         private const char FIRST_ROW = 'A';
         private const string BIRTH_FORMAT = "yyyy-MM-dd";
+        // the same words as BookingService.CancelBooking, so a wrong email and a missing reference look the same
+        private const string NOT_FOUND_MESSAGE = "no booking found with this reference";
 
         private readonly ShowingTable _showing_table;
         private readonly FilmService _film_service;
         private readonly BookingService _booking_service;
         private readonly MemberService _member_service;
+        private readonly IDatabase _database;
 
         public BookingsController(ShowingTable showing_table, FilmService film_service,
-            BookingService booking_service, MemberService member_service)
+            BookingService booking_service, MemberService member_service, IDatabase database)
         {
+            _database = database;
             _showing_table = showing_table;
             _film_service = film_service;
             _booking_service = booking_service;
@@ -159,6 +165,70 @@ namespace CinemaBooking.Web.Controllers
                 Email = member == null ? booking.GuestEmail : member.Email
             };
             return ticket;
+        }
+
+        // GET api/bookings/mine
+        // the signed in member's own bookings, newest first. 401 for anyone who is not a member
+        [HttpGet("mine")]
+        public ActionResult<BookingView[]> Mine()
+        {
+            Member? member = SignedInMember();
+            if (member == null)
+            {
+                return Unauthorized(new { message = "sign in to see your bookings" });
+            }
+
+            Booking[] bookings = _database.GetBookingsForMember(member.Id);
+            BookingView[] views = new BookingView[bookings.Length];
+            for (int index = 0; index < bookings.Length; index++)
+            {
+                // newest first, so the last booking made is at the top of the page
+                views[bookings.Length - 1 - index] = ViewOf(bookings[index]);
+            }
+            return views;
+        }
+
+        // GET api/bookings/find?reference=CB-XXXXXX&email=...
+        // a guest finds their booking with the reference and the email on it, a member finds their own,
+        // staff and admin find any. a wrong email gets the same answer as a missing reference
+        [HttpGet("find")]
+        public ActionResult<BookingView> Find(string? reference, string? email)
+        {
+            string clean_reference = (reference ?? "").Trim().ToUpperInvariant();
+            string error_message;
+            Booking? booking = Booking.IsValidReference(clean_reference, out error_message)
+                ? _database.FindBooking(clean_reference)
+                : null;
+
+            if (booking == null || !MaySee(booking, email))
+            {
+                return NotFound(new { message = NOT_FOUND_MESSAGE });
+            }
+            return ViewOf(booking);
+        }
+
+        // POST api/bookings/CB-XXXXXX/cancel   { email }
+        // BookingService decides who may cancel, frees the seats and gives back the points
+        [HttpPost("{reference}/cancel")]
+        public ActionResult<BookingView> Cancel(string reference, CancelForm form)
+        {
+            string clean_reference = (reference ?? "").Trim().ToUpperInvariant();
+            Member? member = SignedInMember();
+            int? member_id = member == null ? null : member.Id;
+
+            string error_message;
+            if (!_booking_service.CancelBooking(RoleOfVisitor(), member_id, (form.Email ?? "").Trim(), clean_reference,
+                out error_message))
+            {
+                return BadRequest(new { message = error_message });
+            }
+
+            Booking? cancelled = _database.FindBooking(clean_reference);
+            if (cancelled == null)
+            {
+                return NotFound(new { message = NOT_FOUND_MESSAGE });
+            }
+            return ViewOf(cancelled);
         }
 
         // ---------- checks ----------
@@ -300,6 +370,50 @@ namespace CinemaBooking.Web.Controllers
             return _member_service.ReloadMember(member_id);
         }
 
+        // the same rule as BookingService uses for cancelling: staff and admin see any booking,
+        // a member their own, a guest a guest booking whose email matches (capital letters ignored)
+        private bool MaySee(Booking booking, string? email)
+        {
+            Role role = RoleOfVisitor();
+            if (role == Role.Staff || role == Role.Admin)
+            {
+                return true;
+            }
+
+            Member? member = SignedInMember();
+            if (member != null && booking.MemberId == member.Id)
+            {
+                return true;
+            }
+
+            if (string.IsNullOrWhiteSpace(email))
+            {
+                return false;
+            }
+            return booking.IsGuest
+                && string.Equals(booking.GuestEmail, email.Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        // one booking as the pages show it, with the film and the showing it belongs to
+        private BookingView ViewOf(Booking booking)
+        {
+            Showing? showing = _showing_table.FindShowing(booking.ShowingId);
+            Film? film = showing == null ? null : _film_service.FindById(showing.FilmId);
+
+            return new BookingView
+            {
+                Reference = booking.Reference,
+                FilmTitle = film == null ? "" : film.Title,
+                StartsAt = showing == null ? booking.CreatedAt : showing.StartsAt,
+                ScreenId = showing == null ? 0 : showing.ScreenId,
+                Seats = booking.Seats,
+                Total = booking.Total,
+                PointsEarned = booking.PointsEarned,
+                Status = booking.Status.ToString(),
+                CanCancel = booking.Status == BookingStatus.Confirmed && showing != null && showing.StartsAt > DateTime.Now
+            };
+        }
+
         // ---------- what goes in and out ----------
 
         public class BookingForm
@@ -310,6 +424,24 @@ namespace CinemaBooking.Web.Controllers
             public string? GuestEmail { get; set; }
             public string? GuestPhone { get; set; }
             public string? Birth { get; set; }
+        }
+
+        public class CancelForm
+        {
+            public string? Email { get; set; }
+        }
+
+        public class BookingView
+        {
+            public string Reference { get; set; } = "";
+            public string FilmTitle { get; set; } = "";
+            public DateTime StartsAt { get; set; }
+            public int ScreenId { get; set; }
+            public string[] Seats { get; set; } = new string[0];
+            public decimal Total { get; set; }
+            public int PointsEarned { get; set; }
+            public string Status { get; set; } = "";
+            public bool CanCancel { get; set; }
         }
 
         public class Quote
