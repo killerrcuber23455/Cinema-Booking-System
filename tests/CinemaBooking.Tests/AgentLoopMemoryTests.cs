@@ -1,6 +1,5 @@
 // card 375: tests for the agent loop with the fake ai client, no real api and no network (owner: akilesh)
-// red first: AgentLoop.RunAsync (card 373, shankar) and AiReply.ArmCall still throw, so the loop tests fail until he fills them in.
-// the two MemoryQueue tests are already green, the queue is finished.
+// they run against the real AgentLoop (card 410, shankar). the MemoryQueue tests need no loop.
 using CinemaBooking.Agent;
 using CinemaBooking.Data;
 using CinemaBooking.DataStructures;
@@ -13,6 +12,9 @@ namespace CinemaBooking.Tests;
 [TestClass]
 public class AgentLoopMemoryTests
 {
+    // far in the future, so the test never goes out of date
+    private static readonly DateTime LATER = new DateTime(2099, 1, 5, 18, 0, 0);
+
     private FakeDatabase _database = null!;
     private FakeUserRepository _users = null!;
     private MemoryQueue _memory = null!;
@@ -25,8 +27,12 @@ public class AgentLoopMemoryTests
         _users = new FakeUserRepository();
         _memory = new MemoryQueue();
 
+        // film 3 is for all ages, so a guest with no date of birth can get a proposal for showing 2
+        HashTable<int, Film> films = new HashTable<int, Film>();
+        films.Add(3, new Film(3, "Matrix", "Sci-Fi", 1999, 136, 0, "a film", ""));
         ShowingTable showing_table = new ShowingTable();
-        FilmService film_service = new FilmService(new HashTable<int, Film>());
+        showing_table.AddShowing(new Showing(2, 3, 1, LATER, 200m, new SeatGrid(8, 12)));
+        FilmService film_service = new FilmService(films);
         ShowingService showing_service = new ShowingService(showing_table);
         BookingService booking_service = new BookingService(_database, showing_table);
         _tools = new Tools(film_service, showing_service, booking_service, _database, _users);
@@ -139,13 +145,14 @@ public class AgentLoopMemoryTests
     {
         AiReply prepare = AiReply.ArmCall("prepare_booking", new AgentInput[]
         {
-            new AgentInput("showing_id", "1"),
-            new AgentInput("seats", "A1,A2")
+            new AgentInput("showing_id", "2"),
+            new AgentInput("seat_codes", "A1,A2")
         });
         FakeAiClient ai_client = new FakeAiClient(prepare, SearchFilms());
 
-        await MakeLoop(ai_client).RunAsync("book A1 and A2", new AgentSession(Role.Customer, 1, 1), CancellationToken.None);
+        await MakeLoop(ai_client).RunAsync("book A1 and A2", Guest(), CancellationToken.None);
 
+        Assert.IsNotNull(_tools.LastProposal);
         Assert.AreEqual(1, ai_client.CallCount);
     }
 
