@@ -236,14 +236,14 @@ namespace CinemaBooking.Tests
                 await SignIn(member, MEMBER_EMAIL);
 
                 await Ask(member, "first question");
-                Assert.AreEqual(2, ai.LastMessages.Length, "the short prompt and the first question");
+                Assert.AreEqual(3, ai.LastMessages.Length, "the two short system lines and the first question");
 
                 await Ask(member, "second question");
-                Assert.AreEqual(4, ai.LastMessages.Length, "the prompt, the first question, its answer and the second question");
+                Assert.AreEqual(5, ai.LastMessages.Length, "the two system lines, the first question, its answer and the second question");
 
                 await member.PostAsync("/api/account/signout", null);
                 await Ask(member, "a new visit");
-                Assert.AreEqual(2, ai.LastMessages.Length, "nothing of the last person's chat is sent");
+                Assert.AreEqual(3, ai.LastMessages.Length, "nothing of the last person's chat is sent");
             }
         }
 

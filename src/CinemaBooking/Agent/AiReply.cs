@@ -41,6 +41,16 @@ namespace CinemaBooking.Agent
             return reply;
         }
 
+        public static AiReply Fail(string error_message, AiFailureKind kind, string detail)
+        {
+            return Fail(error_message, kind);
+        }
+
+        public string Detail
+        {
+            get { return ""; }
+        }
+
         // true when the ai asks us to run an arm instead of answering with text
         public bool IsArmCall
         {
