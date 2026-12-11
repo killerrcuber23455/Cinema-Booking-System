@@ -1064,12 +1064,124 @@ function showWhatThisRoleCanDo() {
         document.querySelector("#panel-members .search-box").hidden = true;
         document.getElementById("member-count").textContent = "Type the email the customer gives you.";
         document.getElementById("member-find").addEventListener("submit", findMember);
+        setUpMemberMatches();
     }
+}
+
+// ---------- the list of matching members while staff type ----------
+
+let match_timer = null;
+let match_active = -1;
+
+function matchesBox() {
+    return document.getElementById("member-matches");
+}
+
+function closeMatches() {
+    matchesBox().hidden = true;
+    matchesBox().textContent = "";
+    matchesBox()._matches = [];
+    match_active = -1;
+    document.getElementById("member-find-email").setAttribute("aria-expanded", "false");
+}
+
+function pickMatch(member) {
+    document.getElementById("member-find-email").value = member.email;
+    closeMatches();
+    findMember();
+}
+
+function showActiveMatch() {
+    const items = matchesBox().querySelectorAll("li");
+    items.forEach((item, index) => item.setAttribute("aria-selected", index === match_active ? "true" : "false"));
+    const input = document.getElementById("member-find-email");
+    if (match_active >= 0 && items[match_active]) {
+        input.setAttribute("aria-activedescendant", items[match_active].id);
+        items[match_active].scrollIntoView({ block: "nearest" });
+    } else {
+        input.removeAttribute("aria-activedescendant");
+    }
+}
+
+// asks the server for up to 5 members, a short pause after the last key so it is not called on every letter
+async function loadMatches() {
+    const text = document.getElementById("member-find-email").value.trim();
+    if (text.length < 2) {
+        closeMatches();
+        return;
+    }
+    const answer = await callApi("/api/admin/members/search?text=" + encodeURIComponent(text));
+    // the box may have changed while the answer was on its way
+    if (document.getElementById("member-find-email").value.trim() !== text) {
+        return;
+    }
+    const matches = answer.ok && Array.isArray(answer.body) ? answer.body : [];
+    const box = matchesBox();
+    box.textContent = "";
+    match_active = -1;
+    if (matches.length === 0) {
+        box.appendChild(makeElement("li", "match-none", "No member matches " + text));
+    }
+    matches.forEach((member, index) => {
+        const item = makeElement("li", "match");
+        item.id = "member-match-" + index;
+        item.setAttribute("role", "option");
+        item.setAttribute("aria-selected", "false");
+        const text_part = makeElement("span", "match-text");
+        text_part.appendChild(makeElement("span", "match-name", member.name));
+        text_part.appendChild(makeElement("span", "match-email", member.email));
+        item.appendChild(text_part);
+        const chip = makeElement("span", "tier-chip", member.tier);
+        chip.dataset.tier = member.tier;
+        item.appendChild(chip);
+        // mousedown so the pick happens before the box loses focus
+        item.addEventListener("mousedown", (event) => {
+            event.preventDefault();
+            pickMatch(member);
+        });
+        item.dataset.email = member.email;
+        box.appendChild(item);
+    });
+    box._matches = matches;
+    box.hidden = false;
+    document.getElementById("member-find-email").setAttribute("aria-expanded", "true");
+}
+
+function setUpMemberMatches() {
+    const input = document.getElementById("member-find-email");
+    const box = matchesBox();
+    box.setAttribute("role", "listbox");
+    box.setAttribute("aria-label", "Matching members");
+
+    input.addEventListener("input", () => {
+        clearTimeout(match_timer);
+        match_timer = setTimeout(loadMatches, 220);
+    });
+    input.addEventListener("keydown", (event) => {
+        const matches = box._matches || [];
+        if (box.hidden || matches.length === 0) {
+            return;
+        }
+        if (event.key === "ArrowDown") { event.preventDefault(); match_active = Math.min(match_active + 1, matches.length - 1); showActiveMatch(); }
+        else if (event.key === "ArrowUp") { event.preventDefault(); match_active = Math.max(match_active - 1, 0); showActiveMatch(); }
+        else if (event.key === "Escape") { closeMatches(); }
+        else if (event.key === "Enter" && match_active >= 0) { event.preventDefault(); pickMatch(matches[match_active]); }
+    });
+    input.addEventListener("blur", () => setTimeout(closeMatches, 120));
 }
 
 // staff at the desk: one member by email, shown as a small card
 async function findMember(event) {
-    event.preventDefault();
+    if (event) {
+        event.preventDefault();
+    }
+    // a name typed without picking from the list opens the first match
+    const typed = document.getElementById("member-find-email").value.trim();
+    const listed = matchesBox()._matches || [];
+    if (typed.indexOf("@") === -1 && listed.length > 0) {
+        document.getElementById("member-find-email").value = listed[0].email;
+    }
+    closeMatches();
     const email = document.getElementById("member-find-email").value.trim();
     const box = document.getElementById("member-found");
     if (email === "") {

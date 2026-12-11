@@ -17,6 +17,7 @@ namespace CinemaBooking.Web.Controllers
         private const string NO_FILE_MESSAGE = "choose a film file to upload";
         private const string NOT_CSV_MESSAGE = "the film file must be a .csv file";
         private const string CSV_EXTENSION = ".csv";
+        private const int SEARCH_RESULTS = 5;
 
         private readonly CatalogStore _catalog_store;
         private readonly ShowingStore _showing_store;
@@ -288,6 +289,32 @@ namespace CinemaBooking.Web.Controllers
             return rows;
         }
 
+        // GET api/admin/members/search?text=sal   up to 5 members whose name or email holds the text, for the desk's list.
+        // only the name, email and tier go out, the card with the points comes from members/find
+        [HttpGet("members/search")]
+        public IActionResult SearchMembers(string? text)
+        {
+            IActionResult? refused = RefuseIfNotStaff(out Role role);
+            if (refused != null)
+            {
+                return refused;
+            }
+
+            string error_message;
+            Member[] found = _member_service.SearchMembers(role, text ?? "", SEARCH_RESULTS, out error_message);
+            if (error_message != "")
+            {
+                return BadRequest(new { message = error_message });
+            }
+
+            MemberMatch[] matches = new MemberMatch[found.Length];
+            for (int index = 0; index < found.Length; index++)
+            {
+                matches[index] = new MemberMatch { Name = found[index].Name, Email = found[index].Email, Tier = found[index].Tier.ToString() };
+            }
+            return Ok(matches);
+        }
+
         // GET api/admin/members/find?email=...   one member by email, for staff at the desk. MemberService checks the role
         [HttpGet("members/find")]
         public IActionResult FindMember(string? email)
@@ -520,6 +547,13 @@ namespace CinemaBooking.Web.Controllers
         {
             public string Email { get; set; } = "";
             public string Role { get; set; } = "";
+        }
+
+        public class MemberMatch
+        {
+            public string Name { get; set; } = "";
+            public string Email { get; set; } = "";
+            public string Tier { get; set; } = "";
         }
 
         public class MemberRow

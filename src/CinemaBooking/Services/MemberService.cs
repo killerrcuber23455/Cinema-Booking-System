@@ -142,11 +142,55 @@ namespace CinemaBooking.Services
         }
 
         //card 453: the members whose name or email holds the text, for the list under the desk's find box
-        //red step: nothing is searched yet
+        //at most max_results, in name order. fewer than SEARCH_MIN_LETTERS letters gives none and no message
         public Member[] SearchMembers(Role role, string text, int max_results, out string error_message)
         {
+            if (role != Role.Staff && role != Role.Admin)
+            {
+                error_message = NOT_STAFF_MEMBERS_MESSAGE;
+                return new Member[0];
+            }
+
             error_message = "";
-            return new Member[0];
+            string wanted = (text ?? "").Trim().ToLowerInvariant();
+            if (wanted.Length < SEARCH_MIN_LETTERS || max_results <= 0)
+            {
+                return new Member[0];
+            }
+
+            Member[] all_members = _database.GetAllMembers();
+            Member[] found = new Member[all_members.Length];
+            int count = 0;
+            for (int index = 0; index < all_members.Length; index++)
+            {
+                Member member = all_members[index];
+                if (member.Name.ToLowerInvariant().Contains(wanted) || member.Email.ToLowerInvariant().Contains(wanted))
+                {
+                    found[count] = member;
+                    count++;
+                }
+            }
+
+            //insertion sort by name, so the list reads in a steady order
+            for (int sorted_end = 1; sorted_end < count; sorted_end++)
+            {
+                Member current = found[sorted_end];
+                int compare_index = sorted_end - 1;
+                while (compare_index >= 0 && string.Compare(found[compare_index].Name, current.Name, StringComparison.OrdinalIgnoreCase) > 0)
+                {
+                    found[compare_index + 1] = found[compare_index];
+                    compare_index--;
+                }
+                found[compare_index + 1] = current;
+            }
+
+            int kept = Math.Min(count, max_results);
+            Member[] result = new Member[kept];
+            for (int index = 0; index < kept; index++)
+            {
+                result[index] = found[index];
+            }
+            return result;
         }
 
         //finding a member by email, only staff or admin can do it

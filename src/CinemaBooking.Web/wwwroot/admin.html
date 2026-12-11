@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="/css/site.css?v=7">
   <link rel="stylesheet" href="/css/effects.css?v=5">
   <link rel="stylesheet" href="/css/booking.css?v=7">
-  <link rel="stylesheet" href="/css/admin.css?v=6">
+  <link rel="stylesheet" href="/css/admin.css?v=7">
 </head>
 <body class="admin-body">
   <!-- staff and admin only. the page holds no rules: every number and every change comes from /api/admin (card 453) -->
@@ -154,9 +154,11 @@
         <div class="member-find-box" id="member-find-box" hidden>
           <form class="ref-box glow-field member-find" id="member-find" novalidate>
             <label class="screen-reader-only" for="member-find-email">Member's email</label>
-            <input id="member-find-email" type="email" placeholder="member@email.com" autocomplete="off" spellcheck="false">
+            <input id="member-find-email" type="text" placeholder="Name or email" autocomplete="off" spellcheck="false"
+              role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="member-matches">
             <button type="submit" class="button" id="member-find-button">Find</button>
           </form>
+          <ul class="member-matches" id="member-matches" hidden></ul>
           <div id="member-found"></div>
         </div>
         <div class="tier-totals" id="tier-totals"></div>
@@ -271,6 +273,6 @@
   </aside>
 
   <script src="/js/site.js?v=8"></script>
-  <script src="/js/admin.js?v=4"></script>
+  <script src="/js/admin.js?v=5"></script>
 </body>
 </html>

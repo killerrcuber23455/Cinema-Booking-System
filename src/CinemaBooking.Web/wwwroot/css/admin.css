@@ -426,6 +426,24 @@
 .member-found-email { margin: 0; color: var(--muted); }
 .desk-table td.actions-cell:empty { padding: 0; }
 
+/* the list of matching members under the find box */
+.member-find-box { position: relative; max-width: 720px; }
+.member-matches {
+    position: absolute; left: 0; right: 0; top: 88px; z-index: 20;
+    list-style: none; margin: 0; padding: 6px;
+    border-radius: 16px; border: 1px solid var(--line);
+    background: linear-gradient(180deg, #1d1640, #120d29);
+    box-shadow: 0 24px 50px -12px rgba(0, 0, 0, .8);
+    animation: menu-drop .18s ease-out;
+}
+.member-matches[hidden] { display: none; }
+.match { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; border-radius: 11px; cursor: pointer; transition: background .15s ease; }
+.match:hover, .match[aria-selected="true"] { background: rgba(158, 27, 50, .22); }
+.match-text { display: flex; flex-direction: column; min-width: 0; }
+.match-name { font-weight: 600; }
+.match-email { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.match-none { padding: 12px 14px; color: var(--muted); }
+
 /* ---------- the side panel ---------- */
 .drawer-shade { position: fixed; inset: 0; z-index: 40; background: rgba(5, 3, 14, .6); backdrop-filter: blur(3px); animation: fade .25s ease-out; }
 .drawer-shade[hidden] { display: none; }
