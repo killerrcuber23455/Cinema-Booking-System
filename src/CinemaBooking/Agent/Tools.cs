@@ -86,6 +86,14 @@ namespace CinemaBooking.Agent
         // set by prepare_booking so the person can check it and confirm
         public BookingProposal? LastProposal { get; private set; }
 
+        // the stored title when the whole text is exactly the title of a film (trimmed, any case), otherwise "" (card 469).
+        // the loop uses it to answer a title without asking the model
+        public string FindExactFilmTitle(string text)
+        {
+            Film? film = _film_service.FindByExactTitle(text);
+            return film == null ? "" : film.Title;
+        }
+
         // the arms as the ai is told about them (card 410)
         public ArmInfo[] ListArms()
         {
