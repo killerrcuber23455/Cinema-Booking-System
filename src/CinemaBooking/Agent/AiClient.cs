@@ -1,5 +1,6 @@
 ﻿// sends the chat to the ai web api with httpclient and reads the reply (owner: shankar)
 using System;
+using System.Diagnostics;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -15,6 +16,8 @@ namespace CinemaBooking.Agent
     {
         private const int CALL_TIMEOUT_SECONDS = 20;
         private const int TOO_MANY_REQUESTS = 429;
+        private const int UNAUTHORIZED = 401;
+        private const int MAX_RETRY_WAIT_SECONDS = 10;
         private const string PLACEHOLDER_KEY = "FAKE-API-KEY-REPLACE-ME";
 
         private const string NO_KEY_MESSAGE = "the AI assistant is off: no API key in appsettings.json";
@@ -24,6 +27,8 @@ namespace CinemaBooking.Agent
         private const string NO_NETWORK_MESSAGE = "the AI could not be reached, check the internet connection";
         private const string BAD_JSON_MESSAGE = "the AI sent an answer we could not read";
         private const string STOPPED_MESSAGE = "the request was stopped";
+        private const string ALREADY_WORKING_MESSAGE = "the AI is already working on a request, please wait";
+        private const string KEY_REFUSED_MESSAGE = "the AI key was refused";
         private const string FUNCTION_TYPE = "function";
         private const string OBJECT_TYPE = "object";
         private const string STRING_TYPE = "string";
@@ -33,6 +38,9 @@ namespace CinemaBooking.Agent
         private readonly string _endpoint;
         private readonly string _model_name;
         private readonly string _api_key;
+
+        // one call at a time: a second call is refused at once and never waits in a queue (card 468)
+        private readonly SemaphoreSlim _one_call_at_a_time = new SemaphoreSlim(1, 1);
 
         public AiClient(string endpoint, string model_name, string api_key, HttpMessageHandler handler)
         {
@@ -60,41 +68,100 @@ namespace CinemaBooking.Agent
                 return AiReply.Fail(STOPPED_MESSAGE);
             }
 
-            int status_number;
-            string body;
+            // waiting zero milliseconds means: take the place now or say no
+            if (!await _one_call_at_a_time.WaitAsync(0))
+            {
+                return AiReply.Fail(ALREADY_WORKING_MESSAGE, AiFailureKind.Busy);
+            }
 
             try
             {
-                HttpRequestMessage request = BuildRequest(messages, arms);
-                HttpResponseMessage response = await _http_client.SendAsync(request, cancel_token);
-                status_number = (int)response.StatusCode;
-                body = await response.Content.ReadAsStringAsync(cancel_token);
+                return await SendWithOneRetry(messages, arms, cancel_token);
             }
-            catch (OperationCanceledException)
+            finally
             {
-                if (cancel_token.IsCancellationRequested)
+                _one_call_at_a_time.Release();
+            }
+        }
+
+        // sends the call, and on a first 429 with a usable Retry-After waits that long and tries once more
+        private async Task<AiReply> SendWithOneRetry(AgentMessage[] messages, ArmInfo[] arms, CancellationToken cancel_token)
+        {
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                int status_number;
+                string body;
+                TimeSpan? retry_after;
+
+                try
                 {
-                    return AiReply.Fail(STOPPED_MESSAGE);
+                    HttpRequestMessage request = BuildRequest(messages, arms);
+                    HttpResponseMessage response = await _http_client.SendAsync(request, cancel_token);
+                    status_number = (int)response.StatusCode;
+                    retry_after = response.Headers.RetryAfter?.Delta;
+                    body = await response.Content.ReadAsStringAsync(cancel_token);
+                }
+                catch (OperationCanceledException)
+                {
+                    if (cancel_token.IsCancellationRequested)
+                    {
+                        return AiReply.Fail(STOPPED_MESSAGE);
+                    }
+
+                    return AiReply.Fail(TIMEOUT_MESSAGE, AiFailureKind.Timeout);
+                }
+                catch (HttpRequestException)
+                {
+                    return AiReply.Fail(NO_NETWORK_MESSAGE);
                 }
 
-                return AiReply.Fail(TIMEOUT_MESSAGE);
-            }
-            catch (HttpRequestException)
-            {
-                return AiReply.Fail(NO_NETWORK_MESSAGE);
+                if (status_number == TOO_MANY_REQUESTS)
+                {
+                    if (attempt == 0 && CanWaitForRetry(retry_after))
+                    {
+                        try
+                        {
+                            await Task.Delay(retry_after!.Value, cancel_token);
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            return AiReply.Fail(STOPPED_MESSAGE);
+                        }
+
+                        continue;
+                    }
+
+                    return AiReply.Fail(BUSY_MESSAGE, AiFailureKind.Busy);
+                }
+
+                if (status_number == UNAUTHORIZED)
+                {
+                    // the hint is for the developer only, the text the screen shows has no file name, no key and no body
+                    Debug.WriteLine("AI: the key was refused, check the API key in appsettings.json");
+                    return AiReply.Fail(KEY_REFUSED_MESSAGE, AiFailureKind.KeyRefused);
+                }
+
+                if (status_number < 200 || status_number > 299)
+                {
+                    return AiReply.Fail("the AI service returned an error (status " + status_number + ")");
+                }
+
+                return ReadReplyText(body);
             }
 
-            if (status_number == TOO_MANY_REQUESTS)
+            return AiReply.Fail(BUSY_MESSAGE, AiFailureKind.Busy);
+        }
+
+        // a wait is only used when the server gave a number of seconds and it is not longer than 10,
+        // so the 20 second call limit and the 60 second agent limit still hold
+        private static bool CanWaitForRetry(TimeSpan? retry_after)
+        {
+            if (retry_after == null)
             {
-                return AiReply.Fail(BUSY_MESSAGE);
+                return false;
             }
 
-            if (status_number < 200 || status_number > 299)
-            {
-                return AiReply.Fail("the AI service returned an error (status " + status_number + ")");
-            }
-
-            return ReadReplyText(body);
+            return retry_after.Value >= TimeSpan.Zero && retry_after.Value <= TimeSpan.FromSeconds(MAX_RETRY_WAIT_SECONDS);
         }
 
         // builds the post request: the chat (and the tools, if there are any) as json in the body, the key in the header

@@ -40,6 +40,10 @@ Guest details: name, email and phone are never inputs of an arm. Divyesh's Confi
 ### Seat finding (card 511)
 
 The aisles are after seat 3 and three seats before the end of the row (after seat 9 on a 12-seat row), the same as the website (seats.js). SeatGrid.SameAisleBlock is the one place for this rule, so FindTogether, FindWithSpace and the agent agree with the screen. The AI is bad at counting seats, so our code finds the blocks and ranks them with MiddleScore (best seats are 6 and 7 in rows D and E), and the AI only talks about them.
+
+### Safer AI client (card 468)
+
+`AiClient` does one call at a time with a `SemaphoreSlim`: a second call is refused at once with a busy answer and never waits in a queue, and the place is given back in a `finally`, so a failed call cannot block the next one. On a 429 with a `Retry-After` of at most 10 seconds it waits that long (the wait stops when the person cancels) and tries once more. Without the header, with a longer wait, or on a second 429 the answer is busy. A 401 stops at once without a retry. Every failure has a kind (`AiFailureKind`: Busy, KeyRefused, Timeout, Other), so a screen can pick its line without matching on text. No message contains the key or the body of the answer. The developer hint about appsettings.json goes to the debug output only.
  
 ## 3. Flow (this is the think, act, observe loop from Week 12)
  
