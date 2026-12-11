@@ -115,15 +115,16 @@ namespace CinemaBooking.Services
         }
 
         // only staff and admins change showings
+        // card 453: staff work the front desk and only look at the showings, an admin plans them
         private static bool CanChangeShowings(Role role, out string error_message)
         {
-            if (role == Role.Staff || role == Role.Admin)
+            if (role == Role.Admin)
             {
                 error_message = "";
                 return true;
             }
 
-            error_message = "only staff and admins can change showings";
+            error_message = "only an admin can change showings";
             return false;
         }
     }

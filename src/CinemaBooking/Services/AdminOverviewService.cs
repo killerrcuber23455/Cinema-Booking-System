@@ -61,6 +61,7 @@ namespace CinemaBooking.Services
         public const int LATEST_SHOWN = 5;
 
         public const string STAFF_ONLY_MESSAGE = "only staff and admins can see the overview";
+        public const string ADMIN_ONLY_MESSAGE = "only an admin can see the overview";
         public const string NO_REFERENCE_MESSAGE = "type the booking reference";
         public const string NOT_FOUND_MESSAGE = "there is no booking with this reference";
 
@@ -80,12 +81,12 @@ namespace CinemaBooking.Services
             _now = now;
         }
 
-        // everything the overview shows for today. null with a reason for anyone but staff and admin
+        // everything the overview shows for today. it has the sales numbers, so only an admin gets it (card 453)
         public OverviewReport? BuildReport(Role role, out string error_message)
         {
-            if (!IsStaff(role))
+            if (role != Role.Admin)
             {
-                error_message = STAFF_ONLY_MESSAGE;
+                error_message = ADMIN_ONLY_MESSAGE;
                 return null;
             }
 

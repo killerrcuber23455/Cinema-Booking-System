@@ -12,7 +12,7 @@ namespace CinemaBooking.Services
         public const string UPDATE_FAILED_TEXT = "The changes could not be saved to the database, so the film was not changed.";
         public const string DELETE_FAILED_TEXT = "The film could not be removed from the database (a showing may still use it), so it was not removed.";
 
-        public const string LOAD_NOT_ALLOWED_TEXT = "Only staff and admin can load a film file.";
+        public const string LOAD_NOT_ALLOWED_TEXT = "Only an admin can load a film file.";
         public const string FILE_SAVE_FAILED_TEXT = "The films in the file could not be saved to the database (an id may already be used there), so none were loaded.";
 
         private readonly IDatabase _database;
@@ -159,9 +159,9 @@ namespace CinemaBooking.Services
         // every film of this file is taken back out (and out of the database) so the program and the database agree
         public bool LoadFilmFile(string file_path, Role role, out string message)
         {
-            // only staff and admin may load a film file. this is checked here and not only by hiding the button,
-            // and it comes first so a refused role never touches the file. a role that is not known is refused too
-            if (role != Role.Staff && role != Role.Admin)
+            // only an admin may load a film file (card 453: staff work the front desk). this is checked here and not
+            // only by hiding the button, and it comes first so a refused role never touches the file
+            if (role != Role.Admin)
             {
                 message = LOAD_NOT_ALLOWED_TEXT;
                 return false;

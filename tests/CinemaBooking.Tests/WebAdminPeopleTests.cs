@@ -84,12 +84,12 @@ namespace CinemaBooking.Tests
         }
 
         [TestMethod]
-        public async Task Members_Staff_SeesEveryMemberWithTierAndPoints()
+        public async Task Members_Admin_SeesEveryMemberWithTierAndPoints()
         {
             using (WebApplicationFactory<WebProgram> app = StartWebApp())
             {
                 HttpClient client = app.CreateClient();
-                await SignIn(client, STAFF_EMAIL);
+                await SignIn(client, ADMIN_EMAIL);
 
                 HttpResponseMessage response = await client.GetAsync("/api/admin/members");
                 Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
@@ -100,6 +100,52 @@ namespace CinemaBooking.Tests
                 Assert.AreEqual("Anya Ramdin", anya.GetProperty("name").GetString());
                 Assert.AreEqual("Silver", anya.GetProperty("tier").GetString());
                 Assert.AreEqual(640, anya.GetProperty("points").GetInt32());
+            }
+        }
+
+        // card 453: staff look one member up at the desk, only an admin sees the whole list
+        [TestMethod]
+        public async Task Members_Staff_IsRefusedWithTheServiceMessage()
+        {
+            using (WebApplicationFactory<WebProgram> app = StartWebApp())
+            {
+                HttpClient client = app.CreateClient();
+                await SignIn(client, STAFF_EMAIL);
+
+                HttpResponseMessage response = await client.GetAsync("/api/admin/members");
+                Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+                Assert.AreEqual("Only an admin can view all members", (await ReadJson(response)).GetProperty("message").GetString());
+            }
+        }
+
+        [TestMethod]
+        public async Task FindMember_Staff_GetsOneMemberByEmail()
+        {
+            using (WebApplicationFactory<WebProgram> app = StartWebApp())
+            {
+                HttpClient client = app.CreateClient();
+                await SignIn(client, STAFF_EMAIL);
+
+                HttpResponseMessage response = await client.GetAsync("/api/admin/members/find?email=" + Uri.EscapeDataString(" ANYA@example.mu "));
+                Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+                JsonElement member = await ReadJson(response);
+                Assert.AreEqual("Anya Ramdin", member.GetProperty("name").GetString());
+                Assert.AreEqual("Silver", member.GetProperty("tier").GetString());
+                Assert.AreEqual(640, member.GetProperty("points").GetInt32());
+            }
+        }
+
+        [TestMethod]
+        public async Task FindMember_UnknownEmail_IsNotFound()
+        {
+            using (WebApplicationFactory<WebProgram> app = StartWebApp())
+            {
+                HttpClient client = app.CreateClient();
+                await SignIn(client, STAFF_EMAIL);
+
+                HttpResponseMessage response = await client.GetAsync("/api/admin/members/find?email=nobody@example.mu");
+                Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
+                Assert.AreEqual("no member found with this email", (await ReadJson(response)).GetProperty("message").GetString());
             }
         }
 

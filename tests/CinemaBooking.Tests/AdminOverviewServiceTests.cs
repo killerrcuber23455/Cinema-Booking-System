@@ -60,7 +60,18 @@ namespace CinemaBooking.Tests
             OverviewReport? report = _service.BuildReport(Role.Customer, out error_message);
 
             Assert.IsNull(report);
-            Assert.AreEqual(AdminOverviewService.STAFF_ONLY_MESSAGE, error_message);
+            Assert.AreEqual(AdminOverviewService.ADMIN_ONLY_MESSAGE, error_message);
+        }
+
+        // card 453: the overview has the sales numbers, so staff at the desk do not get it
+        [TestMethod]
+        public void BuildReport_Staff_IsRefused()
+        {
+            string error_message;
+            OverviewReport? report = _service.BuildReport(Role.Staff, out error_message);
+
+            Assert.IsNull(report);
+            Assert.AreEqual(AdminOverviewService.ADMIN_ONLY_MESSAGE, error_message);
         }
 
         [TestMethod]
@@ -72,7 +83,7 @@ namespace CinemaBooking.Tests
             SaveBooking("ILE-0004", 10, new[] { "B1" }, NOW.Date.AddHours(12), status: BookingStatus.Cancelled);
 
             string error_message;
-            OverviewReport? report = _service.BuildReport(Role.Staff, out error_message);
+            OverviewReport? report = _service.BuildReport(Role.Admin, out error_message);
 
             Assert.IsNotNull(report);
             Assert.AreEqual("", error_message);
@@ -108,7 +119,7 @@ namespace CinemaBooking.Tests
         [TestMethod]
         public void BuildReport_ListsTodaysShowingsWithTheirSeats()
         {
-            OverviewReport report = _service.BuildReport(Role.Staff, out _)!;
+            OverviewReport report = _service.BuildReport(Role.Admin, out _)!;
 
             Assert.AreEqual(2, report.ShowingsToday);
             Assert.AreEqual(2, report.Today.Length);
@@ -123,7 +134,7 @@ namespace CinemaBooking.Tests
         [TestMethod]
         public void BuildReport_CountsTheMembers()
         {
-            OverviewReport report = _service.BuildReport(Role.Staff, out _)!;
+            OverviewReport report = _service.BuildReport(Role.Admin, out _)!;
 
             Assert.AreEqual(2, report.Members);
         }
@@ -135,7 +146,7 @@ namespace CinemaBooking.Tests
             SaveBooking("ILE-0002", 11, new[] { "C5", "C6" }, NOW.Date.AddHours(20));
             SaveBooking("ILE-0003", 10, new[] { "A2" }, NOW.Date.AddHours(15));
 
-            OverviewReport report = _service.BuildReport(Role.Staff, out _)!;
+            OverviewReport report = _service.BuildReport(Role.Admin, out _)!;
 
             Assert.AreEqual(3, report.Latest.Length);
             Assert.AreEqual("ILE-0002", report.Latest[0].Reference);
@@ -152,7 +163,7 @@ namespace CinemaBooking.Tests
                 SaveBooking("ILE-000" + index, 10, new[] { "B" + index }, NOW.Date.AddHours(10 + index));
             }
 
-            OverviewReport report = _service.BuildReport(Role.Staff, out _)!;
+            OverviewReport report = _service.BuildReport(Role.Admin, out _)!;
 
             Assert.AreEqual(AdminOverviewService.LATEST_SHOWN, report.Latest.Length);
             Assert.AreEqual("ILE-0007", report.Latest[0].Reference);

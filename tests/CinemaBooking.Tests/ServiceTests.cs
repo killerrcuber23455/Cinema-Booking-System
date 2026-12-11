@@ -207,4 +207,16 @@ public class ServiceTests
         Assert.HasCount(0, members);
         Assert.AreEqual("Only staff or admin can view members", error_message);
     }
+
+    // card 453: staff look one member up at the desk, only an admin sees the whole list
+    [TestMethod]
+    public void GetAllMembers_Staff_GivesEmptyArrayWithAMessage()
+    {
+        var service = new MemberService(null!);
+
+        Member[] members = service.GetAllMembers(Role.Staff, out string error_message);
+
+        Assert.HasCount(0, members);
+        Assert.AreEqual("Only an admin can view all members", error_message);
+    }
 }

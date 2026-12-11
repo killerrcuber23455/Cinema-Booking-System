@@ -104,8 +104,20 @@
 .glow-field input:focus { outline: none; box-shadow: none !important; }
 .glow-field > input { width: 100%; box-sizing: border-box; }
 .glow-field.ref-box { border-color: transparent; border-radius: 20px; }
-.glow-field.ref-box::before { border-radius: 21px; }
+/* in the big boxes the light is only a thin ring, the box's own background stays clean */
+.glow-field.ref-box::before {
+    inset: 0;
+    padding: 2px;
+    border-radius: 20px;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.glow-field.ref-box::after { display: none; }
 .glow-field.ref-box input { background: transparent !important; }
+
+/* a hidden button or box stays hidden, whatever its own display says */
+.button[hidden], .glow-field[hidden] { display: none !important; }
 @property --glow-turn { syntax: "<angle>"; inherits: true; initial-value: 70deg; }
 
 /* ---------- the menu button on phones: three lines turn into a cross (adapted from Uiverse.io by JulanDeAlb) ---------- */
