@@ -53,6 +53,7 @@ namespace CinemaBooking.Services
         private const string NO_ACCOUNT_MESSAGE = "there is no account with this email";
         private const string OWN_ROLE_MESSAGE = "you cannot change your own role";
         private const string ROLE_SAVE_FAILED_MESSAGE = "the role could not be changed";
+        private const string NOT_STAFF_LIST_MESSAGE = "only staff and admins can see the staff accounts";
         private const string AUDIT_ROLE_CHANGED_BY_ADMIN = "role_changed_by_admin";
 
         // the normal constructor uses the real time
@@ -355,6 +356,19 @@ namespace CinemaBooking.Services
 
             error_message = "";
             return true;
+        }
+
+        // card 453: staff and admins see who has a staff or admin account. a member sees nothing
+        public UserRecord[] ListStaff(Role acting_role, out string error_message)
+        {
+            if (acting_role != Role.Staff && acting_role != Role.Admin)
+            {
+                error_message = NOT_STAFF_LIST_MESSAGE;
+                return new UserRecord[0];
+            }
+
+            error_message = "";
+            return _user_repository.GetStaffAccounts();
         }
 
         // card 455: an admin changes the role of another user

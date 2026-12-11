@@ -25,6 +25,19 @@ function afterSignIn() {
     return RETURN_PAGES.indexOf(next) !== -1 ? next : AFTER_SIGN_IN;
 }
 
+// staff and admin start their day on the admin overview, members go on to the films (card 453)
+async function pageForSignedIn() {
+    try {
+        const me = await (await fetch("/api/account/me")).json();
+        if (me.signedIn && (me.role === "Staff" || me.role === "Admin")) {
+            return "/admin.html";
+        }
+    } catch (error) {
+        // the films page works for everyone, so it is the safe place to go
+    }
+    return afterSignIn();
+}
+
 // the guest's date of birth is kept only in this browser tab, until it is closed
 const GUEST_DOB_KEY = "guest_date_of_birth";
 
@@ -121,7 +134,7 @@ async function submitSignIn(event) {
     showBoxMessages(SIGN_IN_BOXES, result.answer.boxes);
 
     if (result.ok) {
-        window.location.href = afterSignIn();
+        window.location.href = await pageForSignedIn();
     } else if (result.answer.message) {
         showFormMessage("signin-message", result.answer.message);
     }

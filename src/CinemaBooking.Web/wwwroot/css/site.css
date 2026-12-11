@@ -9,6 +9,14 @@
 @font-face { font-family: "Big Shoulders"; font-weight: 700; font-display: swap; src: url("/fonts/big-shoulders-700.woff2") format("woff2"); }
 @font-face { font-family: "Big Shoulders"; font-weight: 800; font-display: swap; src: url("/fonts/big-shoulders-800.woff2") format("woff2"); }
 
+/* scroll bars in the site's colours, on every page (card 453) */
+html { scrollbar-color: #4a3d7a #0f0b24; scrollbar-width: thin; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #0f0b24; }
+::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #5b45a8, #3a2c6e); border-radius: 10px; border: 2px solid #0f0b24; }
+::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, #C9364E, #9E1B32); }
+::-webkit-scrollbar-corner { background: #0f0b24; }
+
 :root {
     /* backgrounds, darkest first */
     --night: #0B0818;
@@ -193,7 +201,7 @@ select:focus-visible {
     stroke-linecap: round;
     stroke-dasharray: 140 860;
     filter: drop-shadow(0 0 4px var(--velvet));
-    animation: ring-run 9s linear infinite;
+    animation: ring-run 2.5s linear infinite;
 }
 
 .avatar.staff .avatar-ring .light {

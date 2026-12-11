@@ -234,6 +234,54 @@ namespace CinemaBooking.Data
             }
         }
 
+        // every staff and admin account, by email (card 453). the hash and salt are never read here
+        public UserRecord[] GetStaffAccounts()
+        {
+            UserRecord[] accounts = new UserRecord[8];
+            int count = 0;
+
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "SELECT id, email, role FROM users WHERE role IN (@staff, @admin) ORDER BY email",
+                connection))
+            {
+                command.Parameters.AddWithValue("@staff", Role.Staff.ToString());
+                command.Parameters.AddWithValue("@admin", Role.Admin.ToString());
+
+                using (SqlDataReader reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        Role role;
+                        if (!Enum.TryParse<Role>(reader.GetString(2), out role))
+                        {
+                            continue;
+                        }
+
+                        if (count == accounts.Length)
+                        {
+                            UserRecord[] bigger = new UserRecord[accounts.Length * 2];
+                            for (int i = 0; i < count; i++)
+                            {
+                                bigger[i] = accounts[i];
+                            }
+                            accounts = bigger;
+                        }
+
+                        accounts[count] = new UserRecord(reader.GetInt32(0), reader.GetString(1), "", "", role, 0, null, null);
+                        count++;
+                    }
+                }
+            }
+
+            UserRecord[] found = new UserRecord[count];
+            for (int i = 0; i < count; i++)
+            {
+                found[i] = accounts[i];
+            }
+            return found;
+        }
+
         // changes the role of a user and writes an audit row in one transaction.
         // returns false if the user is not found, the role is not a real role, or the database refuses it
         public bool SetRole(int user_id, Role role)

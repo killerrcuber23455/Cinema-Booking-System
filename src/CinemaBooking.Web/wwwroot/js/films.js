@@ -156,6 +156,9 @@ function viewerAddress() {
 async function loadFilms() {
     const grid = document.getElementById("film-grid");
     const count = document.getElementById("film-count");
+    if (!grid.children.length) {
+        grid.appendChild(makeLoader("Loading what's on…"));
+    }
 
     try {
         const response = await fetch(viewerAddress());
@@ -166,7 +169,9 @@ async function loadFilms() {
 
         grid.textContent = "";
         if (answer.films.length === 0) {
-            grid.appendChild(makeElement("p", "film-empty", "No film matches. Try another title or genre."));
+            const empty = makeEmptyMoon("No film matches. Try another title or genre.");
+            empty.classList.add("film-empty");
+            grid.appendChild(empty);
         }
         for (const film of answer.films) {
             grid.appendChild(makeFilmCard(film));

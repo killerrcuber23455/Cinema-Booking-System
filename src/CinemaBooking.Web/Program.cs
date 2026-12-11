@@ -78,6 +78,15 @@ builder.Services.AddSingleton<ShowingStore>(provider =>
 builder.Services.AddSingleton<BookingService>(provider =>
     new BookingService(provider.GetRequiredService<IDatabase>(), provider.GetRequiredService<ShowingTable>()));
 
+// the admin overview and the staff desk read the same tables and services as the rest of the site (card 453)
+builder.Services.AddSingleton<AdminOverviewService>(provider =>
+    new AdminOverviewService(
+        provider.GetRequiredService<IDatabase>(),
+        provider.GetRequiredService<ShowingAdminService>(),
+        provider.GetRequiredService<FilmService>(),
+        provider.GetRequiredService<MemberService>(),
+        () => DateTime.Now));
+
 builder.Services.AddSingleton<ScreenService>(provider =>
     new ScreenService(provider.GetRequiredService<IDatabase>()));
 
