@@ -130,7 +130,7 @@ namespace CinemaBooking.Tests
             }
 
             Assert.IsNotNull(found);
-            CollectionAssert.AreEqual(new[] { "date" }, found.InputNames);
+            CollectionAssert.AreEqual(new[] { "date", "days" }, found.InputNames);
         }
 
         // ---------- the context line of the loop ----------
@@ -154,16 +154,94 @@ namespace CinemaBooking.Tests
             Assert.AreEqual("what is on tonight", ai.LastMessages[ai.LastMessages.Length - 1].Text);
         }
 
+        // the arms stay on the last call, groq refuses a model that calls an arm it was not given
         [TestMethod]
-        public async Task RunAsync_LastStep_SendsNoArmsSoTheModelMustAnswer()
+        public async Task RunAsync_LastStep_KeepsTheArmsAndAsksForAnAnswerNow()
         {
             FakeAiClient ai = new FakeAiClient(AiReply.ArmCall("search_films", new AgentInput[] { new AgentInput("genre", "Drama") }));
+            AgentLoop loop = MakeLoop(ai);
 
-            await MakeLoop(ai).RunAsync("find dramas", Guest(), CancellationToken.None);
+            await loop.RunAsync("find dramas", Guest(), CancellationToken.None);
 
             Assert.AreEqual(AgentLoop.MAX_STEPS, ai.CallCount);
-            Assert.AreEqual(0, ai.LastArms.Length, "the last call has no arms");
-            StringAssert.Contains(ai.LastMessages[1].Text, "No more tools");
+            Assert.IsTrue(ai.LastArms.Length > 0, "the last call still has the arms");
+            StringAssert.Contains(ai.LastMessages[1].Text, "last step");
+        }
+
+        [TestMethod]
+        public async Task RunAsync_ContextLine_AsksForPlainTextAndSeatCodesAsText()
+        {
+            FakeAiClient ai = new FakeAiClient(AiReply.Ok("hello"));
+
+            await MakeLoop(ai).RunAsync("hello", Guest(), CancellationToken.None);
+
+            StringAssert.Contains(ai.LastMessages[1].Text, "no markdown");
+            StringAssert.Contains(ai.LastMessages[1].Text, "D6,D7");
+        }
+
+        // ---------- whats_on for several days ----------
+
+        [TestMethod]
+        public void WhatsOn_SevenDays_ListsEachDayWithShowingsUnderItsOwnLine()
+        {
+            string result = MakeTools().Run("whats_on",
+                new AgentInput[] { new AgentInput("date", Day(TOMORROW)), new AgentInput("days", "7") }, Guest());
+
+            StringAssert.Contains(result, TOMORROW.ToString("dddd yyyy-MM-dd", CultureInfo.InvariantCulture));
+            StringAssert.Contains(result, TOMORROW.AddDays(1).ToString("dddd yyyy-MM-dd", CultureInfo.InvariantCulture));
+            StringAssert.Contains(result, "13 | Cane Fire | 18:00");
+            Assert.IsTrue(result.IndexOf("10 | Harbour Lights") < result.IndexOf("13 | Cane Fire"), "days come in order");
+        }
+
+        [TestMethod]
+        [DataRow("0")]
+        [DataRow("8")]
+        [DataRow("week")]
+        public void WhatsOn_DaysOutsideOneToSeven_IsBadInput(string days)
+        {
+            string result = MakeTools().Run("whats_on", new AgentInput[] { new AgentInput("days", days) }, Guest());
+
+            StringAssert.StartsWith(result, "bad input");
+        }
+
+        // ---------- seat codes as a list ----------
+
+        [TestMethod]
+        public async Task AiClient_SeatCodesAsAList_ArriveAsCommaText()
+        {
+            string call = """{"choices":[{"message":{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"prepare_booking","arguments":"{\"showing_id\":\"1\",\"seat_codes\":[\"D6\",\"D7\"]}"}}]}}]}""";
+            AiClient client = new AiClient("https://example.com/ai", "test-model", "test-key-123", new FakeHttpHandler(HttpStatusCode.OK, call));
+
+            AiReply reply = await client.AskAsync(new AgentMessage[] { new AgentMessage("user", "book them") }, new ArmInfo[0], CancellationToken.None);
+
+            Assert.IsTrue(reply.IsArmCall);
+            Assert.AreEqual("D6,D7", ArmInput(reply, "seat_codes"));
+        }
+
+        [TestMethod]
+        public async Task AiClient_ToolList_LetsSeatCodesBeTextOrAList()
+        {
+            FakeHttpHandler handler = new FakeHttpHandler(HttpStatusCode.OK, """{"choices":[{"message":{"content":"ok"}}]}""");
+            AiClient client = new AiClient("https://example.com/ai", "test-model", "test-key-123", handler);
+            ArmInfo[] arms = { new ArmInfo("prepare_booking", "price seats", new string[] { "showing_id", "seat_codes" }) };
+
+            await client.AskAsync(new AgentMessage[] { new AgentMessage("user", "hi") }, arms, CancellationToken.None);
+
+            string sent = handler.LastBody;
+            StringAssert.Contains(sent, "\"seat_codes\":{\"type\":[\"string\",\"array\"]");
+            StringAssert.Contains(sent, "\"showing_id\":{\"type\":\"string\"}");
+        }
+
+        private static string ArmInput(AiReply reply, string name)
+        {
+            foreach (AgentInput input in reply.ArmInputs)
+            {
+                if (input.Name == name)
+                {
+                    return input.Value;
+                }
+            }
+            return "";
         }
 
         [TestMethod]
@@ -175,7 +253,7 @@ namespace CinemaBooking.Tests
             await loop.RunAsync("hello", Guest(), CancellationToken.None);
 
             Assert.IsTrue(ai.LastArms.Length > 0);
-            Assert.IsFalse(ai.LastMessages[1].Text.Contains("No more tools"));
+            Assert.IsFalse(ai.LastMessages[1].Text.Contains("last step"));
         }
 
         // ---------- the reason of a refused call goes to the audit ----------
