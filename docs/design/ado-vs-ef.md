@@ -27,7 +27,20 @@ We did not measure the parts, so this is what we think. EF Core builds a row obj
 
 ## What the program uses
 
-`Database` stays the default. `DatabaseFactory` reads the `DataAccess` setting in `appsettings.json` (`Ado` or `Ef`) and gives one class or the other, and the rest of the program only knows `IDatabase`. For now `EfDatabase` reads with EF Core and its writes still go through ADO.NET. Card 430 moves the booking writes to EF Core.
+`Database` stays the default. `DatabaseFactory` reads the `DataAccess` setting in `appsettings.json` (`Ado` or `Ef`) and gives one class or the other, and the rest of the program only knows `IDatabase`.
+
+`EfDatabase` reads with EF Core, and it saves and cancels bookings with EF Core too: `SaveBooking` saves the booking and its seats with two `SaveChanges` calls inside one transaction, so if a seat is already taken everything is undone, and `CancelBooking` also works in one transaction. 12 methods still go through ADO.NET (the `_ado` object inside `EfDatabase`): `SaveFilm`, `UpdateFilm`, `DeleteFilm`, `SaveMember`, `UpdateMemberPoints`, `UpdateMemberDateOfBirth`, `ReferenceExists`, `GetBookingsForMember`, `FindBooking`, `SaveShowing`, `DeleteShowing` and `SaveScreen`.
+
+The website's user repository (`IUserRepository`) stays on ADO.NET even when `DataAccess` is `Ef`.
+
+## Run the booking tests on EF Core
+
+The booking tests use ADO.NET by default. To run them on `EfDatabase`, set this in the terminal first, then run the tests:
+
+    $env:CINEMA_TEST_DATA_ACCESS = "Ef"
+    dotnet test CinemaBooking.slnx --verbosity minimal
+
+Remove it afterwards with `Remove-Item Env:CINEMA_TEST_DATA_ACCESS` to go back to ADO.NET.
 
 ## Run the timing yourself
 
