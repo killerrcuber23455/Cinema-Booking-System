@@ -44,6 +44,25 @@ The aisles are after seat 3 and three seats before the end of the row (after sea
 ### Safer AI client (card 468)
 
 `AiClient` does one call at a time with a `SemaphoreSlim`: a second call is refused at once with a busy answer and never waits in a queue, and the place is given back in a `finally`, so a failed call cannot block the next one. On a 429 with a `Retry-After` of at most 10 seconds it waits that long (the wait stops when the person cancels) and tries once more. Without the header, with a longer wait, or on a second 429 the answer is busy. A 401 stops at once without a retry. Every failure has a kind (`AiFailureKind`: Busy, KeyRefused, Timeout, Other), so a screen can pick its line without matching on text. No message contains the key or the body of the answer. The developer hint about appsettings.json goes to the debug output only.
+
+### Next best showing, points to next tier and date range (card 513)
+
+Three changes to the agent arms, all in `Tools.cs`. They only read data, so none of them can book, cancel or change anything.
+
+| Arm | Who | Input | What it answers |
+|---|---|---|---|
+| `next_best_showing` | everyone | `showing_id`, `seat_count` | the nearest other showing of the same film, then of the same genre, that has not started and still has `seat_count` seats together in one row |
+| `points_to_next_tier` | members only | `showing_id`, `seat_codes` | the points still needed for the next tier and the points the booking would earn |
+| `list_showings` with `from` and `to` | everyone | `film_id`, `from`, `to` | only the showings of the film inside the date range, with the film title on every line |
+
+**How the rules work**
+- `next_best_showing` looks at the showings of the same film first. Only when none of them has room does it look at the other films of the same genre. "Nearest" means the smallest distance in time to the showing that was asked about. A showing that has started, the asked showing itself, and a showing with only separate seats are skipped. It uses the same `FindTogether` as `suggest_seats` (card 511), so both arms agree on what "together" means (one row, same aisle block).
+- `points_to_next_tier` takes the member from the sign in (`AgentSession.MemberId`), never from the AI, so a member cannot ask about another member. The price goes through the same loyalty rules as `prepare_booking`: first the tier discount, then the points of the price paid. At the top tier it says so instead of giving a number. The role table refuses it for a guest, staff and admin and writes `agent_denied` to the audit log.
+- `list_showings` with `from` and `to` accepts only `yyyy-MM-dd`. The AI has to turn words like "tomorrow" into a date, and a text that is not a date is `bad input`. The range is refused when `from` is after `to`, when `to` is in the past, or when the two dates are more than 14 days apart. Without `from` and `to` the arm answers exactly as before.
+
+**Answers that are not errors:** "no showing found with room for these seats", "showing not found", "no showings found". They are normal results, logged as `agent_done`. A wrong input (bad count, bad date, bad seat list) returns `bad input` and logs `agent_bad_input`.
+
+**Tests:** `AgentNextBestTests` (23 tests, written by Akilesh before the code, red first). `ToolsRoleTableTests` was updated for the two new arms and has a new test that the members only arm is refused for every role except customer.
  
 ## 3. Flow (this is the think, act, observe loop from Week 12)
  

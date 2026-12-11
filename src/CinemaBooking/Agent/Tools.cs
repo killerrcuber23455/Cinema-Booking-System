@@ -35,6 +35,14 @@ namespace CinemaBooking.Agent
         private const string SUGGEST_STARTED = "this showing has already started";
         private const int MAX_SUGGEST_SEATS = 6;
         private const int MAX_SUGGESTIONS = 3;
+        private const string NEXT_BEST_SHOWING = "next_best_showing";
+        private const string POINTS_TO_NEXT_TIER = "points_to_next_tier";
+        private const string BAD_RANGE = "bad input: from and to must be dates like 2026-12-31, from not after to, not in the past, at most 14 days apart";
+        private const string NO_NEXT_SHOWING = "no showing found with room for these seats";
+        private const string SHOWING_NOT_FOUND = "showing not found";
+        private const string TOP_TIER_TEXT = "you are at the top tier";
+        private const string DAY_FORMAT = "yyyy-MM-dd";
+        private const int MAX_RANGE_DAYS = 14;
 
         // the shape every arm has, false means the input was bad
         private delegate bool ArmHandler(AgentInput[] inputs, AgentSession session, out string result, out string audit_note);
@@ -62,6 +70,8 @@ namespace CinemaBooking.Agent
             _arms.Add(PREPARE_BOOKING, everyone, PrepareBooking);
             _arms.Add(FIND_BOOKING, everyone, FindBooking);
             _arms.Add(SUGGEST_SEATS, everyone, SuggestSeats);
+            _arms.Add(NEXT_BEST_SHOWING, everyone, NextBestShowing);
+            _arms.Add(POINTS_TO_NEXT_TIER, new Role[] { Role.Customer }, PointsToNextTier);
         }
 
         // set by prepare_booking so the person can check it and confirm
@@ -73,11 +83,13 @@ namespace CinemaBooking.Agent
             return new ArmInfo[]
             {
                 new ArmInfo(SEARCH_FILMS, "find films by title or genre", new string[] { "title", "genre" }),
-                new ArmInfo(LIST_SHOWINGS, "list the showings of a film that have not started", new string[] { "film_id" }),
+                new ArmInfo(LIST_SHOWINGS, "list the showings of a film that have not started, optionally only from and to a date (yyyy-MM-dd, at most 14 days)", new string[] { "film_id", "from", "to" }),
                 new ArmInfo(CHECK_FREE_SEATS, "list the free seats of a showing", new string[] { "showing_id" }),
                 new ArmInfo(PREPARE_BOOKING, "price seats for a showing, nothing is saved until the person confirms", new string[] { "showing_id", "seat_codes" }),
                 new ArmInfo(FIND_BOOKING, "find a booking by its reference", new string[] { "reference", "email" }),
-                new ArmInfo(SUGGEST_SEATS, "suggests up to three blocks of seats for a showing, nothing is saved", new string[] { "showing_id", "seat_count" })
+                new ArmInfo(SUGGEST_SEATS, "suggests up to three blocks of seats for a showing, nothing is saved", new string[] { "showing_id", "seat_count" }),
+                new ArmInfo(NEXT_BEST_SHOWING, "when a showing is full, find the nearest other showing of the same film or genre that has seats together", new string[] { "showing_id", "seat_count" }),
+                new ArmInfo(POINTS_TO_NEXT_TIER, "for a member: points needed for the next tier and the points a booking earns", new string[] { "showing_id", "seat_codes" })
             };
         }
 
@@ -193,6 +205,15 @@ namespace CinemaBooking.Agent
                 result = BAD_FILM_ID;
                 audit_note = "";
                 return false;
+            }
+
+            // from and to turn the list into a date range (card 513), without them the answer is as before
+            string from_text = ReadInput(inputs, "from");
+            string to_text = ReadInput(inputs, "to");
+
+            if (from_text != "" || to_text != "")
+            {
+                return ListShowingsInRange(film_id, from_text, to_text, out result, out audit_note);
             }
 
             result = DescribeShowings(_showing_service.GetShowingsForFilm(film_id), out int upcoming_count);
@@ -467,6 +488,238 @@ namespace CinemaBooking.Agent
             }
 
             return false;
+        }
+
+        // list_showings with from and to: only the days in the range, the title is added to every line (card 513)
+        private bool ListShowingsInRange(int film_id, string from_text, string to_text, out string result, out string audit_note)
+        {
+            audit_note = "";
+
+            if (!TryReadDay(from_text, out DateTime from_day) || !TryReadDay(to_text, out DateTime to_day)
+                || to_day < from_day || to_day < DateTime.Today || (to_day - from_day).TotalDays > MAX_RANGE_DAYS)
+            {
+                result = BAD_RANGE;
+                return false;
+            }
+
+            string title = TitleOf(film_id);
+            Showing[] showings = _showing_service.GetShowingsForFilm(film_id);
+            DateTime now = DateTime.Now;
+            int found_count = 0;
+            result = "";
+
+            for (int index = 0; index < showings.Length; index++)
+            {
+                Showing showing = showings[index];
+
+                if (showing.StartsAt <= now || showing.StartsAt.Date < from_day || showing.StartsAt.Date > to_day)
+                {
+                    continue;
+                }
+
+                found_count++;
+
+                if (found_count > MAX_SHOWINGS_SHOWN)
+                {
+                    continue;
+                }
+
+                result = result + (result == "" ? "" : "\n") + ShowingLine(showing, title);
+            }
+
+            audit_note = found_count + " showings";
+
+            if (found_count == 0)
+            {
+                result = "no showings found";
+            }
+            else if (found_count > MAX_SHOWINGS_SHOWN)
+            {
+                result = result + "\nand " + (found_count - MAX_SHOWINGS_SHOWN) + " more";
+            }
+
+            return true;
+        }
+
+        // a date as yyyy-MM-dd and nothing else, the ai must turn words like "tomorrow" into dates
+        private static bool TryReadDay(string text, out DateTime day)
+        {
+            return DateTime.TryParseExact(text, DAY_FORMAT, CultureInfo.InvariantCulture, DateTimeStyles.None, out day);
+        }
+
+        // id | screen | time | price, and the title when there is one
+        private static string ShowingLine(Showing showing, string title)
+        {
+            string line = showing.Id + " | screen " + showing.ScreenId + " | "
+                + showing.StartsAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+                + " | Rs " + showing.Price.ToString("0.00", CultureInfo.InvariantCulture);
+
+            return title == "" ? line : line + " | " + title;
+        }
+
+        private string TitleOf(int film_id)
+        {
+            Film? film = _film_service.FindById(film_id);
+            return film == null ? "" : film.Title;
+        }
+
+        // when a showing is full: the nearest other showing of the same film, then of the same genre,
+        // that has not started and still has seat_count seats together in one row (card 513)
+        private bool NextBestShowing(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            result = "";
+            audit_note = "";
+
+            if (!int.TryParse(ReadInput(inputs, "showing_id"), out int showing_id) || showing_id <= 0)
+            {
+                result = BAD_SHOWING_ID;
+                return false;
+            }
+
+            if (!int.TryParse(ReadInput(inputs, "seat_count"), out int seat_count) || seat_count < 1 || seat_count > MAX_SUGGEST_SEATS)
+            {
+                result = BAD_SEAT_COUNT;
+                return false;
+            }
+
+            Showing? asked = _showing_service.FindShowing(showing_id);
+
+            if (asked == null)
+            {
+                result = SHOWING_NOT_FOUND;
+                audit_note = "not found";
+                return true;
+            }
+
+            Showing? best = FindNearestWithRoom(_showing_service.GetShowingsForFilm(asked.FilmId), asked, seat_count, null);
+
+            if (best == null)
+            {
+                Film? film = _film_service.FindById(asked.FilmId);
+                Film[] same_genre = film == null ? new Film[0] : _film_service.SearchByGenre(film.Genre);
+
+                for (int index = 0; index < same_genre.Length; index++)
+                {
+                    if (same_genre[index].Id != asked.FilmId)
+                    {
+                        best = FindNearestWithRoom(_showing_service.GetShowingsForFilm(same_genre[index].Id), asked, seat_count, best);
+                    }
+                }
+            }
+
+            if (best == null)
+            {
+                result = NO_NEXT_SHOWING;
+                audit_note = "none found";
+                return true;
+            }
+
+            result = ShowingLine(best, TitleOf(best.FilmId));
+            audit_note = "showing " + best.Id;
+            return true;
+        }
+
+        // the best of the candidates and the best found so far: not the asked showing, not started,
+        // seats together, and the smallest time distance to the asked showing (the one found first wins a tie)
+        private static Showing? FindNearestWithRoom(Showing[] candidates, Showing asked, int seat_count, Showing? best_so_far)
+        {
+            Showing? best = best_so_far;
+            DateTime now = DateTime.Now;
+
+            for (int index = 0; index < candidates.Length; index++)
+            {
+                Showing candidate = candidates[index];
+
+                if (candidate.Id == asked.Id || candidate.StartsAt <= now || candidate.SeatGrid.FindTogether(seat_count).Length == 0)
+                {
+                    continue;
+                }
+
+                if (best == null || DistanceTicks(candidate, asked) < DistanceTicks(best, asked))
+                {
+                    best = candidate;
+                }
+            }
+
+            return best;
+        }
+
+        private static long DistanceTicks(Showing first, Showing second)
+        {
+            return Math.Abs((first.StartsAt - second.StartsAt).Ticks);
+        }
+
+        // members only: the points still needed for the next tier and the points this booking earns (card 513)
+        private bool PointsToNextTier(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            result = "";
+            audit_note = "";
+
+            if (!int.TryParse(ReadInput(inputs, "showing_id"), out int showing_id) || showing_id <= 0)
+            {
+                result = BAD_SHOWING_ID;
+                return false;
+            }
+
+            if (!TryReadSeats(ReadInput(inputs, "seat_codes"), out string[] seat_codes))
+            {
+                result = BAD_SEATS;
+                return false;
+            }
+
+            Showing? showing = _showing_service.FindShowing(showing_id);
+
+            if (showing == null)
+            {
+                result = SHOWING_NOT_FOUND;
+                audit_note = "not found";
+                return true;
+            }
+
+            // the member id comes from the sign in, never from the ai
+            Member? member = session.MemberId.HasValue ? _database.GetMemberById(session.MemberId.Value) : null;
+
+            if (member == null)
+            {
+                result = "member not found";
+                audit_note = "no member";
+                return true;
+            }
+
+            // the same loyalty rules as prepare_booking: tier discount first, then the points of the price paid
+            decimal after_discount = LoyaltyService.ApplyTierDiscount(showing.Price * seat_codes.Length, member.Tier);
+            int earned = LoyaltyService.PointsEarned(after_discount, member.Tier);
+            TierRuleRow? next_row = NextTierRow(member.LifetimePoints);
+
+            if (next_row == null)
+            {
+                result = TOP_TIER_TEXT + " (" + member.Tier + "), this booking earns " + earned + " points";
+            }
+            else
+            {
+                result = (next_row.FromPoints - member.LifetimePoints) + " more points for " + next_row.Tier
+                    + ", this booking earns " + earned + " points";
+            }
+
+            audit_note = "points";
+            return true;
+        }
+
+        // the tier with the smallest FromPoints above the lifetime points, null when there is none (top tier)
+        private static TierRuleRow? NextTierRow(int lifetime_points)
+        {
+            TierRuleRow[] rows = TierRuleList.Rows();
+            TierRuleRow? next_row = null;
+
+            for (int index = 0; index < rows.Length; index++)
+            {
+                if (rows[index].FromPoints > lifetime_points && (next_row == null || rows[index].FromPoints < next_row.FromPoints))
+                {
+                    next_row = rows[index];
+                }
+            }
+
+            return next_row;
         }
 
         // reference, film, time, seats and status. never the email, phone or name
