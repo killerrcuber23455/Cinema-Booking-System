@@ -1,0 +1,210 @@
+/* my bookings and the account page (card 452) (owner: divyesh) */
+
+.account-page {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 40px var(--page-side) 80px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.account-page h1 { margin: 0; font: 800 48px/1 var(--font-title); }
+.account-lead { margin: -14px 0 0; }
+.empty-note a { color: var(--ink); text-underline-offset: 4px; }
+
+.message.good .message-badge { background: var(--success); color: #06140e; }
+
+/* ---------- a booking as a row ---------- */
+.booking-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.booking-list[hidden] { display: none; }
+
+.booking-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 20px;
+    padding: 20px 22px;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: linear-gradient(150deg, var(--surface-raised), var(--surface));
+    transition: border-color .25s ease, box-shadow .25s ease;
+}
+
+/* while the row asks, it takes the wine red of anything that acts */
+.booking-row.asking {
+    border-color: var(--marquee);
+    box-shadow: 0 0 0 1px var(--marquee), 0 12px 40px -18px var(--marquee-glow);
+}
+
+/* the question below replaces the cancel button while it is open */
+.booking-row.asking .booking-row-side .button { display: none; }
+
+/* a cancelled booking stays in the list, quieter, so the member still sees it happened */
+.booking-row.cancelled { background: var(--surface); }
+.booking-row.cancelled .booking-row-main { opacity: .6; }
+
+/* straight after cancelling, the row dims into place and the chip pops once */
+.booking-row.just-cancelled .booking-row-main { animation: settle .6s ease-out both; }
+.booking-row.just-cancelled .status-chip { animation: chip-pop .45s .15s cubic-bezier(.3, 1.6, .5, 1) both; }
+
+@keyframes settle {
+    from { opacity: 1; }
+    to { opacity: .6; }
+}
+
+@keyframes chip-pop {
+    from { transform: scale(.6); opacity: 0; }
+    to { transform: none; opacity: 1; }
+}
+
+.booking-row-film { margin: 0; font: 800 28px/1 var(--font-title); }
+.booking-row-when { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+.booking-row-facts { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0; font-size: 15px; }
+.booking-row-reference { color: #B8A8E6; letter-spacing: .5px; }
+
+.booking-row-side { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+
+.status-chip { padding: 4px 12px; border-radius: 999px; font: 600 13px var(--font-body); }
+.status-chip.confirmed { background: #0f2a20; color: var(--success); }
+.status-chip.cancelled { background: #2a0f1a; color: #ff9aa6; }
+
+/* ---------- the question that opens under the row ---------- */
+/* grid rows animate from 0fr to 1fr, so the box slides open to its own height */
+.cancel-ask {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows .26s ease-out, opacity .2s ease-out;
+}
+.cancel-ask.open { grid-template-rows: 1fr; opacity: 1; }
+
+.cancel-ask-inner {
+    overflow: hidden;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px 20px;
+}
+.cancel-ask.open .cancel-ask-inner {
+    margin-top: 18px;
+    padding-top: 18px;
+    border-top: 1px dashed var(--line);
+}
+
+.cancel-ask-text { margin: 0; font: 500 15px var(--font-body); color: #fff; }
+.cancel-ask-buttons { display: flex; gap: 10px; }
+.cancel-ask-buttons .button { height: 44px; }
+
+/* ---------- the find box ---------- */
+.find-box {
+    margin-top: 16px;
+    padding: 24px;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+}
+.find-box[hidden] { display: none; }
+.find-box h2 { margin: 0 0 6px; font: 800 30px/1 var(--font-title); }
+.find-box > p { margin: 0 0 18px; }
+
+.find-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 16px;
+    align-items: end;
+}
+.find-form .button { height: 50px; }
+.find-box .booking-list { margin-top: 20px; }
+
+/* ---------- account: the points card ---------- */
+/* membership is purple everywhere on the site, so the card is too */
+.points-card {
+    position: relative;
+    overflow: hidden;
+    padding: 28px 30px 26px;
+    border-radius: 22px;
+    border: 1px solid #4a3690;
+    background: linear-gradient(140deg, #2b1866, var(--velvet-deep) 70%);
+}
+.points-card[hidden] { display: none; }
+
+/* one soft light that drifts slowly behind the number */
+.points-card-glow {
+    position: absolute;
+    width: 320px;
+    height: 320px;
+    right: -80px;
+    top: -140px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(142, 114, 216, .45), transparent 65%);
+    animation: drift 9s ease-in-out infinite alternate;
+    pointer-events: none;
+}
+
+@keyframes drift {
+    from { transform: translate(0, 0); }
+    to { transform: translate(-60px, 30px); }
+}
+
+.points-card-top { position: relative; display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
+.points-number { font: 800 72px/.9 var(--font-title); color: #fff; font-variant-numeric: tabular-nums; }
+.points-label { margin-top: 6px; font-size: 14px; color: #C9BBF2; }
+
+.tier-badge {
+    padding: 6px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--velvet);
+    background: rgba(142, 114, 216, .18);
+    font: 700 15px var(--font-body);
+    color: #fff;
+}
+.points-card[data-tier="Silver"] .tier-badge { border-color: #cfd6e6; background: rgba(207, 214, 230, .14); }
+.points-card[data-tier="Gold"] .tier-badge { border-color: var(--warning); background: rgba(242, 179, 61, .16); color: #ffe2a6; }
+
+.tier-ladder {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 26px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.tier-ladder li {
+    padding-top: 10px;
+    border-top: 3px solid rgba(255, 255, 255, .14);
+    font-size: 13px;
+    color: #9d90c9;
+}
+.tier-ladder li[aria-current="step"] { border-top-color: var(--velvet); color: #fff; font-weight: 600; }
+
+.points-note { position: relative; margin: 18px 0 0; font-size: 14px; color: #C9BBF2; }
+
+/* ---------- account: details and password ---------- */
+.account-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+
+.account-box {
+    padding: 24px;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+}
+.account-box h2 { margin: 0 0 18px; font: 800 28px/1 var(--font-title); }
+
+.account-details { display: flex; flex-direction: column; gap: 14px; margin: 0; }
+.account-details dt { font-size: 12px; color: var(--muted); }
+.account-details dd { margin: 2px 0 0; font: 500 16px var(--font-body); word-break: break-word; }
+.sign-out { margin-top: 22px; }
+
+.password-form { display: flex; flex-direction: column; gap: 16px; }
+.password-form .button { align-self: flex-start; }
+
+@media (max-width: 760px) {
+    .find-form, .account-grid { grid-template-columns: 1fr; }
+    .booking-row { grid-template-columns: 1fr; }
+    .booking-row-side { flex-direction: row; justify-content: space-between; align-items: center; margin-top: 14px; }
+    .points-number { font-size: 56px; }
+}

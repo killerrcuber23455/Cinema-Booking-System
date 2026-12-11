@@ -1,4 +1,5 @@
 // the ticket after a booking (card 451) (owner: divyesh)
+// it links to the find page with the reference filled in (card 452)
 // it shows exactly what the controller answered to the booking, kept in this tab by the details page
 
 const TICKET_KEY = "last_ticket";
@@ -35,6 +36,8 @@ function drawTicket(ticket) {
     document.getElementById("ticket-seats").textContent = ticket.seats.join(", ");
     document.getElementById("ticket-total").textContent = money(ticket.total);
     document.getElementById("ticket-reference").textContent = ticket.reference;
+    // the find page opens with this reference already typed in (card 452)
+    document.getElementById("ticket-manage").href = "/bookings.html?reference=" + encodeURIComponent(ticket.reference);
     document.getElementById("ticket-art").style.background = POSTER_ART[ticket.filmId % POSTER_ART.length];
 
     // a guest earns no points, so the box is only shown when there are some
