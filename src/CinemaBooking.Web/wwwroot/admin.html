@@ -6,8 +6,9 @@
   <title>Admin · Île Cinema</title>
   <link rel="stylesheet" href="/css/site.css?v=7">
   <link rel="stylesheet" href="/css/effects.css?v=5">
+  <link rel="stylesheet" href="/css/chat.css?v=1">
   <link rel="stylesheet" href="/css/booking.css?v=7">
-  <link rel="stylesheet" href="/css/admin.css?v=7">
+  <link rel="stylesheet" href="/css/admin.css?v=8">
 </head>
 <body class="admin-body">
   <!-- staff and admin only. the page holds no rules: every number and every change comes from /api/admin (card 453) -->
@@ -31,6 +32,7 @@
         <button type="button" role="tab" id="tab-members" aria-controls="panel-members">Members</button>
         <button type="button" role="tab" id="tab-tiers" aria-controls="panel-tiers">Tier rules</button>
         <button type="button" role="tab" id="tab-staff" aria-controls="panel-staff">Staff accounts</button>
+        <button type="button" role="tab" id="tab-assistant" aria-controls="panel-assistant">Assistant</button>
       </div>
 
       <div class="desk-me">
@@ -190,6 +192,35 @@
         <p class="lock-note" id="staff-lock-note" hidden>Only an admin can create staff accounts or change roles.</p>
         <ul class="staff-cards" id="staff-cards"></ul>
       </section>
+
+      <!-- the chat assistant: on or off, is it connected, and what it did lately (card 510) -->
+      <section class="desk-panel" role="tabpanel" id="panel-assistant" aria-labelledby="tab-assistant" hidden>
+        <div class="panel-head">
+          <div><h1>Assistant</h1><p class="panel-lead">The chat helper customers see on every page.</p></div>
+        </div>
+        <div class="assistant-grid">
+          <div class="assistant-card" id="assistant-card">
+            <div class="assistant-top">
+              <span class="assistant-orb" id="assistant-orb" aria-hidden="true"></span>
+              <div>
+                <h2 class="assistant-state" id="assistant-state">Checking…</h2>
+                <p class="assistant-line" id="assistant-line"></p>
+              </div>
+            </div>
+            <button type="button" class="assistant-switch" id="assistant-switch" role="switch" aria-checked="false" aria-labelledby="assistant-switch-label">
+              <span class="assistant-knob" aria-hidden="true"></span>
+            </button>
+            <span class="assistant-switch-label" id="assistant-switch-label">Show the assistant to customers</span>
+          </div>
+          <dl class="assistant-facts">
+            <div><dt>Connection</dt><dd id="assistant-key"></dd></div>
+            <div><dt>Model</dt><dd id="assistant-model"></dd></div>
+            <div><dt>Answers it can give</dt><dd>Films, showings, free seats, seat picks, prices and a member's own bookings. It never books, the customer confirms on the details page.</dd></div>
+          </dl>
+        </div>
+        <h2 class="assistant-heading">What it did lately</h2>
+        <ul class="assistant-activity" id="assistant-activity"></ul>
+      </section>
     </main>
   </div>
 
@@ -273,6 +304,7 @@
   </aside>
 
   <script src="/js/site.js?v=8"></script>
-  <script src="/js/admin.js?v=5"></script>
+  <script src="/js/chat.js?v=1"></script>
+  <script src="/js/admin.js?v=6"></script>
 </body>
 </html>
