@@ -234,6 +234,48 @@ namespace CinemaBooking.Data
             }
         }
 
+        // the newest audit rows first, at most count of them, for the recent activity arm (card 514). read only
+        public AuditLogEntry[] GetRecentAudit(int count)
+        {
+            AuditLogEntry[] rows = new AuditLogEntry[16];
+            int found = 0;
+
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "SELECT TOP (@count) user_id, action, details, created_at FROM audit_log ORDER BY created_at DESC, id DESC",
+                connection))
+            {
+                command.Parameters.AddWithValue("@count", count);
+
+                using (SqlDataReader reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        if (found == rows.Length)
+                        {
+                            AuditLogEntry[] bigger = new AuditLogEntry[rows.Length * 2];
+                            for (int copy = 0; copy < found; copy++)
+                            {
+                                bigger[copy] = rows[copy];
+                            }
+                            rows = bigger;
+                        }
+
+                        int? user_id = reader.IsDBNull(0) ? (int?)null : reader.GetInt32(0);
+                        string details = reader.IsDBNull(2) ? "" : reader.GetString(2);
+                        rows[found] = new AuditLogEntry(user_id, reader.GetString(1), details, reader.GetDateTime(3));
+                        found++;
+                    }
+                }
+            }
+
+            AuditLogEntry[] result = new AuditLogEntry[found];
+            for (int index = 0; index < found; index++)
+            {
+                result[index] = rows[index];
+            }
+            return result;
+        }
         // every staff and admin account, by email (card 453). the hash and salt are never read here
         public UserRecord[] GetStaffAccounts()
         {
