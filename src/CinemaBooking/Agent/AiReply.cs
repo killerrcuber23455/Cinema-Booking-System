@@ -54,6 +54,12 @@ namespace CinemaBooking.Agent
             get { return _arm_call_id; }
         }
 
+        // why the call failed, so a screen can show the right short line without matching on text (card 468)
+        public AiFailureKind Kind
+        {
+            get { return AiFailureKind.None; }
+        }
+
         // the ai wants this arm run with these inputs
         public static AiReply ArmCall(string arm_name, AgentInput[] arm_inputs, string call_id = "")
         {
