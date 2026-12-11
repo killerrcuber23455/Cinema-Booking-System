@@ -214,7 +214,11 @@ async function loadMyBookings() {
         list.appendChild(makeBookingRow(booking, ""));
     }
     list.hidden = bookings.length === 0;
-    document.getElementById("no-bookings").hidden = bookings.length !== 0;
+    const none = document.getElementById("no-bookings");
+    none.hidden = bookings.length !== 0;
+    if (bookings.length === 0 && !none.previousElementSibling?.classList.contains("empty-moon")) {
+        none.before(makeEmptyMoon("Nothing booked yet."));
+    }
 }
 
 async function findBooking(event) {

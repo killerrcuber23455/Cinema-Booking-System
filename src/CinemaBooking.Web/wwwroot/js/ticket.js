@@ -52,6 +52,7 @@ function drawNoTicket() {
     document.getElementById("ticket-title").textContent = "No booking in this tab";
     document.getElementById("ticket-lead").textContent = "The ticket shows here straight after a booking. Pick a film to make one.";
     document.getElementById("ticket").hidden = true;
+    document.getElementById("printer").hidden = true;
 }
 
 async function start() {

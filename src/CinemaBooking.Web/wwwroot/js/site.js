@@ -1,7 +1,7 @@
 // shared script for every page: draws the top bar with the avatar and its neon ring (owner: divyesh)
 // it holds no rules, the pages only show what the api sends back
 
-// makes an element with a class and some text, so we never put user text into innerHTML
+// makes an element with a class and some text, so user text never goes into the page as raw HTML
 function makeElement(tag, class_name, text) {
     const element = document.createElement(tag);
     if (class_name) {
@@ -99,7 +99,90 @@ function drawHeader(current, user) {
         nav.appendChild(sign_in);
     }
 
+    // on a phone the links fold behind a menu button (card 453)
+    const toggle = makeMenuToggle();
+    toggle.setAttribute("aria-controls", "top-nav");
+    nav.id = "top-nav";
+    toggle.addEventListener("click", () => {
+        const open = !header.classList.contains("open");
+        header.classList.toggle("open", open);
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    header.appendChild(toggle);
     header.appendChild(nav);
+}
+
+// ---------- small moving parts shared by the pages (card 453) ----------
+
+const SVG_SPACE = "http://www.w3.org/2000/svg";
+
+function svgElement(tag, attributes) {
+    const element = document.createElementNS(SVG_SPACE, tag);
+    for (const name of Object.keys(attributes)) {
+        element.setAttribute(name, attributes[name]);
+    }
+    return element;
+}
+
+// three lines that turn into a cross when the menu is open
+function makeMenuToggle() {
+    const button = makeElement("button", "menu-toggle");
+    button.type = "button";
+    button.setAttribute("aria-label", "Menu");
+    button.setAttribute("aria-expanded", "false");
+    const svg = svgElement("svg", { viewBox: "0 0 32 32", "aria-hidden": "true" });
+    svg.appendChild(svgElement("path", { class: "line line-top-bottom", d: "M27 10 13 10C10.8 10 9 8.2 9 6 9 3.5 10.8 2 13 2 15.2 2 17 3.8 17 6L17 26C17 28.2 18.8 30 21 30 23.2 30 25 28.2 25 26 25 23.8 23.2 22 21 22L7 22" }));
+    svg.appendChild(svgElement("path", { class: "line", d: "M7 16 27 16" }));
+    button.appendChild(svg);
+    return button;
+}
+
+// two orbits while something loads
+function makeLoader(text) {
+    const box = makeElement("div", "orbit-loader");
+    box.setAttribute("role", "status");
+    const orbit = makeElement("div", "orbit");
+    orbit.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 2; i++) {
+        const face = makeElement("div", "orbit-face");
+        face.appendChild(makeElement("div", "orbit-arm"));
+        orbit.appendChild(face);
+    }
+    box.appendChild(orbit);
+    box.appendChild(makeElement("span", "", text || "Loading…"));
+    return box;
+}
+
+// a slow moon and a few stars when there is nothing to show
+function makeEmptyMoon(text) {
+    const box = makeElement("div", "empty-moon");
+    const sky = makeElement("div", "moon-sky");
+    sky.setAttribute("aria-hidden", "true");
+    sky.appendChild(makeElement("div", "moon"));
+    for (let i = 0; i < 5; i++) {
+        sky.appendChild(makeElement("span", "moon-star"));
+    }
+    box.appendChild(sky);
+    box.appendChild(makeElement("p", "", text));
+    return box;
+}
+
+// the main action keeps its words and only takes the hero look
+function makeHero(button) {
+    button.classList.add("hero");
+}
+
+// every button marked data-hero becomes the lit main action
+function lightHeroButtons() {
+    for (const button of document.querySelectorAll("[data-hero]")) {
+        makeHero(button);
+    }
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", lightHeroButtons);
+} else {
+    lightHeroButtons();
 }
 
 // ---------- drop down lists ----------

@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin · Île Cinema</title>
-  <link rel="stylesheet" href="/css/site.css?v=6">
-  <link rel="stylesheet" href="/css/booking.css?v=6">
-  <link rel="stylesheet" href="/css/admin.css?v=4">
+  <link rel="stylesheet" href="/css/site.css?v=7">
+  <link rel="stylesheet" href="/css/effects.css?v=4">
+  <link rel="stylesheet" href="/css/booking.css?v=7">
+  <link rel="stylesheet" href="/css/admin.css?v=5">
 </head>
 <body class="admin-body">
   <!-- staff and admin only. the page holds no rules: every number and every change comes from /api/admin (card 453) -->
@@ -20,6 +21,7 @@
         </svg>
       </a>
       <p class="desk-role" id="desk-role">Admin</p>
+      <span id="desk-menu-slot"></span>
 
       <div class="desk-nav" role="tablist" aria-orientation="vertical" aria-label="Admin parts">
         <button type="button" role="tab" id="tab-overview" aria-controls="panel-overview">Overview</button>
@@ -91,7 +93,7 @@
           <div>
             <h1>Check a booking</h1>
             <p class="panel-lead">Type the reference the customer shows you.</p>
-            <form class="ref-box" id="ref-form" novalidate>
+            <form class="ref-box glow-field" id="ref-form" novalidate>
               <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a2 2 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a2 2 0 0 0 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z"/><path d="M14 5v14" stroke-dasharray="2 2"/></svg>
               <label class="screen-reader-only" for="ref-input">Booking reference</label>
               <input id="ref-input" placeholder="ILE-0000" autocomplete="off" spellcheck="false">
@@ -113,7 +115,7 @@
           <div><h1>Films</h1><p class="panel-lead" id="film-count"></p></div>
           <div class="head-actions">
             <button type="button" class="button quiet" id="open-upload">Load a film file</button>
-            <button type="button" class="button" id="open-add-film">Add a film</button>
+            <button type="button" class="button" id="open-add-film" data-hero>Add a film</button>
           </div>
         </div>
         <p class="lock-note" id="film-lock-note" hidden>Only an admin can add, edit or remove films. You can still load a film file.</p>
@@ -129,7 +131,7 @@
       <section class="desk-panel" role="tabpanel" id="panel-showings" aria-labelledby="tab-showings" hidden>
         <div class="panel-head">
           <div><h1>Showings</h1><p class="panel-lead" id="showing-count"></p></div>
-          <button type="button" class="button" id="open-add-showing">Add showing</button>
+          <button type="button" class="button" id="open-add-showing" data-hero>Add showing</button>
         </div>
         <div class="table-card">
           <table class="desk-table">
@@ -143,7 +145,7 @@
       <section class="desk-panel" role="tabpanel" id="panel-members" aria-labelledby="tab-members" hidden>
         <div class="panel-head">
           <div><h1>Members</h1><p class="panel-lead" id="member-count"></p></div>
-          <label class="search-box">
+          <label class="search-box glow-field">
             <span class="screen-reader-only">Search members</span>
             <input id="member-search" type="search" placeholder="Search by name or email">
           </label>
@@ -171,7 +173,7 @@
           <div><h1>Staff accounts</h1><p class="panel-lead" id="staff-count"></p></div>
           <div class="head-actions">
             <button type="button" class="button quiet" id="open-role">Change a role</button>
-            <button type="button" class="button" id="open-add-staff">Add staff account</button>
+            <button type="button" class="button" id="open-add-staff" data-hero>Add staff account</button>
           </div>
         </div>
         <p class="lock-note" id="staff-lock-note" hidden>Only an admin can create staff accounts or change roles.</p>
@@ -259,7 +261,7 @@
     </form>
   </aside>
 
-  <script src="/js/site.js?v=6"></script>
-  <script src="/js/admin.js?v=2"></script>
+  <script src="/js/site.js?v=8"></script>
+  <script src="/js/admin.js?v=3"></script>
 </body>
 </html>

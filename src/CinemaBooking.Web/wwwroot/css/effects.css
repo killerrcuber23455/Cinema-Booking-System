@@ -1,0 +1,201 @@
+/* moving parts shared by every page (card 453) (owner: divyesh)
+   each piece is adapted to the Île Cinema colours from a free Uiverse.io example (MIT licence), named above it.
+   wine red is for anything that acts, purple is for membership. reduced motion switches all of it off at the end */
+
+/* ---------- buttons: a light sweeps across on hover (adapted from Uiverse.io by mrhyddenn) ---------- */
+.button { position: relative; overflow: hidden; isolation: isolate; transition: background .2s ease-out, box-shadow .2s ease-out, border-color .2s, opacity .2s; }
+.button::before {
+    content: "";
+    position: absolute;
+    top: 7%;
+    left: 0;
+    width: 0;
+    height: 86%;
+    opacity: 0;
+    background: #fff;
+    box-shadow: 0 0 40px 22px rgba(255, 255, 255, .55);
+    transform: skewX(-20deg);
+    pointer-events: none;
+}
+.button:hover::before { animation: sweep .55s linear; }
+.button:hover { box-shadow: 0 0 26px 2px rgba(201, 54, 78, .55); }
+.button:active { box-shadow: none; }
+
+.button.quiet { border: 1px solid var(--marquee-glow); color: #fff; }
+.button.quiet:hover { background: var(--marquee); border-color: var(--marquee); box-shadow: 0 0 26px 2px rgba(201, 54, 78, .55); }
+
+.button:disabled, .button[aria-disabled="true"] { box-shadow: none; }
+.button:disabled::before, .button[aria-disabled="true"]::before { display: none; }
+
+@keyframes sweep {
+    from { opacity: 0; left: 0; }
+    50% { opacity: 1; }
+    to { opacity: 0; left: 100%; }
+}
+
+/* ---------- the main action: a wine outline that fills, glows and flashes on hover
+   (the same sweep as every button, adapted from Uiverse.io by mrhyddenn) ---------- */
+.button.hero {
+    border-radius: 999px;
+    border: 1px solid var(--marquee-glow);
+    background: transparent;
+    color: #fff;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    font-size: 14px;
+    transition: background .2s ease-in, box-shadow .2s ease-in;
+}
+.button.hero:is(:hover, :focus-visible) {
+    background: var(--marquee);
+    box-shadow: 0 0 30px 5px rgba(201, 54, 78, .65);
+    transition: background .2s ease-out, box-shadow .2s ease-out;
+}
+.button.hero:active { box-shadow: none; }
+
+/* ---------- loading: two orbits, wine red outside and purple inside (adapted from Uiverse.io by mrhyddenn) ---------- */
+.orbit-loader { display: grid; place-items: center; gap: 14px; padding: 36px 0; color: var(--muted); font-size: 14px; }
+.orbit { position: relative; width: 5.2em; height: 5.2em; font-size: 10px; display: flex; align-items: center; justify-content: center; }
+.orbit-face { position: absolute; border-radius: 50%; border-style: solid; animation: orbit-turn 3s linear infinite; }
+.orbit-face:nth-child(1) {
+    width: 100%; height: 100%; color: var(--marquee-glow);
+    border-color: currentColor transparent transparent currentColor; border-width: .2em .2em 0 0;
+    --deg: -45deg;
+}
+.orbit-face:nth-child(2) {
+    width: 68%; height: 68%; color: var(--velvet);
+    border-color: currentColor currentColor transparent transparent; border-width: .2em 0 0 .2em;
+    --deg: -135deg; animation-direction: reverse;
+}
+.orbit-arm { position: absolute; top: 50%; left: 50%; width: 50%; height: .1em; transform: rotate(var(--deg)); transform-origin: left; }
+.orbit-arm::before {
+    content: ""; position: absolute; top: -.5em; right: -.5em; width: 1em; height: 1em;
+    border-radius: 50%; background: currentColor;
+    box-shadow: 0 0 1.5em, 0 0 3em, 0 0 5em;
+}
+@keyframes orbit-turn { to { transform: rotate(1turn); } }
+
+/* ---------- search boxes: a border of light that turns (adapted from Uiverse.io by Lakshay-art) ---------- */
+.glow-field { position: relative; isolation: isolate; border-radius: 14px; }
+.glow-field::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    z-index: -1;
+    border-radius: 15px;
+    background: conic-gradient(from var(--glow-turn, 70deg), #1c1638, #5b45a8 6%, #1c1638 16%, #1c1638 50%, var(--marquee-glow) 60%, #1c1638 66%);
+    filter: blur(.4px);
+    transition: --glow-turn 2s;
+}
+.glow-field::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+    z-index: -2;
+    border-radius: 20px;
+    background: conic-gradient(from var(--glow-turn, 70deg), transparent, rgba(91, 69, 168, .7) 6%, transparent 30%, transparent 50%, rgba(201, 54, 78, .7) 60%, transparent 80%);
+    filter: blur(18px);
+    opacity: .35;
+    transition: --glow-turn 2s, opacity .4s;
+}
+.glow-field:hover { --glow-turn: 250deg; }
+.glow-field:focus-within { --glow-turn: 430deg; }
+.glow-field:focus-within::after { opacity: .7; }
+.glow-field input { position: relative; border-color: transparent !important; background: #0f0b24 !important; }
+.glow-field input:focus { outline: none; box-shadow: none !important; }
+.glow-field > input { width: 100%; box-sizing: border-box; }
+.glow-field.ref-box { border-color: transparent; border-radius: 20px; }
+.glow-field.ref-box::before { border-radius: 21px; }
+.glow-field.ref-box input { background: transparent !important; }
+@property --glow-turn { syntax: "<angle>"; inherits: true; initial-value: 70deg; }
+
+/* ---------- the menu button on phones: three lines turn into a cross (adapted from Uiverse.io by JulanDeAlb) ---------- */
+.menu-toggle { display: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.menu-toggle svg { width: 100%; height: 100%; transition: transform .6s cubic-bezier(.4, 0, .2, 1); }
+.menu-toggle .line { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; stroke-width: 3; transition: stroke-dasharray .6s cubic-bezier(.4, 0, .2, 1), stroke-dashoffset .6s cubic-bezier(.4, 0, .2, 1); }
+.menu-toggle .line-top-bottom { stroke-dasharray: 12 63; }
+.menu-toggle[aria-expanded="true"] svg { transform: rotate(-45deg); }
+.menu-toggle[aria-expanded="true"] .line-top-bottom { stroke-dasharray: 20 300; stroke-dashoffset: -32.42; }
+
+@media (max-width: 760px) {
+    .top-bar .menu-toggle { display: block; }
+    .top-bar .top-nav {
+        position: absolute; top: 100%; left: 0; right: 0; z-index: 30;
+        flex-direction: column; align-items: stretch; gap: 4px;
+        padding: 12px var(--page-side) 18px;
+        background: linear-gradient(180deg, #120c2a, #0b0818);
+        border-bottom: 1px solid #1e1838;
+        display: none;
+    }
+    .top-bar.open .top-nav { display: flex; animation: menu-drop .25s ease-out; }
+    .top-bar { position: relative; }
+}
+@keyframes menu-drop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+/* ---------- success: a round badge whose tick draws itself (adapted from Uiverse.io by m-muzammal) ---------- */
+.message.good .message-badge {
+    position: relative;
+    background: linear-gradient(43deg, var(--marquee) 0%, var(--marquee-glow) 46%, var(--velvet) 100%);
+    color: transparent;
+    box-shadow: 0 6px 16px -4px rgba(201, 54, 78, .6);
+    animation: badge-pop .4s cubic-bezier(.3, 1.6, .5, 1);
+}
+.message.good .message-badge::before,
+.message.good .message-badge::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    height: 3px;
+    border-radius: 2px;
+    background: #fff;
+    transform-origin: left center;
+}
+.message.good .message-badge::before { width: 8px; transform: translate(-7px, 1px) rotate(45deg) scaleX(0); animation: tick-short .2s .25s ease-out forwards; }
+.message.good .message-badge::after { width: 14px; transform: translate(-2px, 6px) rotate(-50deg) scaleX(0); animation: tick-long .25s .42s ease-out forwards; }
+@keyframes badge-pop { from { transform: scale(.4); } to { transform: none; } }
+@keyframes tick-short { to { transform: translate(-7px, 1px) rotate(45deg) scaleX(1); } }
+@keyframes tick-long { to { transform: translate(-2px, 6px) rotate(-50deg) scaleX(1); } }
+
+/* ---------- nothing to show: a slow purple moon and a few stars (adapted from Uiverse.io by Lakshay-art) ---------- */
+.empty-moon { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 40px 16px; text-align: center; color: var(--muted); }
+.empty-moon[hidden] { display: none; }
+.moon-sky { position: relative; width: 120px; height: 120px; }
+.moon {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background:
+        radial-gradient(circle at 20% 30%, rgba(30, 20, 70, .55) 0 7%, transparent 8%),
+        radial-gradient(circle at 60% 65%, rgba(30, 20, 70, .5) 0 9%, transparent 10%),
+        radial-gradient(circle at 75% 25%, rgba(30, 20, 70, .45) 0 5%, transparent 6%),
+        radial-gradient(circle at 40% 80%, rgba(30, 20, 70, .4) 0 4%, transparent 5%),
+        linear-gradient(120deg, #b9a8f0, #6c55c4 60%, #3a2a7a);
+    background-size: 240px 120px, 240px 120px, 240px 120px, 240px 120px, 100% 100%;
+    background-repeat: repeat-x;
+    box-shadow: 0 0 22px rgba(142, 114, 216, .35), -5px 0 8px #e6dcff inset, 14px 2px 22px #0b0818 inset,
+        -20px -2px 30px rgba(220, 210, 255, .5) inset, 110px 0 40px rgba(11, 8, 24, .55) inset, 70px 0 34px rgba(11, 8, 24, .65) inset;
+    animation: moon-turn 30s linear infinite;
+}
+@keyframes moon-turn { to { background-position: 240px 0, 240px 0, 240px 0, 240px 0, 0 0; } }
+.moon-star { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #fff; animation: twinkle 3s infinite; }
+.moon-star:nth-child(2) { left: -22px; top: 10px; animation-duration: 2s; }
+.moon-star:nth-child(3) { left: 140px; top: 30px; animation-duration: 4s; }
+.moon-star:nth-child(4) { left: 96px; top: 128px; animation-duration: 3s; background: #E6A0AC; box-shadow: 0 0 6px #C9364E; }
+.moon-star:nth-child(5) { left: 10px; top: 118px; animation-duration: 1.6s; }
+.moon-star:nth-child(6) { left: 120px; top: -18px; animation-duration: 3.4s; background: #CFC3F5; }
+@keyframes twinkle { 0%, 100% { opacity: .1; } 50% { opacity: 1; } }
+.empty-moon p { margin: 0; max-width: 340px; font-size: 15px; }
+
+/* ---------- less motion: everything above stands still ---------- */
+@media (prefers-reduced-motion: reduce) {
+    .button::before, .orbit-face, .moon, .moon-star,
+    .message.good .message-badge, .message.good .message-badge::before, .message.good .message-badge::after {
+        animation: none !important;
+    }
+    .message.good .message-badge::before { transform: translate(-7px, 1px) rotate(45deg); }
+    .message.good .message-badge::after { transform: translate(-2px, 6px) rotate(-50deg); }
+    .glow-field::before, .glow-field::after { transition: none; }
+}
+
+/* a loader or a moon takes the whole width of a grid of cards */
+.film-grid > .orbit-loader, .film-grid > .empty-moon { grid-column: 1 / -1; }

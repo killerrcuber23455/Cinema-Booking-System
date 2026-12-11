@@ -134,6 +134,23 @@ function makeFillBar(fraction) {
     return bar;
 }
 
+// a loader or an empty moon that fills one whole table row
+function wideRow(columns, content) {
+    const row = document.createElement("tr");
+    row.className = "wide-row";
+    const td = document.createElement("td");
+    td.colSpan = columns;
+    td.appendChild(content);
+    row.appendChild(td);
+    return row;
+}
+
+function listItem(content, class_name) {
+    const item = makeElement("li", class_name || "wide-item");
+    item.appendChild(content);
+    return item;
+}
+
 function cell(text, class_name) {
     return makeElement("td", class_name || "", text === undefined || text === null ? "" : String(text));
 }
@@ -311,6 +328,13 @@ async function loadOverview() {
     const first_name = (signed_in_user.name || "").split(" ")[0];
     document.getElementById("greeting").textContent = greetingFor(now.getHours()) + (first_name ? ", " + first_name : "");
 
+    const latest_list = document.getElementById("latest-list");
+    const today_list = document.getElementById("tonight-list");
+    if (!latest_list.children.length) {
+        latest_list.appendChild(listItem(makeLoader("Reading today's bookings…")));
+        today_list.appendChild(listItem(makeLoader("Reading today's showings…")));
+    }
+
     const answer = await callApi("/api/admin/overview");
     if (!answer.ok) {
         showMessage(asSentence(answer.body.message || "the overview could not be read"), false);
@@ -360,7 +384,7 @@ function drawLatest(latest) {
     const list = document.getElementById("latest-list");
     list.textContent = "";
     if (latest.length === 0) {
-        list.appendChild(makeElement("li", "latest-meta", "No bookings yet today."));
+        list.appendChild(listItem(makeEmptyMoon("No bookings yet today. They show here as soon as someone books.")));
         return;
     }
     latest.forEach((booking, index) => {
@@ -378,7 +402,7 @@ function drawLatest(latest) {
 function drawToday(list, showings, compact) {
     list.textContent = "";
     if (showings.length === 0) {
-        list.appendChild(makeElement("li", "empty-line", "No showings today."));
+        list.appendChild(listItem(makeEmptyMoon(compact ? "No showings today." : "No showings today. Add one from Showings."), "empty-line"));
         return;
     }
     const now = Date.now();
@@ -422,13 +446,16 @@ async function checkBooking(event) {
         return;
     }
 
+    result.textContent = "";
+    result.appendChild(makeLoader("Looking for " + reference + "…"));
     const answer = await whileBusy(document.getElementById("ref-button"), "Finding…",
         () => callApi("/api/admin/bookings/" + encodeURIComponent(reference)));
     result.textContent = "";
 
     if (!answer.ok) {
-        result.appendChild(makeElement("p", "desk-missing",
-            "No booking with reference " + reference + ". Check the letters and numbers with the customer."));
+        const missing = makeEmptyMoon("No booking with reference " + reference + ". Check the letters and numbers with the customer.");
+        missing.classList.add("desk-missing-moon");
+        result.appendChild(missing);
         return;
     }
 
@@ -494,6 +521,11 @@ function rememberReference(reference) {
 // ---------- films ----------
 
 async function loadFilms() {
+    const rows = document.getElementById("film-rows");
+    if (!all_films.length) {
+        rows.textContent = "";
+        rows.appendChild(wideRow(7, makeLoader("Loading films…")));
+    }
     const answer = await callApi("/api/films");
     all_films = Array.isArray(answer.body) ? answer.body : [];
     drawFilms();
@@ -504,6 +536,9 @@ function drawFilms() {
     const rows = document.getElementById("film-rows");
     rows.textContent = "";
     document.getElementById("film-count").textContent = plural(all_films.length, "film", "films") + " on the catalogue";
+    if (all_films.length === 0) {
+        rows.appendChild(wideRow(7, makeEmptyMoon("No films yet. Add one, or load a film file.")));
+    }
 
     all_films.forEach((film, index) => {
         const row = document.createElement("tr");
@@ -643,6 +678,10 @@ function setUpDropZone() {
 // ---------- showings ----------
 
 async function loadShowings() {
+    const rows = document.getElementById("showing-rows");
+    if (!rows.children.length) {
+        rows.appendChild(wideRow(7, makeLoader("Loading showings…")));
+    }
     if (all_films.length === 0) {
         await loadFilms();
     }
@@ -660,6 +699,9 @@ function drawShowings(showings) {
     const rows = document.getElementById("showing-rows");
     rows.textContent = "";
     document.getElementById("showing-count").textContent = plural(showings.length, "showing", "showings") + " on sale";
+    if (showings.length === 0) {
+        rows.appendChild(wideRow(7, makeEmptyMoon("No showings yet. Add one so customers can book.")));
+    }
 
     showings.forEach((showing, index) => {
         const row = document.createElement("tr");
@@ -732,6 +774,9 @@ async function saveShowing(event) {
 const TIER_ORDER = ["Standard", "Silver", "Gold"];
 
 async function loadMembers() {
+    const rows = document.getElementById("member-rows");
+    rows.textContent = "";
+    rows.appendChild(wideRow(5, makeLoader("Loading members…")));
     const answer = await callApi("/api/admin/members");
     if (!answer.ok) {
         showMessage(asSentence(answer.body.message || "the members could not be read"), false);
@@ -805,16 +850,20 @@ function drawMembers() {
         rows.appendChild(row);
     }
 
-    const empty = document.getElementById("member-empty");
-    empty.textContent = all_members.length === 0 ? "No members yet. They appear here when they sign up." : "No member matches that search.";
-    empty.hidden = shown > 0;
+    document.getElementById("member-empty").hidden = true;
+    if (shown === 0) {
+        rows.appendChild(wideRow(5, makeEmptyMoon(all_members.length === 0
+            ? "No members yet. They appear here when they sign up."
+            : "No member matches that search.")));
+    }
 }
 
 // ---------- tier rules ----------
 
 async function loadTiers() {
-    const answer = await callApi("/api/admin/tiers");
     const cards = document.getElementById("tier-cards");
+    cards.appendChild(listItem(makeLoader("Loading tier rules…"), "wide-item"));
+    const answer = await callApi("/api/admin/tiers");
     cards.textContent = "";
     if (!answer.ok) {
         showMessage(asSentence(answer.body.message || "the tiers could not be read"), false);
@@ -825,32 +874,68 @@ async function loadTiers() {
         asSentence(answer.body.pointsRate || "") + " Every 100 points is worth Rs 50 off a booking.";
 
     (answer.body.rows || []).forEach((row, index) => {
-        const card = makeElement("li", "tier-card");
-        card.dataset.tier = row.tier;
-        card.style.animation = "rise .5s cubic-bezier(.2,.8,.2,1) both";
-        card.style.animationDelay = (index * 0.08) + "s";
-        card.appendChild(makeElement("h2", "", row.tier));
-        card.appendChild(makeElement("p", "tier-card-from",
+        const discount = row.discountPercent > 0 ? row.discountPercent + "% off" : "No discount";
+        const front = makeElement("div", "flip-front-content");
+        front.appendChild(makeElement("span", "flip-badge", index === 0 ? "Everyone starts here" : "Tier " + (index + 1)));
+        front.appendChild(makeElement("h2", "tier-name", row.tier));
+        front.appendChild(makeElement("p", "tier-card-from",
             row.fromPoints === 0 ? "From the first booking" : "From " + row.fromPoints.toLocaleString("en-GB") + " points earned"));
-        const facts = makeElement("ul", "");
+
+        const back = makeElement("div", "flip-back-content");
         const fact = (label, value) => {
-            const item = makeElement("li", "");
-            item.appendChild(makeElement("span", "", label));
-            item.appendChild(makeElement("b", "", value));
-            facts.appendChild(item);
+            const box = makeElement("div", "flip-fact");
+            box.appendChild(makeElement("b", "", value));
+            box.appendChild(makeElement("span", "", label));
+            back.appendChild(box);
         };
-        fact("Discount", row.discountPercent > 0 ? row.discountPercent + "%" : "None");
-        fact("Points earned", "× " + row.pointsMultiplier);
-        card.appendChild(facts);
+        fact("on every booking", discount);
+        fact("points earned", "× " + row.pointsMultiplier);
+
+        const card = makeFlipCard(front, back, "tier-flip", row.tier);
+        card.style.animationDelay = (index * 0.08) + "s";
         cards.appendChild(card);
     });
+}
+
+// a card that turns over on hover or focus, the back has a turning neon border
+// (adapted from Uiverse.io by ElSombrero2, MIT licence)
+function makeFlipCard(front_content, back_content, class_name, tag) {
+    const card = makeElement("li", "flip-card " + class_name);
+    card.tabIndex = 0;
+    if (tag) {
+        card.dataset.tag = tag;
+    }
+    const inner = makeElement("div", "flip-inner");
+
+    const front = makeElement("div", "flip-side flip-front");
+    const glow = makeElement("div", "flip-glows");
+    glow.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 3; i++) {
+        glow.appendChild(makeElement("span", "flip-glow"));
+    }
+    front.appendChild(glow);
+    front.appendChild(front_content);
+
+    const back = makeElement("div", "flip-side flip-back");
+    back.appendChild(makeElement("span", "flip-ring"));
+    const back_panel = makeElement("div", "flip-back-panel");
+    back_panel.appendChild(back_content);
+    back.appendChild(back_panel);
+
+    inner.appendChild(front);
+    inner.appendChild(back);
+    card.appendChild(inner);
+    return card;
 }
 
 // ---------- staff accounts ----------
 
 async function loadStaff() {
-    const answer = await callApi("/api/admin/staff");
     const cards = document.getElementById("staff-cards");
+    if (!cards.children.length) {
+        cards.appendChild(listItem(makeLoader("Loading staff accounts…"), "wide-item"));
+    }
+    const answer = await callApi("/api/admin/staff");
     cards.textContent = "";
     if (!answer.ok) {
         showMessage(asSentence(answer.body.message || "the staff accounts could not be read"), false);
@@ -859,20 +944,34 @@ async function loadStaff() {
 
     const accounts = Array.isArray(answer.body) ? answer.body : [];
     document.getElementById("staff-count").textContent = plural(accounts.length, "account", "accounts");
+    if (accounts.length === 0) {
+        cards.appendChild(listItem(makeEmptyMoon("No staff accounts yet. Add the first one."), "wide-item"));
+        return;
+    }
     accounts.forEach((account, index) => {
         const name = account.email.split("@")[0];
-        const card = makeElement("li", "staff-card");
-        card.dataset.role = account.role;
-        card.style.animationDelay = Math.min(index * 0.05, 0.4) + "s";
-        if (signed_in_user.email && account.email.toLowerCase() === signed_in_user.email.toLowerCase()) {
-            card.classList.add("me");
+        const is_me = signed_in_user.email && account.email.toLowerCase() === signed_in_user.email.toLowerCase();
+
+        const front = makeElement("div", "flip-front-content");
+        front.appendChild(makeElement("span", account.role === "Admin" ? "flip-badge admin" : "flip-badge", account.role));
+        front.appendChild(makeElement("span", "staff-orb", initialsOf(name.replace(/[._-]+/g, " ")) || "?"));
+        const caption = makeElement("div", "flip-caption");
+        caption.appendChild(makeElement("div", "staff-name", is_me ? name + " (you)" : name));
+        caption.appendChild(makeElement("div", "staff-hint", "Hover to see the account"));
+        front.appendChild(caption);
+
+        const back = makeElement("div", "flip-back-content");
+        back.appendChild(makeElement("span", "staff-orb small", initialsOf(name.replace(/[._-]+/g, " ")) || "?"));
+        back.appendChild(makeElement("div", "staff-email", account.email));
+        back.appendChild(makeElement("div", "staff-role-line",
+            account.role === "Admin" ? "Admin: films, staff and everything else" : "Staff: bookings, showings and members"));
+        if (is_me) {
+            back.appendChild(makeElement("div", "staff-you", "This is you"));
         }
-        card.appendChild(makeElement("span", "staff-initials", initialsOf(name.replace(/[._-]+/g, " ")) || "?"));
-        const text = makeElement("div", "staff-text");
-        text.appendChild(makeElement("div", "staff-name", card.classList.contains("me") ? name + " (you)" : name));
-        text.appendChild(makeElement("div", "staff-email", account.email));
-        card.appendChild(text);
-        card.appendChild(makeElement("span", account.role === "Admin" ? "role-badge admin" : "role-badge", account.role));
+
+        const card = makeFlipCard(front, back, account.role === "Admin" ? "staff-flip admin" : "staff-flip", account.role);
+        card.style.animationDelay = Math.min(index * 0.06, 0.4) + "s";
+        card.setAttribute("aria-label", account.email + ", " + account.role);
         cards.appendChild(card);
     });
 }
@@ -926,6 +1025,25 @@ function showWhatThisRoleCanDo() {
     }
 }
 
+// on a phone the sidebar folds behind the menu button, and closes after a pick
+function setUpPhoneMenu() {
+    const side = document.querySelector(".desk-side");
+    const toggle = makeMenuToggle();
+    toggle.classList.add("desk-menu");
+    document.getElementById("desk-menu-slot").replaceWith(toggle);
+    toggle.addEventListener("click", () => {
+        const open = !side.classList.contains("open");
+        side.classList.toggle("open", open);
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    for (const tab of document.querySelectorAll(".desk-nav [role=tab]")) {
+        tab.addEventListener("click", () => {
+            side.classList.remove("open");
+            toggle.setAttribute("aria-expanded", "false");
+        });
+    }
+}
+
 function drawMe(user) {
     document.getElementById("desk-role").textContent = user.role === "Admin" ? "Admin" : "Staff desk";
     document.getElementById("desk-me-email").textContent = user.email || user.name;
@@ -959,6 +1077,7 @@ async function start() {
     signed_in_user = user;
 
     drawMe(user);
+    setUpPhoneMenu();
     showWhatThisRoleCanDo();
     enhanceAllSelects();
     setUpNav();
