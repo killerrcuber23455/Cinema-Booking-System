@@ -14,6 +14,7 @@ namespace CinemaBooking.Services
         private const string MEMBER_NOT_FOUND_MESSAGE = "no member found with this email";
         private const string NOT_STAFF_MEMBERS_MESSAGE = "Only staff or admin can view members";
         private const string ADMIN_ONLY_MEMBERS_MESSAGE = "Only an admin can view all members";
+        public const int SEARCH_MIN_LETTERS = 2;
 
         //uses the database given so everyone shares the same data
         //the clock, given so a test can fix today. the real program uses the computer clock
@@ -138,6 +139,14 @@ namespace CinemaBooking.Services
         public Member? ReloadMember(int member_id)
         {
             return FindMemberById(member_id);
+        }
+
+        //card 453: the members whose name or email holds the text, for the list under the desk's find box
+        //red step: nothing is searched yet
+        public Member[] SearchMembers(Role role, string text, int max_results, out string error_message)
+        {
+            error_message = "";
+            return new Member[0];
         }
 
         //finding a member by email, only staff or admin can do it
