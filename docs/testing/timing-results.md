@@ -1,6 +1,6 @@
 # Timing results
 
-Irwin Chinathoo (Tester 2). Cards 425, 472, 481 and 492.
+Irwin Chinathoo (Tester 2). Cards 425, 472, 481, 492 and 500.
 
 ## Sort and search (card 425)
 
@@ -299,3 +299,26 @@ Average times in ms (Debug / Release):
 What the numbers show: open addressing was faster or the same in every row. Adding was about 6 times faster, because the chained table makes a ChainList and an entry object for every item, whereas the open table only writes into arrays it already has. Moreover, finding a key was about 1.9 times faster and listing was 4 to 6 times faster, because the open table reads one array in order instead of following links from node to node. Nevertheless, finding a missing key and removing were close, since at load 0.5 a search for a missing key only looks at about 2 or 3 slots, and the chained table stops at the end of a short list too. The remove times in Release were higher than in Debug for both tables, so I treat that row as noise from the garbage collector and only compare the two tables in the same build.
 
 The cost is memory: the open table must stay at most half full, so it has more empty slots than the chained table (which allows 0.75), and its speed depends on the load staying low. In addition to that, our tables only hold tens or hundreds of films, members and showings, where these differences are a few microseconds. Thus the open table stays an experiment next to HashTable, as the card says, and this result is written up for the report. Divyesh decides if it joins the real code path.
+
+## Poster checks one by one against Parallel.ForEach (card 500)
+
+For card 500 I wrote PosterCheck.cs for the admin film import. It checks every poster file: the file exists, it is a real JPG or PNG (it reads the first bytes) and it is at most 5 MB. CheckAllParallel does the same work as CheckAllOneByOne, but with Parallel.ForEach, and each thread writes only its own place in the results array. The pseudocode is in docs/design/poster-check.md, and the 6 tests went red first and then green (500-poster-check-red.png and 500-poster-check-green.png).
+
+I timed both ways with PosterCheckBenchmarks on 11 Dec 2026, in Debug and in Release, on my laptop with 16 cores. The test makes real JPG files of 200 KB each, and each line is the average of 5 runs after 1 warm-up run. Both answers were the same, and both benchmarks passed in both builds.
+
+```
+$env:CINEMA_BENCHMARK = "1"
+dotnet test tests\CinemaBooking.Tests --filter "FullyQualifiedName~PosterCheckBenchmarks" --logger "console;verbosity=detailed"
+dotnet test tests\CinemaBooking.Tests -c Release --filter "FullyQualifiedName~PosterCheckBenchmarks" --logger "console;verbosity=detailed"
+```
+
+Average times in ms (Debug / Release):
+
+| Posters | One by one | Parallel.ForEach |
+|---|---|---|
+| 18 | 1.86 / 1.55 | 1.35 / 1.57 |
+| 500 | 54.97 / 50.52 | 25.63 / 30.17 |
+
+At 500 posters Parallel.ForEach took about half the time (2.1 times faster in Debug and 1.7 times in Release). Nevertheless, it was not 16 times faster with 16 cores, because most of the work is opening files, and the threads wait for the disk more than they use the processor. At 18 posters both ways took about 1.5 ms, which is the same within the noise.
+
+Honest result: at our size (about 18 posters, the number the card uses for our film list) parallel does not pay off, since both ways take under 2 ms and an admin would never notice. It only starts to help with hundreds of posters, so we keep it for a big import, and the answers are the same either way.
