@@ -7,6 +7,6 @@ namespace CinemaBooking.Agent
 {
     public interface IAiClient
     {
-        Task<AiReply> AskAsync(AgentMessage[] messages, CancellationToken cancel_token);
+        Task<AiReply> AskAsync(AgentMessage[] messages, ArmInfo[] arms, CancellationToken cancel_token);
     }
 }

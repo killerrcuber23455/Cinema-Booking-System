@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Film · Île Cinema</title>
+  <link rel="stylesheet" href="/css/site.css?v=4">
+  <link rel="stylesheet" href="/css/film.css?v=3">
+</head>
+<body class="starry">
+  <header id="top-bar" class="top-bar"></header>
+
+  <main class="page film-page">
+    <a class="back-button" href="/films.html"><span class="arrow" aria-hidden="true"></span>All films</a>
+
+    <section class="film-hero" aria-labelledby="film-title">
+      <div class="film-art" id="film-art" aria-hidden="true"></div>
+      <div class="film-about">
+        <h1 id="film-title">Loading…</h1>
+        <p class="film-facts" id="film-facts"></p>
+        <p class="film-description" id="film-description"></p>
+      </div>
+    </section>
+
+    <section class="film-trailer-box" aria-label="Trailer">
+      <div class="film-trailer" id="film-trailer"></div>
+    </section>
+
+    <p class="film-lock" id="film-lock" role="status" hidden></p>
+
+    <section class="film-showings-box" aria-labelledby="showings-title">
+      <h2 id="showings-title">Showings</h2>
+      <div class="film-showings" id="film-showings" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <script src="/js/site.js?v=5"></script>
+  <script src="/js/film.js?v=2"></script>
+</body>
+</html>

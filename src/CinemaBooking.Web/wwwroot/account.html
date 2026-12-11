@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Account · Île Cinema</title>
+  <link rel="stylesheet" href="/css/site.css?v=4">
+  <link rel="stylesheet" href="/css/booking.css?v=6">
+  <link rel="stylesheet" href="/css/account.css?v=2">
+</head>
+<body>
+  <header id="top-bar" class="top-bar"></header>
+
+  <main class="account-page">
+    <h1 id="account-title">Your account</h1>
+
+    <div class="message" id="account-message" role="alert" hidden>
+      <span class="message-badge" id="account-message-badge" aria-hidden="true">!</span>
+      <div class="message-title" id="account-message-text"></div>
+    </div>
+
+    <!-- members only: points and tier, both read from /api/account/me -->
+    <section class="points-card" id="points-card" aria-labelledby="points-title" hidden>
+      <div class="points-card-glow" aria-hidden="true"></div>
+      <h2 class="screen-reader-only" id="points-title">Your points</h2>
+      <div class="points-card-top">
+        <div>
+          <div class="points-number" id="account-points">0</div>
+          <div class="points-label">points</div>
+        </div>
+        <div class="tier-badge" id="account-tier"></div>
+      </div>
+      <ol class="tier-ladder" aria-label="Membership tiers">
+        <li data-tier="Standard">Standard</li>
+        <li data-tier="Silver">Silver</li>
+        <li data-tier="Gold">Gold</li>
+      </ol>
+      <p class="points-note">Every 100 points is worth Rs 50 off a booking. You earn points each time you book.</p>
+    </section>
+
+    <div class="account-grid">
+      <section class="account-box" aria-labelledby="details-title">
+        <h2 id="details-title">Your details</h2>
+        <dl class="account-details">
+          <div><dt>Name</dt><dd id="account-name"></dd></div>
+          <div><dt>Email</dt><dd id="account-email"></dd></div>
+          <div><dt>Account</dt><dd id="account-role"></dd></div>
+        </dl>
+        <button type="button" class="button quiet sign-out" id="sign-out">Sign out</button>
+      </section>
+
+      <section class="account-box" aria-labelledby="password-title">
+        <h2 id="password-title">Change password</h2>
+        <form class="password-form" id="password-form" novalidate>
+          <label class="field">Current password
+            <input id="current-password" name="current" type="password" autocomplete="current-password" required>
+          </label>
+          <label class="field">New password
+            <input id="new-password" name="new" type="password" autocomplete="new-password" minlength="8" required>
+            <span class="hint">At least 8 characters, and different from the current one.</span>
+          </label>
+          <button type="submit" class="button" id="password-button">Change password</button>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <script src="/js/site.js?v=5"></script>
+  <script src="/js/account.js?v=2"></script>
+</body>
+</html>

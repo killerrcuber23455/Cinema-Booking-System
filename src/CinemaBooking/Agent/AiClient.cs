@@ -1,5 +1,6 @@
 ﻿// sends the chat to the ai web api with httpclient and reads the reply (owner: shankar)
 using System;
+using System.Diagnostics;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -15,6 +16,8 @@ namespace CinemaBooking.Agent
     {
         private const int CALL_TIMEOUT_SECONDS = 20;
         private const int TOO_MANY_REQUESTS = 429;
+        private const int UNAUTHORIZED = 401;
+        private const int MAX_RETRY_WAIT_SECONDS = 10;
         private const string PLACEHOLDER_KEY = "FAKE-API-KEY-REPLACE-ME";
 
         private const string NO_KEY_MESSAGE = "the AI assistant is off: no API key in appsettings.json";
@@ -24,11 +27,20 @@ namespace CinemaBooking.Agent
         private const string NO_NETWORK_MESSAGE = "the AI could not be reached, check the internet connection";
         private const string BAD_JSON_MESSAGE = "the AI sent an answer we could not read";
         private const string STOPPED_MESSAGE = "the request was stopped";
+        private const string ALREADY_WORKING_MESSAGE = "the AI is already working on a request, please wait";
+        private const string KEY_REFUSED_MESSAGE = "the AI key was refused";
+        private const string FUNCTION_TYPE = "function";
+        private const string OBJECT_TYPE = "object";
+        private const string STRING_TYPE = "string";
+        private const string TOOL_CHOICE_AUTO = "auto";
 
         private readonly HttpClient _http_client;
         private readonly string _endpoint;
         private readonly string _model_name;
         private readonly string _api_key;
+
+        // one call at a time: a second call is refused at once and never waits in a queue (card 468)
+        private readonly SemaphoreSlim _one_call_at_a_time = new SemaphoreSlim(1, 1);
 
         public AiClient(string endpoint, string model_name, string api_key, HttpMessageHandler handler)
         {
@@ -39,7 +51,7 @@ namespace CinemaBooking.Agent
             _api_key = api_key;
         }
 
-        public async Task<AiReply> AskAsync(AgentMessage[] messages, CancellationToken cancel_token)
+        public async Task<AiReply> AskAsync(AgentMessage[] messages, ArmInfo[] arms, CancellationToken cancel_token)
         {
             if (!HasRealKey())
             {
@@ -56,64 +68,196 @@ namespace CinemaBooking.Agent
                 return AiReply.Fail(STOPPED_MESSAGE);
             }
 
-            int status_number;
-            string body;
+            // waiting zero milliseconds means: take the place now or say no
+            if (!await _one_call_at_a_time.WaitAsync(0))
+            {
+                return AiReply.Fail(ALREADY_WORKING_MESSAGE, AiFailureKind.Busy);
+            }
 
             try
             {
-                HttpRequestMessage request = BuildRequest(messages);
-                HttpResponseMessage response = await _http_client.SendAsync(request, cancel_token);
-                status_number = (int)response.StatusCode;
-                body = await response.Content.ReadAsStringAsync(cancel_token);
+                return await SendWithOneRetry(messages, arms, cancel_token);
             }
-            catch (OperationCanceledException)
+            finally
             {
-                if (cancel_token.IsCancellationRequested)
-                {
-                    return AiReply.Fail(STOPPED_MESSAGE);
-                }
-
-                return AiReply.Fail(TIMEOUT_MESSAGE);
+                _one_call_at_a_time.Release();
             }
-            catch (HttpRequestException)
-            {
-                return AiReply.Fail(NO_NETWORK_MESSAGE);
-            }
-
-            if (status_number == TOO_MANY_REQUESTS)
-            {
-                return AiReply.Fail(BUSY_MESSAGE);
-            }
-
-            if (status_number < 200 || status_number > 299)
-            {
-                return AiReply.Fail("the AI service returned an error (status " + status_number + ")");
-            }
-
-            return ReadReplyText(body);
         }
 
-        // builds the post request: the chat as json in the body, the key in the header
-        private HttpRequestMessage BuildRequest(AgentMessage[] messages)
+        // sends the call, and on a first 429 with a usable Retry-After waits that long and tries once more
+        private async Task<AiReply> SendWithOneRetry(AgentMessage[] messages, ArmInfo[] arms, CancellationToken cancel_token)
+        {
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                int status_number;
+                string body;
+                TimeSpan? retry_after;
+
+                try
+                {
+                    HttpRequestMessage request = BuildRequest(messages, arms);
+                    HttpResponseMessage response = await _http_client.SendAsync(request, cancel_token);
+                    status_number = (int)response.StatusCode;
+                    retry_after = response.Headers.RetryAfter?.Delta;
+                    body = await response.Content.ReadAsStringAsync(cancel_token);
+                }
+                catch (OperationCanceledException)
+                {
+                    if (cancel_token.IsCancellationRequested)
+                    {
+                        return AiReply.Fail(STOPPED_MESSAGE);
+                    }
+
+                    return AiReply.Fail(TIMEOUT_MESSAGE, AiFailureKind.Timeout);
+                }
+                catch (HttpRequestException)
+                {
+                    return AiReply.Fail(NO_NETWORK_MESSAGE);
+                }
+
+                if (status_number == TOO_MANY_REQUESTS)
+                {
+                    if (attempt == 0 && CanWaitForRetry(retry_after))
+                    {
+                        try
+                        {
+                            await Task.Delay(retry_after!.Value, cancel_token);
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            return AiReply.Fail(STOPPED_MESSAGE);
+                        }
+
+                        continue;
+                    }
+
+                    return AiReply.Fail(BUSY_MESSAGE, AiFailureKind.Busy);
+                }
+
+                if (status_number == UNAUTHORIZED)
+                {
+                    // the hint is for the developer only, the text the screen shows has no file name, no key and no body
+                    Debug.WriteLine("AI: the key was refused, check the API key in appsettings.json");
+                    return AiReply.Fail(KEY_REFUSED_MESSAGE, AiFailureKind.KeyRefused);
+                }
+
+                if (status_number < 200 || status_number > 299)
+                {
+                    return AiReply.Fail("the AI service returned an error (status " + status_number + ")");
+                }
+
+                return ReadReplyText(body);
+            }
+
+            return AiReply.Fail(BUSY_MESSAGE, AiFailureKind.Busy);
+        }
+
+        // a wait is only used when the server gave a number of seconds and it is not longer than 10,
+        // so the 20 second call limit and the 60 second agent limit still hold
+        private static bool CanWaitForRetry(TimeSpan? retry_after)
+        {
+            if (retry_after == null)
+            {
+                return false;
+            }
+
+            return retry_after.Value >= TimeSpan.Zero && retry_after.Value <= TimeSpan.FromSeconds(MAX_RETRY_WAIT_SECONDS);
+        }
+
+        // builds the post request: the chat (and the tools, if there are any) as json in the body, the key in the header
+        private HttpRequestMessage BuildRequest(AgentMessage[] messages, ArmInfo[] arms)
         {
             JsonArray message_array = new JsonArray();
 
             for (int index = 0; index < messages.Length; index++)
             {
-                JsonObject one_message = new JsonObject();
-                one_message["role"] = messages[index].Role;
-                one_message["content"] = messages[index].Text;
-                message_array.Add(one_message);
+                message_array.Add(BuildMessage(messages[index]));
             }
 
             JsonObject request_body = new JsonObject();
             request_body["model"] = _model_name;
             request_body["messages"] = message_array;
 
+            // an empty tools list is refused by the api, so with no arms both fields are left out
+            if (arms.Length > 0)
+            {
+                request_body["tools"] = BuildTools(arms);
+                request_body["tool_choice"] = TOOL_CHOICE_AUTO;
+            }
+
             HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, _endpoint);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _api_key);
             request.Content = new StringContent(request_body.ToJsonString(), Encoding.UTF8, "application/json");
             return request;
+        }
+
+        // one chat message as json: plain text, a tool call the ai asked for, or the result of that call
+        private static JsonObject BuildMessage(AgentMessage message)
+        {
+            JsonObject one_message = new JsonObject();
+            one_message["role"] = message.Role;
+
+            if (message.ToolName != "")
+            {
+                JsonObject function = new JsonObject();
+                function["name"] = message.ToolName;
+                function["arguments"] = message.ToolArguments;
+
+                JsonObject call = new JsonObject();
+                call["id"] = message.ToolCallId;
+                call["type"] = FUNCTION_TYPE;
+                call["function"] = function;
+
+                JsonArray calls = new JsonArray();
+                calls.Add(call);
+
+                one_message["content"] = null;
+                one_message["tool_calls"] = calls;
+                return one_message;
+            }
+
+            one_message["content"] = message.Text;
+
+            if (message.ToolCallId != "")
+            {
+                one_message["tool_call_id"] = message.ToolCallId;
+            }
+
+            return one_message;
+        }
+
+        // the arm list as the api wants it: name, description and one text property for every input
+        private static JsonArray BuildTools(ArmInfo[] arms)
+        {
+            JsonArray tools = new JsonArray();
+
+            for (int arm_index = 0; arm_index < arms.Length; arm_index++)
+            {
+                JsonObject properties = new JsonObject();
+
+                for (int input_index = 0; input_index < arms[arm_index].InputNames.Length; input_index++)
+                {
+                    JsonObject property = new JsonObject();
+                    property["type"] = STRING_TYPE;
+                    properties[arms[arm_index].InputNames[input_index]] = property;
+                }
+
+                JsonObject parameters = new JsonObject();
+                parameters["type"] = OBJECT_TYPE;
+                parameters["properties"] = properties;
+
+                JsonObject function = new JsonObject();
+                function["name"] = arms[arm_index].Name;
+                function["description"] = arms[arm_index].Description;
+                function["parameters"] = parameters;
+
+                JsonObject tool = new JsonObject();
+                tool["type"] = FUNCTION_TYPE;
+                tool["function"] = function;
+                tools.Add(tool);
+            }
+
+            return tools;
         }
 
         // pulls choices[0].message.content out of the reply, or says the answer could not be read
@@ -137,7 +281,7 @@ namespace CinemaBooking.Agent
             }
         }
 
-        // walks choices -> first choice -> message -> content, checking each step
+        // walks choices -> first choice -> message, then reads a tool call or the text content
         private static AiReply FindContent(JsonElement root)
         {
             if (root.ValueKind != JsonValueKind.Object
@@ -152,8 +296,20 @@ namespace CinemaBooking.Agent
 
             if (first_choice.ValueKind != JsonValueKind.Object
                 || !first_choice.TryGetProperty("message", out JsonElement message)
-                || message.ValueKind != JsonValueKind.Object
-                || !message.TryGetProperty("content", out JsonElement content)
+                || message.ValueKind != JsonValueKind.Object)
+            {
+                return AiReply.Fail(BAD_JSON_MESSAGE);
+            }
+
+            // a tool call wins over text, and only the first call is used (card 529)
+            if (message.TryGetProperty("tool_calls", out JsonElement tool_calls)
+                && tool_calls.ValueKind == JsonValueKind.Array
+                && tool_calls.GetArrayLength() > 0)
+            {
+                return ReadToolCall(tool_calls[0]);
+            }
+
+            if (!message.TryGetProperty("content", out JsonElement content)
                 || content.ValueKind != JsonValueKind.String)
             {
                 return AiReply.Fail(BAD_JSON_MESSAGE);
@@ -167,6 +323,95 @@ namespace CinemaBooking.Agent
             }
 
             return AiReply.Ok(text);
+        }
+
+        // one tool call: its name is needed, the id and the arguments are read as well as they can be
+        private static AiReply ReadToolCall(JsonElement call)
+        {
+            if (call.ValueKind != JsonValueKind.Object
+                || !call.TryGetProperty("function", out JsonElement function)
+                || function.ValueKind != JsonValueKind.Object)
+            {
+                return AiReply.Fail(BAD_JSON_MESSAGE);
+            }
+
+            string arm_name = ReadString(function, "name");
+
+            if (string.IsNullOrWhiteSpace(arm_name))
+            {
+                return AiReply.Fail(BAD_JSON_MESSAGE);
+            }
+
+            string call_id = ReadString(call, "id");
+            AgentInput[] arm_inputs = ReadArguments(ReadString(function, "arguments"));
+            return AiReply.ArmCall(arm_name, arm_inputs, call_id);
+        }
+
+        // the text of a property, or an empty text when it is missing or not text
+        private static string ReadString(JsonElement parent, string property_name)
+        {
+            if (parent.TryGetProperty(property_name, out JsonElement value) && value.ValueKind == JsonValueKind.String)
+            {
+                return value.GetString() ?? "";
+            }
+
+            return "";
+        }
+
+        // the arguments arrive as a json text inside the json, unreadable ones give no inputs
+        // so Tools answers "bad input" and the ai can try again
+        private static AgentInput[] ReadArguments(string arguments_text)
+        {
+            if (string.IsNullOrWhiteSpace(arguments_text))
+            {
+                return new AgentInput[0];
+            }
+
+            try
+            {
+                using (JsonDocument document = JsonDocument.Parse(arguments_text))
+                {
+                    JsonElement root = document.RootElement;
+
+                    if (root.ValueKind != JsonValueKind.Object)
+                    {
+                        return new AgentInput[0];
+                    }
+
+                    int count = 0;
+
+                    foreach (JsonProperty property in root.EnumerateObject())
+                    {
+                        count++;
+                    }
+
+                    AgentInput[] inputs = new AgentInput[count];
+                    int position = 0;
+
+                    foreach (JsonProperty property in root.EnumerateObject())
+                    {
+                        inputs[position] = new AgentInput(property.Name, ValueAsText(property.Value));
+                        position++;
+                    }
+
+                    return inputs;
+                }
+            }
+            catch (JsonException)
+            {
+                return new AgentInput[0];
+            }
+        }
+
+        // text stays text, a number or anything else is handed over as its own text, Tools does the TryParse
+        private static string ValueAsText(JsonElement value)
+        {
+            if (value.ValueKind == JsonValueKind.String)
+            {
+                return value.GetString() ?? "";
+            }
+
+            return value.GetRawText();
         }
 
         // true only when the key is filled in and is not the placeholder from the example file

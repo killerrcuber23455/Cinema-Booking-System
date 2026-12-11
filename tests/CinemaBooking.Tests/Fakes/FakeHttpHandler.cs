@@ -16,6 +16,9 @@ public class FakeHttpHandler : HttpMessageHandler
     // the last request, so a test can look at its headers
     public HttpRequestMessage? LastRequest { get; private set; }
 
+    // the body of the last request as text, so a test can look at the json that was sent
+    public string LastBody { get; private set; } = "";
+
     //answers every request with the status and body
     public FakeHttpHandler(HttpStatusCode status_code, string body)
     {
@@ -36,6 +39,13 @@ public class FakeHttpHandler : HttpMessageHandler
     {
         CallCount = CallCount + 1;
         LastRequest = request;
+
+
+        if (request.Content != null)
+        {
+            LastBody = request.Content.ReadAsStringAsync(cancel_token).GetAwaiter().GetResult();
+        }
+
 
         if (_error_to_throw != null)
         {
