@@ -61,6 +61,7 @@ namespace CinemaBooking.Services
         public const int LATEST_SHOWN = 5;
 
         public const string STAFF_ONLY_MESSAGE = "only staff and admins can see the overview";
+        public const string ADMIN_ONLY_MESSAGE = "only an admin can see the overview";
         public const string NO_REFERENCE_MESSAGE = "type the booking reference";
         public const string NOT_FOUND_MESSAGE = "there is no booking with this reference";
 

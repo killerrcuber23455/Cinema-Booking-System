@@ -108,6 +108,21 @@ namespace CinemaBooking.Tests
             }
         }
 
+        // card 453: the overview has the sales numbers, so staff at the desk do not get it
+        [TestMethod]
+        public async Task Overview_Staff_IsRefused()
+        {
+            using (WebApplicationFactory<WebProgram> app = StartWebApp())
+            {
+                HttpClient client = app.CreateClient();
+                await SignIn(client, STAFF_EMAIL);
+
+                HttpResponseMessage response = await client.GetAsync("/api/admin/overview");
+                Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+                Assert.AreEqual(AdminOverviewService.ADMIN_ONLY_MESSAGE, (await ReadJson(response)).GetProperty("message").GetString());
+            }
+        }
+
         [TestMethod]
         public async Task Overview_Member_IsRefused()
         {

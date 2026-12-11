@@ -40,14 +40,15 @@ public class ShowingStoreTests
     }
 
     [TestMethod]
-    public void AddShowing_Staff_AddsToTheTableAndTheDatabase()
+    // card 453: staff work the front desk, only an admin plans the showings
+    public void AddShowing_Staff_ReturnsFalseAndSavesNothing()
     {
         bool is_added = _store.AddShowing(10, 1, 1, SIX_THIRTY, 250m, Role.Staff, out string message);
 
-        Assert.IsTrue(is_added);
-        Assert.AreEqual("", message);
-        Assert.IsNotNull(_table.FindShowing(10));
-        Assert.IsNotNull(ShowingInDatabase(10));
+        Assert.IsFalse(is_added);
+        Assert.AreEqual("only an admin can change showings", message);
+        Assert.IsNull(_table.FindShowing(10));
+        Assert.IsNull(ShowingInDatabase(10));
     }
 
     [TestMethod]
@@ -66,7 +67,7 @@ public class ShowingStoreTests
         bool is_added = _store.AddShowing(10, 1, 1, SIX_THIRTY, 250m, Role.Customer, out string message);
 
         Assert.IsFalse(is_added);
-        Assert.AreEqual("only staff and admins can change showings", message);
+        Assert.AreEqual("only an admin can change showings", message);
         Assert.IsNull(_table.FindShowing(10));
         Assert.IsNull(ShowingInDatabase(10));
     }
