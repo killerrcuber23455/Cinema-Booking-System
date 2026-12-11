@@ -191,3 +191,56 @@ I measured these for card 425, and the full table is in timing-results.md. Each 
 | Hash table lookup by id, 100 lookups | O(1) each | 0.019 | 0.020 | 0.007 |
 
 The numbers match Big O. When n grows 10 times, merge sort gets about 13 times slower and bubble sort about 124 times slower, close to the 13 and 100 that O(n log n) and O(n squared) predict. Moreover, linear search grows about 10 times, whereas binary search and hash lookup stay flat. Thus, merge sort is the right choice for the program.
+
+## Edit distance for spelling mistakes (card 516)
+
+Owner: Irwin. Week 8 (analysis of algorithms, dynamic programming).
+
+People type film names wrongly, for example "intersteller" for Interstellar or "avangers" for Avengers. Edit distance counts the smallest number of single letter changes (add a letter, remove a letter or swap one letter for another) that turn one word into the other. For example, kitten to sitting is 3: k to s, e to i, and add a g.
+
+It is dynamic programming: table[i][j] is the distance between the first i letters of the first word and the first j letters of the second word. Each cell is worked out once from three cells that are already filled in, so nothing is worked out twice.
+
+```text
+EDIT_DISTANCE(first, second)
+    n = first.length, m = second.length
+    table = NEW 2D ARRAY OF (n + 1) BY (m + 1) NUMBERS
+    FOR i FROM 0 TO n
+        table[i][0] = i                       // remove all i letters
+    END FOR
+    FOR j FROM 0 TO m
+        table[0][j] = j                       // add all j letters
+    END FOR
+    FOR i FROM 1 TO n
+        FOR j FROM 1 TO m
+            IF first[i - 1] = second[j - 1]
+                change_cost = 0
+            ELSE
+                change_cost = 1
+            END IF
+            table[i][j] = SMALLEST OF
+                table[i - 1][j] + 1               // remove a letter
+                table[i][j - 1] + 1               // add a letter
+                table[i - 1][j - 1] + change_cost // keep or swap a letter
+        END FOR
+    END FOR
+    RETURN table[n][m]
+END
+
+SEARCH_BY_TITLE(text)
+    found = every film whose title contains text, any case   // the search we had before
+    IF found IS NOT EMPTY OR text HAS FEWER THAN 4 LETTERS
+        RETURN found                          // an exact or partial match always comes first
+    END IF
+    FOR EACH film
+        distance = SMALLEST EDIT_DISTANCE between text and the whole title or any word of 3 or more letters in it
+        IF distance <= 2
+            PUT film INTO close_films, keeping them in order of distance (then title)   // insertion sort
+        END IF
+    END FOR
+    RETURN close_films                        // closest first
+END
+```
+
+Complexity: EDIT_DISTANCE fills (n + 1) times (m + 1) cells and each cell takes O(1), so its time is O(n times m) and its space is O(n times m) for the 2D array. For a search with f films, a typed text of n letters and titles of at most m letters, the closest-title search is O(f times n times m), plus the insertion sort of the close films, which is O(k squared) for k close films (k is small, because only distance 2 or less is kept). It only runs when the normal search found nothing, so a normal search is still O(f) as before.
+
+The text must have 4 or more letters and title words must have 3 or more, because almost every short word is within 2 changes of another short word ("zzz" and "the" are 3 apart, but "xy" and "of" are only 2), so short text would match nearly everything.
