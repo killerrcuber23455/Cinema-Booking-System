@@ -19,7 +19,14 @@ namespace CinemaBooking.Tests
         private static readonly DateTime LATER = new DateTime(2099, 1, 5, 18, 0, 0);
 
         private static readonly string[] ARMS =
-            { "search_films", "list_showings", "check_free_seats", "prepare_booking", "find_booking", "suggest_seats" };
+            { "search_films", "list_showings", "check_free_seats", "prepare_booking", "find_booking", "suggest_seats",
+              "next_best_showing", "points_to_next_tier", "double_feature", "my_bookings" };
+
+        // arms that only a signed in member may use (card 513)
+        private static bool IsMembersOnly(string arm)
+        {
+            return arm == "points_to_next_tier" || arm == "my_bookings";
+        }
 
         private static readonly Role[] ROLES = { Role.Guest, Role.Customer, Role.Staff, Role.Admin };
 
@@ -50,6 +57,14 @@ namespace CinemaBooking.Tests
                     return new AgentInput[] { new AgentInput("showing_id", "2") };
                 case "prepare_booking":
                     return new AgentInput[] { new AgentInput("showing_id", "2"), new AgentInput("seat_codes", "A1") };
+                case "next_best_showing":
+                    return new AgentInput[] { new AgentInput("showing_id", "2"), new AgentInput("seat_count", "2") };
+                case "points_to_next_tier":
+                    return new AgentInput[] { new AgentInput("showing_id", "2"), new AgentInput("seat_codes", "A1") };
+                case "double_feature":
+                    return new AgentInput[] { new AgentInput("date", "2099-01-05") };
+                case "my_bookings":
+                    return new AgentInput[0];
                 default:
                     return new AgentInput[] { new AgentInput("reference", "CB-ABC234"), new AgentInput("email", "ann@example.com") };
             }
@@ -87,9 +102,45 @@ namespace CinemaBooking.Tests
             {
                 for (int role_index = 0; role_index < ROLES.Length; role_index++)
                 {
+                    // a members only arm is checked in the next test
+                    if (IsMembersOnly(ARMS[arm_index]) && ROLES[role_index] != Role.Customer)
+                    {
+                        continue;
+                    }
+
                     tools.Run(ARMS[arm_index], InputsFor(ARMS[arm_index]), SessionFor(ROLES[role_index]));
 
                     Assert.AreNotEqual(DENIED, LastAction(), ARMS[arm_index] + " was refused for " + ROLES[role_index]);
+                }
+            }
+        }
+
+        // points_to_next_tier is for members only: guest, staff and admin are refused and it is logged (card 513)
+        [TestMethod]
+        public void Run_MembersOnlyArm_IsRefusedForEveryRoleButCustomer()
+        {
+            Tools tools = MakeTools();
+
+            for (int arm_index = 0; arm_index < ARMS.Length; arm_index++)
+            {
+                if (!IsMembersOnly(ARMS[arm_index]))
+                {
+                    continue;
+                }
+
+                for (int role_index = 0; role_index < ROLES.Length; role_index++)
+                {
+                    string result = tools.Run(ARMS[arm_index], InputsFor(ARMS[arm_index]), SessionFor(ROLES[role_index]));
+
+                    if (ROLES[role_index] == Role.Customer)
+                    {
+                        Assert.AreNotEqual(DENIED, LastAction(), ARMS[arm_index]);
+                    }
+                    else
+                    {
+                        Assert.AreEqual(REFUSED, result, ARMS[arm_index] + " for " + ROLES[role_index]);
+                        Assert.AreEqual(DENIED, LastAction(), ARMS[arm_index] + " for " + ROLES[role_index]);
+                    }
                 }
             }
         }
@@ -171,7 +222,7 @@ namespace CinemaBooking.Tests
 
             for (int index = 0; index < arms.Length; index++)
             {
-                tools.Run(arms[index].Name, InputsFor(arms[index].Name), SessionFor(Role.Guest));
+                tools.Run(arms[index].Name, InputsFor(arms[index].Name), SessionFor(Role.Customer));
 
                 Assert.AreNotEqual(DENIED, LastAction(), arms[index].Name);
             }
