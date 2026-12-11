@@ -32,5 +32,9 @@ namespace CinemaBooking.Data
         // every staff and admin account, by email (card 453, the staff accounts page).
         // a repository that does not write its own version finds none
         UserRecord[] GetStaffAccounts() => new UserRecord[0];
+
+        // the newest audit rows first, at most count of them (card 514, the recent activity arm).
+        // a repository that does not write its own version finds none
+        AuditLogEntry[] GetRecentAudit(int count) => new AuditLogEntry[0];
     }
 }
