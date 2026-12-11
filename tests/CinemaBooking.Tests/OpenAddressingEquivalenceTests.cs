@@ -123,7 +123,8 @@ public class OpenAddressingEquivalenceTests
 
         Assert.IsTrue(open_table.Remove(32));
 
-        Assert.IsNull(open_table.Find(32));
+        // the values are int, so a missing key gives the default value 0, not null (the same as HashTable)
+        Assert.AreEqual(0, open_table.Find(32));
         for (int index = 0; index < keys.Length; index++)
         {
             if (keys[index] != 32)
