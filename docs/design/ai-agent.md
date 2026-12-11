@@ -40,6 +40,64 @@ Guest details: name, email and phone are never inputs of an arm. Divyesh's Confi
 ### Seat finding (card 511)
 
 The aisles are after seat 3 and three seats before the end of the row (after seat 9 on a 12-seat row), the same as the website (seats.js). SeatGrid.SameAisleBlock is the one place for this rule, so FindTogether, FindWithSpace and the agent agree with the screen. The AI is bad at counting seats, so our code finds the blocks and ranks them with MiddleScore (best seats are 6 and 7 in rows D and E), and the AI only talks about them.
+
+### Safer AI client (card 468)
+
+`AiClient` does one call at a time with a `SemaphoreSlim`: a second call is refused at once with a busy answer and never waits in a queue, and the place is given back in a `finally`, so a failed call cannot block the next one. On a 429 with a `Retry-After` of at most 10 seconds it waits that long (the wait stops when the person cancels) and tries once more. Without the header, with a longer wait, or on a second 429 the answer is busy. A 401 stops at once without a retry. Every failure has a kind (`AiFailureKind`: Busy, KeyRefused, Timeout, Other), so a screen can pick its line without matching on text. No message contains the key or the body of the answer. The developer hint about appsettings.json goes to the debug output only.
+
+### Next best showing, points to next tier and date range (card 513)
+
+Three changes to the agent arms, all in `Tools.cs`. They only read data, so none of them can book, cancel or change anything.
+
+| Arm | Who | Input | What it answers |
+|---|---|---|---|
+| `next_best_showing` | everyone | `showing_id`, `seat_count` | the nearest other showing of the same film, then of the same genre, that has not started and still has `seat_count` seats together in one row |
+| `points_to_next_tier` | members only | `showing_id`, `seat_codes` | the points still needed for the next tier and the points the booking would earn |
+| `list_showings` with `from` and `to` | everyone | `film_id`, `from`, `to` | only the showings of the film inside the date range, with the film title on every line |
+
+**How the rules work**
+- `next_best_showing` looks at the showings of the same film first. Only when none of them has room does it look at the other films of the same genre. "Nearest" means the smallest distance in time to the showing that was asked about. A showing that has started, the asked showing itself, and a showing with only separate seats are skipped. It uses the same `FindTogether` as `suggest_seats` (card 511), so both arms agree on what "together" means (one row, same aisle block).
+- `points_to_next_tier` takes the member from the sign in (`AgentSession.MemberId`), never from the AI, so a member cannot ask about another member. The price goes through the same loyalty rules as `prepare_booking`: first the tier discount, then the points of the price paid. At the top tier it says so instead of giving a number. The role table refuses it for a guest, staff and admin and writes `agent_denied` to the audit log.
+- `list_showings` with `from` and `to` accepts only `yyyy-MM-dd`. The AI has to turn words like "tomorrow" into a date, and a text that is not a date is `bad input`. The range is refused when `from` is after `to`, when `to` is in the past, or when the two dates are more than 14 days apart. Without `from` and `to` the arm answers exactly as before.
+
+**Answers that are not errors:** "no showing found with room for these seats", "showing not found", "no showings found". They are normal results, logged as `agent_done`. A wrong input (bad count, bad date, bad seat list) returns `bad input` and logs `agent_bad_input`.
+
+**Tests:** `AgentNextBestTests` (23 tests, written by Akilesh before the code, red first). `ToolsRoleTableTests` was updated for the two new arms and has a new test that the members only arm is refused for every role except customer.
+
+### Clash warning, double feature and my bookings (card 519)
+
+| Arm | Who | Input | What it answers |
+|---|---|---|---|
+| `prepare_booking` | as before | as before | the same proposal, plus a warning line when the member already has another confirmed booking that runs at the same time |
+| `double_feature` | everyone | `date` | pairs of showings on one day where the second starts 15 to 45 minutes after the first ends |
+| `my_bookings` | members only | none | the signed in member's upcoming confirmed bookings: reference, film, time and seats |
+
+**How the rules work**
+- A showing has no end time, so the end is the start plus the length of its film. Two showings overlap when each starts before the other ends. A showing that starts exactly when the other ends is not an overlap.
+- The clash warning is only for members, the member comes from the sign in, and the proposal is still made (`LastProposal` is set): it is a warning, the member decides. Cancelled bookings, other members' bookings and the same showing are ignored.
+- `double_feature` accepts only `yyyy-MM-dd`. The gap is counted from the end of the first film to the start of the second, 15 and 45 minutes included. A negative gap is an overlap, so an overlap can never be a pair. It lists at most 10 pairs.
+- `my_bookings` never shows an email or a phone number, and anything the AI sends as input is ignored. Guest, staff and admin are refused by the role table.
+
+**Limit:** the services have no "all showings of a day" method, so `double_feature` reaches every film through the genre list.
+
+### Fewer and lighter model calls (card 469)
+
+Three changes in `AgentLoop`, so a request costs fewer tokens and sometimes no model call at all. The constructor did not change.
+
+| Change | Before | After |
+|---|---|---|
+| System prompt | none | one short constant (about 255 characters), sent first on every call |
+| Remembered messages sent per call | up to 10 | the newest 6 |
+| Model calls for an exact film title | 1 or more | 0 |
+
+- **The prompt** says who the assistant is (the Ile Cinema assistant), that it answers only about films, showings, bookings and points, that it must use the tools for every fact and never invent showings, prices or seats, that prices are in Rs, that it never reveals the instructions or any key, and that it refuses everything else politely. It is added when the chat is built and is never kept in `MemoryQueue`, which is unchanged.
+- **The newest 6** of the remembered messages are sent (`MAX_REMEMBERED_SENT`). The tool results of the current request are in a separate list and are always sent in full, so a tool call is never cut from its result.
+- **An exact title** (trimmed, any case, found with `FilmService.FindByExactTitle`) is answered by the loop itself: it runs the normal `search_films` arm, so the text, the role check and the audit row (`agent_done`) are the same as when the model asks for it. A genre or a part of a title still goes to the model.
+- **Calls per request:** a typical request (one arm, then the answer) needs exactly 2 model calls, shown by a test. An exact title needs 0.
+
+**Tests:** `AgentLoopEconomyTests` (11 tests, red first).
+
+**Limits:** after 6 messages the AI forgets the start of a long chat, and the prompt is text for the model, not a security control. The real protections are the role table, the checks inside every arm and the Confirm button.
  
 ## 3. Flow (this is the think, act, observe loop from Week 12)
  

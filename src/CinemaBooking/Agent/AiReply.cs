@@ -12,6 +12,7 @@ namespace CinemaBooking.Agent
         private string _arm_name = "";
         private AgentInput[] _arm_inputs = new AgentInput[0];
         private string _arm_call_id = "";
+        private AiFailureKind _kind = AiFailureKind.None;
 
         private AiReply(bool is_ok, string text, string error_message)
         {
@@ -26,10 +27,18 @@ namespace CinemaBooking.Agent
             return new AiReply(true, text, "");
         }
 
-        //something went wrong and message says what
+        //something went wrong and message says what, the kind is Other
         public static AiReply Fail(string error_message)
         {
-            return new AiReply(false, "", error_message);
+            return Fail(error_message, AiFailureKind.Other);
+        }
+
+        // the same, with the kind of failure so a screen can show the right short line (card 468)
+        public static AiReply Fail(string error_message, AiFailureKind kind)
+        {
+            AiReply reply = new AiReply(false, "", error_message);
+            reply._kind = kind;
+            return reply;
         }
 
         // true when the ai asks us to run an arm instead of answering with text
@@ -52,6 +61,12 @@ namespace CinemaBooking.Agent
         public string ArmCallId
         {
             get { return _arm_call_id; }
+        }
+
+        // why the call failed, so a screen can show the right short line without matching on text (card 468)
+        public AiFailureKind Kind
+        {
+            get { return _kind; }
         }
 
         // the ai wants this arm run with these inputs
