@@ -11,7 +11,7 @@ using CinemaBooking.Tests.Fakes;
 namespace CinemaBooking.Tests;
 
 [TestClass]
-public class AgentLoopTests
+public class AgentLoopMemoryTests
 {
     private FakeDatabase _database = null!;
     private FakeUserRepository _users = null!;
