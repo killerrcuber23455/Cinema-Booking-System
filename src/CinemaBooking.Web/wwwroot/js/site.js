@@ -75,6 +75,10 @@ function drawHeader(current, user) {
     // a signed in member has a list of bookings, a guest can still find one with its reference (card 452)
     const links = [["films", "/films.html", "What's on"]];
     links.push(["bookings", "/bookings.html", user ? "My bookings" : "Find a booking"]);
+    // staff and admin get the admin page, the api still checks the role on every call (card 453)
+    if (user && (user.role === "Staff" || user.role === "Admin")) {
+        links.push(["admin", "/admin.html", "Admin"]);
+    }
     for (const [key, href, label] of links) {
         const link = makeElement("a", "", label);
         link.href = href;

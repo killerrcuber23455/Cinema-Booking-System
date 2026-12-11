@@ -1,4 +1,4 @@
-// the admin api for films and showings on the website (card 453) (owner: divyesh)
+// the admin api for films, showings, members, tiers and staff accounts on the website (card 453) (owner: divyesh)
 // every rule stays in C#: CatalogStore adds, edits, removes and loads films, ShowingStore adds and removes showings,
 // and the services decide which role may do what. this controller only lets staff and admin in, then passes the request on
 using System.Security.Claims;
@@ -21,14 +21,19 @@ namespace CinemaBooking.Web.Controllers
         private readonly ShowingStore _showing_store;
         private readonly ShowingAdminService _showing_admin_service;
         private readonly FilmService _film_service;
+        private readonly MemberService _member_service;
+        private readonly AuthService _auth_service;
 
         public AdminController(CatalogStore catalog_store, ShowingStore showing_store,
-            ShowingAdminService showing_admin_service, FilmService film_service)
+            ShowingAdminService showing_admin_service, FilmService film_service,
+            MemberService member_service, AuthService auth_service)
         {
             _catalog_store = catalog_store;
             _showing_store = showing_store;
             _showing_admin_service = showing_admin_service;
             _film_service = film_service;
+            _member_service = member_service;
+            _auth_service = auth_service;
         }
 
         // ---------- films ----------
@@ -203,6 +208,123 @@ namespace CinemaBooking.Web.Controllers
             return Ok(new { id = showing_id });
         }
 
+        // ---------- members and tiers ----------
+
+        // GET api/admin/members   every member with tier and points. MemberService lets only staff and admin see them
+        [HttpGet("members")]
+        public ActionResult<MemberRow[]> ListMembers()
+        {
+            IActionResult? refused = RefuseIfNotStaff(out Role role);
+            if (refused != null)
+            {
+                return (ActionResult)refused;
+            }
+
+            string error_message;
+            Member[] members = _member_service.GetAllMembers(role, out error_message);
+            if (error_message != "")
+            {
+                return BadRequest(new { message = error_message });
+            }
+
+            MemberRow[] rows = new MemberRow[members.Length];
+            for (int index = 0; index < members.Length; index++)
+            {
+                Member member = members[index];
+                rows[index] = new MemberRow
+                {
+                    Id = member.Id,
+                    Name = member.Name,
+                    Email = member.Email,
+                    Tier = member.Tier.ToString(),
+                    Points = member.Points,
+                    LifetimePoints = member.LifetimePoints,
+                    JoinedAt = member.JoinedAt
+                };
+            }
+            return rows;
+        }
+
+        // GET api/admin/tiers   the three tiers in order and the points rate, all read from TierRuleList
+        [HttpGet("tiers")]
+        public IActionResult ListTiers()
+        {
+            IActionResult? refused = RefuseIfNotStaff(out _);
+            if (refused != null)
+            {
+                return refused;
+            }
+
+            TierRuleRow[] tier_rows = TierRuleList.Rows();
+            TierRow[] rows = new TierRow[tier_rows.Length];
+            for (int index = 0; index < tier_rows.Length; index++)
+            {
+                rows[index] = new TierRow
+                {
+                    Tier = tier_rows[index].Tier.ToString(),
+                    FromPoints = tier_rows[index].FromPoints,
+                    DiscountPercent = tier_rows[index].DiscountPercent,
+                    PointsMultiplier = tier_rows[index].PointsMultiplier
+                };
+            }
+            return Ok(new { rows, pointsRate = TierRuleList.PointsRateText() });
+        }
+
+        // ---------- staff accounts ----------
+
+        // POST api/admin/staff   email, role and password. AuthService lets only an admin make the account
+        [HttpPost("staff")]
+        public IActionResult CreateStaff(StaffForm form)
+        {
+            IActionResult? refused = RefuseIfNotStaff(out Role role);
+            if (refused != null)
+            {
+                return refused;
+            }
+
+            string error_message;
+            if (!_auth_service.CreateStaff(role, ActingEmail(), form.Email ?? "", RoleFromText(form.Role), form.Password ?? "", out error_message))
+            {
+                return BadRequest(new { message = error_message });
+            }
+            return Ok(new { email = (form.Email ?? "").Trim() });
+        }
+
+        // POST api/admin/role   email and new role. AuthService lets only an admin change a role, never their own
+        [HttpPost("role")]
+        public IActionResult ChangeRole(RoleForm form)
+        {
+            IActionResult? refused = RefuseIfNotStaff(out Role role);
+            if (refused != null)
+            {
+                return refused;
+            }
+
+            string error_message;
+            if (!_auth_service.ChangeRole(role, ActingEmail(), form.Email ?? "", RoleFromText(form.Role), out error_message))
+            {
+                return BadRequest(new { message = error_message });
+            }
+            return Ok(new { email = (form.Email ?? "").Trim() });
+        }
+
+        // the signed in email from the cookie, AuthService checks it against the saved account
+        private string ActingEmail()
+        {
+            return User.FindFirstValue(ClaimTypes.Email) ?? "";
+        }
+
+        // text from the page to a role. anything unknown becomes Guest, which AuthService refuses with its own message
+        private static Role RoleFromText(string? text)
+        {
+            Role role;
+            if (Enum.TryParse(text ?? "", true, out role) && Enum.IsDefined(typeof(Role), role) && !int.TryParse(text, out _))
+            {
+                return role;
+            }
+            return Role.Guest;
+        }
+
         // ---------- who is asking ----------
 
         // 401 for a visitor, 403 for a member, null for staff and admin (role is then theirs).
@@ -283,6 +405,38 @@ namespace CinemaBooking.Web.Controllers
             public int ScreenId { get; set; }
             public DateTime StartsAt { get; set; }
             public decimal Price { get; set; }
+        }
+
+        public class StaffForm
+        {
+            public string? Email { get; set; }
+            public string? Role { get; set; }
+            public string? Password { get; set; }
+        }
+
+        public class RoleForm
+        {
+            public string? Email { get; set; }
+            public string? Role { get; set; }
+        }
+
+        public class MemberRow
+        {
+            public int Id { get; set; }
+            public string Name { get; set; } = "";
+            public string Email { get; set; } = "";
+            public string Tier { get; set; } = "";
+            public int Points { get; set; }
+            public int LifetimePoints { get; set; }
+            public DateTime JoinedAt { get; set; }
+        }
+
+        public class TierRow
+        {
+            public string Tier { get; set; } = "";
+            public int FromPoints { get; set; }
+            public decimal DiscountPercent { get; set; }
+            public decimal PointsMultiplier { get; set; }
         }
 
         public class ShowingRow
