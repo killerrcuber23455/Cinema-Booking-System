@@ -266,6 +266,101 @@ namespace CinemaBooking.Data
             }
         }
 
+        // the occupancy report (card 509): every showing that starts from from_time up to (not including) to_time,
+        // with its confirmed seats and the size of its screen. read only, parameterised
+        public ShowingOccupancy[] GetShowingOccupancy(DateTime from_time, DateTime to_time)
+        {
+            ShowingOccupancy[] rows = new ShowingOccupancy[16];
+            int count = 0;
+
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "SELECT s.id, s.film_id, s.screen_id, s.starts_at, " +
+                "(SELECT COUNT(*) FROM booked_seats bs JOIN bookings b ON b.id = bs.booking_id " +
+                "WHERE b.showing_id = s.id AND b.status = 'Confirmed'), " +
+                "sc.row_count * sc.seats_per_row " +
+                "FROM showings s JOIN screens sc ON sc.id = s.screen_id " +
+                "WHERE s.starts_at >= @from_time AND s.starts_at < @to_time ORDER BY s.starts_at",
+                connection))
+            {
+                command.Parameters.AddWithValue("@from_time", from_time);
+                command.Parameters.AddWithValue("@to_time", to_time);
+
+                using (SqlDataReader reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        if (count == rows.Length)
+                        {
+                            ShowingOccupancy[] bigger = new ShowingOccupancy[rows.Length * 2];
+                            for (int copy = 0; copy < count; copy++)
+                            {
+                                bigger[copy] = rows[copy];
+                            }
+                            rows = bigger;
+                        }
+
+                        rows[count] = new ShowingOccupancy(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2),
+                            reader.GetDateTime(3), reader.GetInt32(4), reader.GetInt32(5));
+                        count++;
+                    }
+                }
+            }
+
+            ShowingOccupancy[] result = new ShowingOccupancy[count];
+            for (int index = 0; index < count; index++)
+            {
+                result[index] = rows[index];
+            }
+            return result;
+        }
+
+        // the sales report (card 509): confirmed seats and money per film for bookings made from from_time
+        // up to (not including) to_time. cancelled bookings are left out. read only, parameterised
+        public FilmSales[] GetFilmSales(DateTime from_time, DateTime to_time)
+        {
+            FilmSales[] rows = new FilmSales[16];
+            int count = 0;
+
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "SELECT t.film_id, SUM(t.seats), SUM(t.total) FROM (" +
+                "SELECT s.film_id, b.total, (SELECT COUNT(*) FROM booked_seats bs WHERE bs.booking_id = b.id) AS seats " +
+                "FROM bookings b JOIN showings s ON s.id = b.showing_id " +
+                "WHERE b.status = 'Confirmed' AND b.created_at >= @from_time AND b.created_at < @to_time) t " +
+                "GROUP BY t.film_id",
+                connection))
+            {
+                command.Parameters.AddWithValue("@from_time", from_time);
+                command.Parameters.AddWithValue("@to_time", to_time);
+
+                using (SqlDataReader reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        if (count == rows.Length)
+                        {
+                            FilmSales[] bigger = new FilmSales[rows.Length * 2];
+                            for (int copy = 0; copy < count; copy++)
+                            {
+                                bigger[copy] = rows[copy];
+                            }
+                            rows = bigger;
+                        }
+
+                        rows[count] = new FilmSales(reader.GetInt32(0), reader.GetInt32(1), reader.GetDecimal(2));
+                        count++;
+                    }
+                }
+            }
+
+            FilmSales[] result = new FilmSales[count];
+            for (int index = 0; index < count; index++)
+            {
+                result[index] = rows[index];
+            }
+            return result;
+        }
         // returns every member, with tier, points, lifetime points and join date
         public Member[] GetAllMembers()
         {
