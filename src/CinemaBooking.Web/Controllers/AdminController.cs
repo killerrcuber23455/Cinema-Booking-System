@@ -288,6 +288,34 @@ namespace CinemaBooking.Web.Controllers
             return rows;
         }
 
+        // GET api/admin/members/find?email=...   one member by email, for staff at the desk. MemberService checks the role
+        [HttpGet("members/find")]
+        public IActionResult FindMember(string? email)
+        {
+            IActionResult? refused = RefuseIfNotStaff(out Role role);
+            if (refused != null)
+            {
+                return refused;
+            }
+
+            string error_message;
+            Member? member = _member_service.FindMember(role, email ?? "", out error_message);
+            if (member == null)
+            {
+                return NotFound(new { message = error_message });
+            }
+            return Ok(new MemberRow
+            {
+                Id = member.Id,
+                Name = member.Name,
+                Email = member.Email,
+                Tier = member.Tier.ToString(),
+                Points = member.Points,
+                LifetimePoints = member.LifetimePoints,
+                JoinedAt = member.JoinedAt
+            });
+        }
+
         // GET api/admin/tiers   the three tiers in order and the points rate, all read from TierRuleList
         [HttpGet("tiers")]
         public IActionResult ListTiers()

@@ -81,12 +81,12 @@ namespace CinemaBooking.Services
             _now = now;
         }
 
-        // everything the overview shows for today. null with a reason for anyone but staff and admin
+        // everything the overview shows for today. it has the sales numbers, so only an admin gets it (card 453)
         public OverviewReport? BuildReport(Role role, out string error_message)
         {
-            if (!IsStaff(role))
+            if (role != Role.Admin)
             {
-                error_message = STAFF_ONLY_MESSAGE;
+                error_message = ADMIN_ONLY_MESSAGE;
                 return null;
             }
 

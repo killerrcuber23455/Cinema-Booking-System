@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin · Île Cinema</title>
   <link rel="stylesheet" href="/css/site.css?v=7">
-  <link rel="stylesheet" href="/css/effects.css?v=4">
+  <link rel="stylesheet" href="/css/effects.css?v=5">
   <link rel="stylesheet" href="/css/booking.css?v=7">
-  <link rel="stylesheet" href="/css/admin.css?v=5">
+  <link rel="stylesheet" href="/css/admin.css?v=6">
 </head>
 <body class="admin-body">
   <!-- staff and admin only. the page holds no rules: every number and every change comes from /api/admin (card 453) -->
@@ -150,8 +150,17 @@
             <input id="member-search" type="search" placeholder="Search by name or email">
           </label>
         </div>
+        <!-- staff at the desk look one member up by email, the full list is for an admin (card 453) -->
+        <div class="member-find-box" id="member-find-box" hidden>
+          <form class="ref-box glow-field member-find" id="member-find" novalidate>
+            <label class="screen-reader-only" for="member-find-email">Member's email</label>
+            <input id="member-find-email" type="email" placeholder="member@email.com" autocomplete="off" spellcheck="false">
+            <button type="submit" class="button" id="member-find-button">Find</button>
+          </form>
+          <div id="member-found"></div>
+        </div>
         <div class="tier-totals" id="tier-totals"></div>
-        <div class="table-card">
+        <div class="table-card" id="member-table">
           <table class="desk-table">
             <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Tier</th><th scope="col">Points</th><th scope="col" class="number">Earned in total</th></tr></thead>
             <tbody id="member-rows"></tbody>
@@ -262,6 +271,6 @@
   </aside>
 
   <script src="/js/site.js?v=8"></script>
-  <script src="/js/admin.js?v=3"></script>
+  <script src="/js/admin.js?v=4"></script>
 </body>
 </html>

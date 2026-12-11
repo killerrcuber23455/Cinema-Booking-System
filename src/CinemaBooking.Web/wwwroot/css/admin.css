@@ -413,6 +413,19 @@
 .wide-row:hover { background: none !important; }
 .desk-missing-moon { margin-top: 18px; }
 
+/* ---------- staff: find one member at the desk ---------- */
+.member-find-box[hidden] { display: none; }
+.member-find { max-width: 720px; margin-top: 0; }
+.member-find input { font: 600 22px var(--font-body); letter-spacing: 0; text-transform: none; }
+.member-card-found {
+    max-width: 720px; margin-top: 22px; padding: 24px 26px; border-radius: 20px;
+    border: 1px solid #4a3690; background: linear-gradient(140deg, #2b1866, var(--velvet-deep) 70%);
+    animation: ticket-in .4s cubic-bezier(.3, 1.4, .5, 1);
+}
+.member-card-found h2 { margin: 12px 0 2px; font: 800 40px/1 var(--font-title); }
+.member-found-email { margin: 0; color: var(--muted); }
+.desk-table td.actions-cell:empty { padding: 0; }
+
 /* ---------- the side panel ---------- */
 .drawer-shade { position: fixed; inset: 0; z-index: 40; background: rgba(5, 3, 14, .6); backdrop-filter: blur(3px); animation: fade .25s ease-out; }
 .drawer-shade[hidden] { display: none; }

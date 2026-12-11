@@ -160,7 +160,15 @@ function cell(text, class_name) {
 const PANELS = ["overview", "desk", "films", "showings", "members", "tiers", "staff"];
 const loaded_panels = {};
 
+// the parts this role may open: staff at the desk do not get the overview, films or staff accounts (card 453)
+function panelsForRole() {
+    return isAdmin() ? PANELS : ["desk", "showings", "members", "tiers"];
+}
+
 function openPanel(name, move_focus) {
+    if (!panelsForRole().includes(name)) {
+        name = isAdmin() ? "overview" : "desk";
+    }
     for (const other of PANELS) {
         const tab = document.getElementById("tab-" + other);
         const panel = document.getElementById("panel-" + other);
@@ -201,14 +209,16 @@ function setUpNav() {
         tab.addEventListener("click", () => openPanel(name, false));
         // up and down arrows move along the sidebar, home and end jump to the ends
         tab.addEventListener("keydown", (event) => {
+            const shown = panelsForRole();
+            const at = shown.indexOf(name);
             let next = -1;
-            if (event.key === "ArrowDown" || event.key === "ArrowRight") { next = (index + 1) % PANELS.length; }
-            else if (event.key === "ArrowUp" || event.key === "ArrowLeft") { next = (index - 1 + PANELS.length) % PANELS.length; }
+            if (event.key === "ArrowDown" || event.key === "ArrowRight") { next = (at + 1) % shown.length; }
+            else if (event.key === "ArrowUp" || event.key === "ArrowLeft") { next = (at - 1 + shown.length) % shown.length; }
             else if (event.key === "Home") { next = 0; }
-            else if (event.key === "End") { next = PANELS.length - 1; }
+            else if (event.key === "End") { next = shown.length - 1; }
             if (next >= 0) {
                 event.preventDefault();
-                openPanel(PANELS[next], true);
+                openPanel(shown[next], true);
             }
         });
     });
@@ -426,10 +436,22 @@ function drawToday(list, showings, compact) {
 
 const recent_references = [];
 
+// today's showings for the desk, from the showings list staff may read
 async function loadDeskToday() {
-    const answer = await callApi("/api/admin/overview");
+    const answer = await callApi("/api/admin/showings");
     if (answer.ok) {
-        drawToday(document.getElementById("desk-today"), answer.body.today || [], true);
+        const today = new Date().toDateString();
+        const showings = (Array.isArray(answer.body) ? answer.body : [])
+            .filter((showing) => new Date(showing.startsAt).toDateString() === today)
+            .map((showing) => ({
+                showingId: showing.id,
+                filmTitle: showing.filmTitle,
+                startsAt: showing.startsAt,
+                screenId: showing.screenId,
+                seatsSold: showing.seatsTaken,
+                seatsTotal: SEATS_PER_SHOWING
+            }));
+        drawToday(document.getElementById("desk-today"), showings, true);
     }
     setTimeout(() => document.getElementById("ref-input").focus(), 50);
 }
@@ -698,7 +720,8 @@ const SEATS_PER_SHOWING = 96;
 function drawShowings(showings) {
     const rows = document.getElementById("showing-rows");
     rows.textContent = "";
-    document.getElementById("showing-count").textContent = plural(showings.length, "showing", "showings") + " on sale";
+    document.getElementById("showing-count").textContent = plural(showings.length, "showing", "showings") + " on sale"
+        + (isAdmin() ? "" : ". Ask an admin to add or remove one.");
     if (showings.length === 0) {
         rows.appendChild(wideRow(7, makeEmptyMoon("No showings yet. Add one so customers can book.")));
     }
@@ -720,15 +743,18 @@ function drawShowings(showings) {
         row.appendChild(sold);
 
         const actions = makeElement("td", "actions-cell");
-        addRemoveQuestion(row, actions, "Remove this showing?", async () => {
-            const answer = await callApi("/api/admin/showings/" + showing.id, { method: "DELETE" });
-            if (answer.ok) {
-                showMessage("The showing is removed.", true);
-            } else {
-                showMessage(asSentence(answer.body.message || "the showing could not be removed"), false);
-            }
-            await loadShowings();
-        });
+        // only an admin may remove a showing, staff only read the list
+        if (isAdmin()) {
+            addRemoveQuestion(row, actions, "Remove this showing?", async () => {
+                const answer = await callApi("/api/admin/showings/" + showing.id, { method: "DELETE" });
+                if (answer.ok) {
+                    showMessage("The showing is removed.", true);
+                } else {
+                    showMessage(asSentence(answer.body.message || "the showing could not be removed"), false);
+                }
+                await loadShowings();
+            });
+        }
         row.appendChild(actions);
         rows.appendChild(row);
     });
@@ -774,6 +800,10 @@ async function saveShowing(event) {
 const TIER_ORDER = ["Standard", "Silver", "Gold"];
 
 async function loadMembers() {
+    if (!isAdmin()) {
+        setTimeout(() => document.getElementById("member-find-email").focus(), 50);
+        return;
+    }
     const rows = document.getElementById("member-rows");
     rows.textContent = "";
     rows.appendChild(wideRow(5, makeLoader("Loading members…")));
@@ -1016,13 +1046,65 @@ async function changeRole(event) {
 // ---------- start ----------
 
 // staff see what only an admin may do, locked with a note. the api would refuse it anyway
+// staff work the front desk: they get only what they need there, the rest is hidden (card 453).
+// the services still refuse staff for everything else, hiding only keeps the page tidy
 function showWhatThisRoleCanDo() {
     const admin = isAdmin();
-    document.getElementById("film-lock-note").hidden = admin;
-    document.getElementById("staff-lock-note").hidden = admin;
-    for (const id of ["open-add-film", "open-add-staff", "open-role"]) {
-        document.getElementById(id).disabled = !admin;
+    document.getElementById("film-lock-note").hidden = true;
+    document.getElementById("staff-lock-note").hidden = true;
+    for (const name of PANELS) {
+        document.getElementById("tab-" + name).hidden = !panelsForRole().includes(name);
     }
+    document.getElementById("open-add-showing").hidden = !admin;
+    if (!admin) {
+        document.getElementById("showing-count").dataset.desk = "yes";
+        document.getElementById("member-find-box").hidden = false;
+        document.getElementById("member-table").hidden = true;
+        document.getElementById("tier-totals").hidden = true;
+        document.querySelector("#panel-members .search-box").hidden = true;
+        document.getElementById("member-count").textContent = "Type the email the customer gives you.";
+        document.getElementById("member-find").addEventListener("submit", findMember);
+    }
+}
+
+// staff at the desk: one member by email, shown as a small card
+async function findMember(event) {
+    event.preventDefault();
+    const email = document.getElementById("member-find-email").value.trim();
+    const box = document.getElementById("member-found");
+    if (email === "") {
+        document.getElementById("member-find-email").focus();
+        return;
+    }
+    box.textContent = "";
+    box.appendChild(makeLoader("Looking for " + email + "…"));
+    const answer = await whileBusy(document.getElementById("member-find-button"), "Finding…",
+        () => callApi("/api/admin/members/find?email=" + encodeURIComponent(email)));
+    box.textContent = "";
+
+    if (!answer.ok) {
+        box.appendChild(makeEmptyMoon("No member with " + email + ". Check the spelling with the customer."));
+        return;
+    }
+    const member = answer.body;
+    const card = makeElement("article", "member-card-found");
+    const chip = makeElement("span", "tier-chip", member.tier);
+    chip.dataset.tier = member.tier;
+    card.appendChild(chip);
+    card.appendChild(makeElement("h2", "", member.name));
+    card.appendChild(makeElement("p", "member-found-email", member.email));
+    const facts = makeElement("div", "desk-ticket-facts");
+    const fact = (label, value) => {
+        const part = makeElement("div", "");
+        part.appendChild(makeElement("small", "", label));
+        part.appendChild(makeElement("b", "", value));
+        facts.appendChild(part);
+    };
+    fact("Points", member.points.toLocaleString("en-GB"));
+    fact("Worth", "Rs " + Math.floor(member.points / 100) * 50);
+    fact("Member since", new Date(member.joinedAt).toLocaleDateString("en-GB", { month: "short", year: "numeric" }));
+    card.appendChild(facts);
+    box.appendChild(card);
 }
 
 // on a phone the sidebar folds behind the menu button, and closes after a pick
