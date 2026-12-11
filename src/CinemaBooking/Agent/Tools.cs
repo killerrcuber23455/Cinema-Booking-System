@@ -69,6 +69,10 @@ namespace CinemaBooking.Agent
         private const int BUSY_PERCENT = 70;
         private const int RECENT_COUNT = 20;
         private const int SUGGEST_TRIES = 8;
+        private const string PROBLEM_ALERTS = "problem_alerts";
+        private const string SUGGEST_PRICE = "suggest_price";
+        private const int QUIET_FILM_PERCENT = 15;
+        private const decimal PRICE_CUT = 0.8m;
 
         // the shape every arm has, false means the input was bad
         private delegate bool ArmHandler(AgentInput[] inputs, AgentSession session, out string result, out string audit_note);
@@ -110,6 +114,8 @@ namespace CinemaBooking.Agent
             _arms.Add(DAILY_BRIEF, admin_only, DailyBrief);
             _arms.Add(SUGGEST_SHOWING, admin_only, SuggestShowing);
             _arms.Add(RECENT_ACTIVITY, admin_only, RecentActivity);
+            _arms.Add(PROBLEM_ALERTS, admin_only, ProblemAlerts);
+            _arms.Add(SUGGEST_PRICE, admin_only, SuggestPrice);
         }
 
         // set by prepare_booking so the person can check it and confirm
@@ -117,6 +123,154 @@ namespace CinemaBooking.Agent
 
         // set by prepare_showing so the admin can check it and confirm
         public ShowingProposal? LastShowingProposal { get; private set; }
+
+        // the last price change suggested by suggest_price, nothing is changed until the admin confirms it (card 520)
+        public PriceProposal? LastPriceProposal { get; private set; }
+
+        private bool ProblemAlerts(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            DateTime now = DateTime.Now;
+            ShowingOccupancy[] rows = _database.GetShowingOccupancy(now, now.AddDays(2));
+            int this_week = _database.GetCancelledCount(now.AddDays(-7), now);
+            int last_week = _database.GetCancelledCount(now.AddDays(-14), now.AddDays(-7));
+            audit_note = rows.Length + " showings";
+
+            // a showing in the next two days with no sold seat at all
+            result = "";
+            int listed = 0;
+            int hidden = 0;
+            for (int index = 0; index < rows.Length; index++)
+            {
+                ShowingOccupancy row = rows[index];
+                if (row.SeatsSold > 0)
+                {
+                    continue;
+                }
+                if (listed >= MAX_REPORT_ROWS)
+                {
+                    hidden++;
+                    continue;
+                }
+
+                listed++;
+                result = result + (result == "" ? "" : "\n") + "no bookings | " + row.ShowingId + " | " + TitleOf(row.FilmId) + " | screen " + row.ScreenId
+                    + " | " + row.StartsAt.ToString(START_FORMAT, CultureInfo.InvariantCulture) + " | " + row.SeatsSold + "/" + row.SeatsTotal;
+            }
+            if (hidden > 0)
+            {
+                result = result + "\nand " + hidden + " more";
+            }
+
+            // there is no cancel date, so a cancelled booking counts in the week it was made
+            if (this_week > last_week)
+            {
+                result = result + (result == "" ? "" : "\n") + "cancellations are up: " + this_week + " this week, " + last_week
+                    + " last week (counted by the day the booking was made)";
+            }
+            if (result == "")
+            {
+                result = "no problems found";
+            }
+            return true;
+        }
+
+        private bool SuggestPrice(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            audit_note = "";
+            DateTime today = DateTime.Today;
+            ShowingOccupancy[] rows = _database.GetShowingOccupancy(today.AddDays(-14), today);
+
+            // each film once, over all its showings of the last two weeks: the quietest film under 15% full
+            bool found = false;
+            int quiet_film_id = 0;
+            int quiet_percent = 100;
+            for (int index = 0; index < rows.Length; index++)
+            {
+                int film_id = rows[index].FilmId;
+                bool seen = false;
+                for (int earlier = 0; earlier < index; earlier++)
+                {
+                    if (rows[earlier].FilmId == film_id)
+                    {
+                        seen = true;
+                    }
+                }
+                if (seen)
+                {
+                    continue;
+                }
+
+                int sold = 0;
+                int total = 0;
+                for (int other = 0; other < rows.Length; other++)
+                {
+                    if (rows[other].FilmId == film_id)
+                    {
+                        sold = sold + rows[other].SeatsSold;
+                        total = total + rows[other].SeatsTotal;
+                    }
+                }
+                if (total == 0)
+                {
+                    continue;
+                }
+
+                int percent = sold * 100 / total;
+                if (percent < QUIET_FILM_PERCENT && (!found || percent < quiet_percent))
+                {
+                    found = true;
+                    quiet_percent = percent;
+                    quiet_film_id = film_id;
+                }
+            }
+
+            if (!found)
+            {
+                result = "no suggestion: no film was under " + QUIET_FILM_PERCENT + "% full in the last two weeks";
+                return true;
+            }
+            if (_showing_admin_service == null)
+            {
+                result = "this arm is not available right now";
+                return false;
+            }
+
+            // the next showing of that film that has not started
+            string title = TitleOf(quiet_film_id);
+            Showing[] all_showings = _showing_admin_service.ListShowings();
+            Showing? next_showing = null;
+            for (int index = 0; index < all_showings.Length; index++)
+            {
+                if (all_showings[index].FilmId == quiet_film_id && all_showings[index].StartsAt > DateTime.Now
+                    && (next_showing == null || all_showings[index].StartsAt < next_showing.StartsAt))
+                {
+                    next_showing = all_showings[index];
+                }
+            }
+            if (next_showing == null)
+            {
+                result = "no suggestion: " + title + " has no upcoming showing";
+                return true;
+            }
+
+            // 20% off in whole rupees, and only if that is really lower and above zero
+            decimal old_price = next_showing.Price;
+            decimal new_price = Math.Round(old_price * PRICE_CUT, 0, MidpointRounding.AwayFromZero);
+            if (new_price <= 0 || new_price >= old_price)
+            {
+                result = "no suggestion: the price of showing " + next_showing.Id + " cannot go lower";
+                return true;
+            }
+
+            LastPriceProposal = new PriceProposal(next_showing.Id, old_price, new_price);
+            result = "price proposal, not changed yet: " + title + " | showing " + next_showing.Id
+                + " | " + next_showing.StartsAt.ToString(START_FORMAT, CultureInfo.InvariantCulture)
+                + " | from Rs " + old_price.ToString("0.00", CultureInfo.InvariantCulture)
+                + " to Rs " + new_price.ToString("0.00", CultureInfo.InvariantCulture)
+                + " | " + quiet_percent + "% full over the last two weeks";
+            audit_note = "film " + quiet_film_id + ", showing " + next_showing.Id;
+            return true;
+        }
 
         private bool DailyBrief(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
         {
@@ -314,7 +468,9 @@ namespace CinemaBooking.Agent
                 new ArmInfo(PREPARE_SHOWING, "admin only: propose a new showing, nothing is saved until the admin confirms it on the admin page", new string[] { "film_id", "screen_id", "starts_at", "price" }),
             new ArmInfo(DAILY_BRIEF, "admin only: today in one look, the money taken, the sold out showings and the showings under 10% full", new string[0]),
             new ArmInfo(SUGGEST_SHOWING, "admin only: from last week occupancy, propose one more showing of the busiest film, nothing is saved until the admin confirms it on the admin page", new string[0]),
-            new ArmInfo(RECENT_ACTIVITY, "admin only: the last 20 audit log entries, time, user and action only", new string[0])
+            new ArmInfo(RECENT_ACTIVITY, "admin only: the last 20 audit log entries, time, user and action only", new string[0]),
+            new ArmInfo(PROBLEM_ALERTS, "admin only: showings in the next two days with no bookings, and whether cancellations are up on last week", new string[0]),
+            new ArmInfo(SUGGEST_PRICE, "admin only: when a film was under 15% full over the last two weeks, propose a lower price for its next showing, nothing is changed until the admin confirms it", new string[0])
             };
         }
 
@@ -561,6 +717,7 @@ namespace CinemaBooking.Agent
         {
             LastProposal = null;
             LastShowingProposal = null;
+            LastPriceProposal = null;
             KeywordEntry<ArmHandler>? arm = _arms.Find(arm_name);
 
             //the name came from the ai, so it is not copied into the log

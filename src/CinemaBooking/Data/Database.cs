@@ -361,6 +361,20 @@ namespace CinemaBooking.Data
             }
             return result;
         }
+        // how many bookings made from from_time up to (not including) to_time are cancelled (card 520).
+        // there is no cancel date, so a cancelled booking counts in the week it was made. read only, parameterised
+        public int GetCancelledCount(DateTime from_time, DateTime to_time)
+        {
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "SELECT COUNT(*) FROM bookings WHERE status = 'Cancelled' AND created_at >= @from_time AND created_at < @to_time",
+                connection))
+            {
+                command.Parameters.AddWithValue("@from_time", from_time);
+                command.Parameters.AddWithValue("@to_time", to_time);
+                return (int)command.ExecuteScalar();
+            }
+        }
         // returns every member, with tier, points, lifetime points and join date
         public Member[] GetAllMembers()
         {

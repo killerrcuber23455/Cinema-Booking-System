@@ -92,5 +92,9 @@ namespace CinemaBooking.Data
         // a database class that does not write its own version gives none
         FilmSales[] GetFilmSales(DateTime from_time, DateTime to_time) => new FilmSales[0];
 
+        // how many bookings made from from_time up to (not including) to_time are cancelled (card 520, problem alerts).
+        // a database that does not write its own version counts none
+        int GetCancelledCount(DateTime from_time, DateTime to_time) => 0;
+
     }
 }
