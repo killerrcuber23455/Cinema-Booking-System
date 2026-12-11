@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>You're booked · Île Cinema</title>
+  <link rel="stylesheet" href="/css/site.css?v=4">
+  <link rel="stylesheet" href="/css/seats.css?v=3">
+  <link rel="stylesheet" href="/css/booking.css?v=6">
+</head>
+<body>
+  <header id="top-bar" class="top-bar"></header>
+
+  <div class="seats-top">
+    <a class="back-button" href="/films.html"><span class="arrow" aria-hidden="true"></span><span>Back to What's on</span></a>
+    <ol class="steps" aria-label="Booking steps">
+      <li class="step done"><span class="step-dot" aria-hidden="true">✓</span>Seats</li>
+      <li class="step-line done" aria-hidden="true"></li>
+      <li class="step done"><span class="step-dot" aria-hidden="true">✓</span>Details</li>
+      <li class="step-line done" aria-hidden="true"></li>
+      <li class="step done" aria-current="step"><span class="step-dot" aria-hidden="true">✓</span>Confirm</li>
+    </ol>
+  </div>
+
+  <main class="ticket-page">
+    <div class="ticket-tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4L19 7"/></svg></div>
+    <h1 id="ticket-title">You're booked</h1>
+    <p class="muted ticket-lead" id="ticket-lead">Keep this reference, you need it to find or cancel the booking.</p>
+
+    <article class="ticket" id="ticket" aria-labelledby="ticket-film">
+      <div class="ticket-art" id="ticket-art" aria-hidden="true"></div>
+      <div class="ticket-main">
+        <h2 id="ticket-film"></h2>
+        <div class="ticket-where" id="ticket-where"></div>
+        <dl class="ticket-facts">
+          <div><dt>When</dt><dd id="ticket-when"></dd></div>
+          <div><dt>Seats</dt><dd id="ticket-seats"></dd></div>
+          <div><dt>Total</dt><dd id="ticket-total"></dd></div>
+          <div id="ticket-points-box"><dt>Points earned</dt><dd class="points" id="ticket-points"></dd></div>
+        </dl>
+      </div>
+      <div class="ticket-stub">
+        <div class="stub-label">Booking reference</div>
+        <div class="stub-reference" id="ticket-reference"></div>
+        <div class="stub-label">Show this at the door</div>
+      </div>
+    </article>
+
+    <div class="ticket-actions">
+      <a class="button" href="/films.html">Book another film</a>
+      <a class="button quiet" id="ticket-manage" href="/bookings.html">Find or cancel this booking</a>
+    </div>
+  </main>
+
+  <script src="/js/site.js?v=5"></script>
+  <script src="/js/ticket.js?v=2"></script>
+</body>
+</html>

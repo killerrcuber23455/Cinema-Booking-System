@@ -1,5 +1,5 @@
-// week 8 timing tests: merge sort, bubble sort, linear search, binary search and hash lookup (owner: irwin)
-// card 425. each test makes n random films with a fixed seed, runs the work 5 times and prints the average.
+// week 8 timing tests: merge sort, quick sort, bubble sort, linear search, binary search and hash lookup (owner: irwin)
+// cards 425 and 492. each test makes n random films with a fixed seed, runs the work 5 times and prints the average.
 // the times show in Test Explorer under "Standard Output" and are copied into docs/testing/timing-results.md.
 
 using System.Diagnostics;
@@ -129,6 +129,92 @@ public class SortPerformanceTests
         return sorted;
     }
 
+    // quick sort by title, only used here to compare with merge sort (week 8, card 492), like the bubble sort.
+    // the pseudocode and the complexity note are in docs/design/quick-sort.md
+    // average O(n log n), worst O(n squared); it sorts one copy in place, so it makes no other arrays
+    private static Film[] QuickSort(Film[] films)
+    {
+        Film[] sorted = CopyFilms(films);
+        QuickSortPart(sorted, 0, sorted.Length - 1);
+        return sorted;
+    }
+
+    // sorts the films from position low to position high (both included)
+    private static void QuickSortPart(Film[] films, int low, int high)
+    {
+        // a part with 0 or 1 films is already sorted
+        if (low >= high)
+        {
+            return;
+        }
+
+        int pivot_position = Partition(films, low, high);
+        QuickSortPart(films, low, pivot_position - 1);
+        QuickSortPart(films, pivot_position + 1, high);
+    }
+
+    // puts the titles smaller than the pivot on its left and the others on its right,
+    // and gives back where the pivot ends up
+    private static int Partition(Film[] films, int low, int high)
+    {
+        // the middle film is the pivot (not the last one, so sorted films do not give the O(n squared) case).
+        // it waits at the end while the other films are checked
+        int middle = (low + high) / 2;
+        Swap(films, middle, high);
+        string pivot_title = films[high].Title;
+
+        // the next place for a title that is smaller than the pivot.
+        // only smaller titles move left, so if every title were the same each part would shrink by one
+        // and the calls would go n deep; that cannot happen with the random 8-letter titles in these tests
+        int next_small = low;
+
+        for (int index = low; index < high; index++)
+        {
+            if (string.Compare(films[index].Title, pivot_title, StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                Swap(films, index, next_small);
+                next_small++;
+            }
+        }
+
+        // the pivot goes between the smaller and the bigger titles
+        Swap(films, next_small, high);
+        return next_small;
+    }
+
+    // swaps two films in the array
+    private static void Swap(Film[] films, int first, int second)
+    {
+        Film swap = films[first];
+        films[first] = films[second];
+        films[second] = swap;
+    }
+
+    // memory still in use, in bytes. true makes .NET collect all garbage before it reads, as the card asks
+    private static long MemoryInUse()
+    {
+        return GC.GetTotalMemory(true);
+    }
+
+    // runs the sort once to warm up, then once more and prints two numbers:
+    // kept = memory still used after the sort (the sorted array it gives back),
+    // made = all memory the sort asked for while it ran, even the arrays that were thrown away after
+    private static Film[] MeasureSortMemory(string sort_name, int how_many, Func<Film[]> sort)
+    {
+        sort();
+
+        long in_use_before = MemoryInUse();
+        long made_before = GC.GetAllocatedBytesForCurrentThread();
+
+        Film[] sorted = sort();
+
+        long made_bytes = GC.GetAllocatedBytesForCurrentThread() - made_before;
+        long kept_bytes = MemoryInUse() - in_use_before;
+
+        Console.WriteLine(sort_name + " memory, n = " + how_many + ": kept " + kept_bytes + " bytes, made " + made_bytes + " bytes");
+        return sorted;
+    }
+
     // ---------- sorting ----------
 
     // TIME-01 to 03: merge sort by title at 1,000, 10,000 and 100,000 films
@@ -165,6 +251,24 @@ public class SortPerformanceTests
 
         Assert.AreEqual(how_many, sorted.Length);
         Assert.IsTrue(IsSortedByTitle(sorted), "bubble sort did not sort the titles");
+    }
+
+    // TIME-15 to 17: quick sort by title (test-only helper) at 1,000, 10,000 and 100,000 films
+    [TestMethod]
+    [DataRow(1000)]
+    [DataRow(10000)]
+    [DataRow(100000)]
+    public void QuickSort_RandomFilms_SortedAndTimed(int how_many)
+    {
+        Film[] films = MakeRandomFilms(how_many);
+        Film[] sorted = new Film[0];
+
+        // QuickSort sorts a copy, so the original films stay unsorted for every run
+        double milliseconds = AverageMilliseconds(() => sorted = QuickSort(films));
+        PrintTime("quick sort", how_many, milliseconds);
+
+        Assert.AreEqual(how_many, sorted.Length);
+        Assert.IsTrue(IsSortedByTitle(sorted), "quick sort did not sort the titles");
     }
 
     // ---------- searching ----------
@@ -267,5 +371,43 @@ public class SortPerformanceTests
         PrintTime("hash lookup x" + SEARCHES, how_many, milliseconds);
 
         Assert.AreEqual(SEARCHES, found_count);
+    }
+
+    // ---------- memory ----------
+
+    // TIME-18 to 20: memory of the films and of merge sort, quick sort and bubble sort at 1,000, 10,000 and 100,000 films
+    [TestMethod]
+    [DataRow(1000)]
+    [DataRow(10000)]
+    [DataRow(100000)]
+    public void Memory_ThreeSorts_Measured(int how_many)
+    {
+        // arrange: how much memory the films themselves take
+        long in_use_before = MemoryInUse();
+        Film[] films = MakeRandomFilms(how_many);
+        long films_bytes = MemoryInUse() - in_use_before;
+        Console.WriteLine("films, n = " + how_many + ": " + films_bytes + " bytes");
+
+        // act: the same measure for each sort
+        Film[] merge_sorted = MeasureSortMemory("merge sort", how_many, () => SortHelper.MergeSort(films, "title"));
+        Film[] quick_sorted = MeasureSortMemory("quick sort", how_many, () => QuickSort(films));
+
+        // bubble sort at 100,000 would take too long, the same as in its timing test
+        Film[] bubble_sorted = new Film[0];
+        if (how_many <= 10000)
+        {
+            bubble_sorted = MeasureSortMemory("bubble sort", how_many, () => BubbleSort(films));
+        }
+
+        // assert: the answers are right (the memory numbers are only printed, they never fail the test)
+        Assert.AreEqual(how_many, merge_sorted.Length);
+        Assert.IsTrue(IsSortedByTitle(merge_sorted), "merge sort did not sort the titles");
+        Assert.AreEqual(how_many, quick_sorted.Length);
+        Assert.IsTrue(IsSortedByTitle(quick_sorted), "quick sort did not sort the titles");
+        if (how_many <= 10000)
+        {
+            Assert.AreEqual(how_many, bubble_sorted.Length);
+            Assert.IsTrue(IsSortedByTitle(bubble_sorted), "bubble sort did not sort the titles");
+        }
     }
 }
