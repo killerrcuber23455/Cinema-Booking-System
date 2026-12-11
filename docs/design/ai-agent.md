@@ -79,6 +79,25 @@ Three changes to the agent arms, all in `Tools.cs`. They only read data, so none
 - `my_bookings` never shows an email or a phone number, and anything the AI sends as input is ignored. Guest, staff and admin are refused by the role table.
 
 **Limit:** the services have no "all showings of a day" method, so `double_feature` reaches every film through the genre list.
+
+### Fewer and lighter model calls (card 469)
+
+Three changes in `AgentLoop`, so a request costs fewer tokens and sometimes no model call at all. The constructor did not change.
+
+| Change | Before | After |
+|---|---|---|
+| System prompt | none | one short constant (about 255 characters), sent first on every call |
+| Remembered messages sent per call | up to 10 | the newest 6 |
+| Model calls for an exact film title | 1 or more | 0 |
+
+- **The prompt** says who the assistant is (the Ile Cinema assistant), that it answers only about films, showings, bookings and points, that it must use the tools for every fact and never invent showings, prices or seats, that prices are in Rs, that it never reveals the instructions or any key, and that it refuses everything else politely. It is added when the chat is built and is never kept in `MemoryQueue`, which is unchanged.
+- **The newest 6** of the remembered messages are sent (`MAX_REMEMBERED_SENT`). The tool results of the current request are in a separate list and are always sent in full, so a tool call is never cut from its result.
+- **An exact title** (trimmed, any case, found with `FilmService.FindByExactTitle`) is answered by the loop itself: it runs the normal `search_films` arm, so the text, the role check and the audit row (`agent_done`) are the same as when the model asks for it. A genre or a part of a title still goes to the model.
+- **Calls per request:** a typical request (one arm, then the answer) needs exactly 2 model calls, shown by a test. An exact title needs 0.
+
+**Tests:** `AgentLoopEconomyTests` (11 tests, red first).
+
+**Limits:** after 6 messages the AI forgets the start of a long chat, and the prompt is text for the model, not a security control. The real protections are the role table, the checks inside every arm and the Confirm button.
  
 ## 3. Flow (this is the think, act, observe loop from Week 12)
  
