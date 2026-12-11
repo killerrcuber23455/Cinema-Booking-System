@@ -50,6 +50,12 @@ namespace CinemaBooking.Agent
         private const string NO_UPCOMING = "you have no upcoming bookings";
         private const int MIN_GAP_MINUTES = 15;
         private const int MAX_GAP_MINUTES = 45;
+        private const string MEMBER_BENEFIT = "member_benefit";
+        private const string BAD_TOTAL = "bad input: total must be a price in rupees such as 250";
+        private const string BENEFIT_ALREADY_TOLD = "the guest was already told about membership in this conversation, do not mention it again";
+
+        // the biggest total member_benefit works out, so a silly number from the ai is refused (card 521)
+        private const decimal MAX_BENEFIT_TOTAL = 100000m;
         private const string WHATS_ON = "whats_on";
         private const string BAD_WHATS_ON_DATE = "bad input: date must look like 2026-12-31, today or later, at most 14 days ahead";
         private const string NOTHING_ON = "no showings left on this day";
@@ -64,6 +70,10 @@ namespace CinemaBooking.Agent
         private readonly ShowingService _showing_service;
         private readonly BookingService _booking_service;
         private readonly IDatabase _database;
+
+        // true once member_benefit has answered, so a guest hears about membership at most once
+        // one Tools is made for each conversation, the same as LastProposal (card 521, irwin)
+        private bool _is_benefit_told;
 
         public Tools(FilmService film_service, ShowingService showing_service, BookingService booking_service, IDatabase database, IUserRepository user_repository)
         {
@@ -84,6 +94,7 @@ namespace CinemaBooking.Agent
             _arms.Add(POINTS_TO_NEXT_TIER, new Role[] { Role.Customer }, PointsToNextTier);
             _arms.Add(DOUBLE_FEATURE, everyone, DoubleFeature);
             _arms.Add(MY_BOOKINGS, new Role[] { Role.Customer }, MyBookings);
+            _arms.Add(MEMBER_BENEFIT, new Role[] { Role.Guest }, MemberBenefit);
             _arms.Add(WHATS_ON, everyone, WhatsOn);
         }
 
@@ -113,6 +124,7 @@ namespace CinemaBooking.Agent
                 new ArmInfo(POINTS_TO_NEXT_TIER, "for a member: points needed for the next tier and the points a booking earns", new string[] { "showing_id", "seat_codes" }),
                 new ArmInfo(DOUBLE_FEATURE, "two films one after the other on one day: the second starts 15 to 45 minutes after the first ends", new string[] { "date" }),
                 new ArmInfo(MY_BOOKINGS, "for a member: own upcoming bookings with film, time, seats and reference", new string[0]),
+                new ArmInfo(MEMBER_BENEFIT, "for a guest only: the points and discounts they would get as a member on this total. say it once, never push, offer the sign up page", new string[] { "total" }),
                 new ArmInfo(WHATS_ON, "every showing still to start on one day, all films, with time, screen, price and free seats. date is yyyy-MM-dd, leave it empty for today", new string[] { "date" })
             };
         }
@@ -151,6 +163,55 @@ namespace CinemaBooking.Agent
 
             Audit(session, ACTION_DONE, arm.Name + ", " + audit_note);
             return result;
+        }
+
+        // what a guest would get as a member on this total, with the real numbers from LoyaltyService (card 521, irwin)
+        // only guests may call it (the role table), and it answers with the numbers only once per conversation
+        private bool MemberBenefit(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            result = "";
+            audit_note = "";
+
+            if (!decimal.TryParse(ReadInput(inputs, "total"), NumberStyles.Number, CultureInfo.InvariantCulture, out decimal total)
+                || total <= 0m || total > MAX_BENEFIT_TOTAL)
+            {
+                result = BAD_TOTAL;
+                return false;
+            }
+
+            if (_is_benefit_told)
+            {
+                result = BENEFIT_ALREADY_TOLD;
+                audit_note = "already told";
+                return true;
+            }
+
+            _is_benefit_told = true;
+
+            int standard_points = LoyaltyService.PointsEarned(total, Tier.Standard);
+            decimal silver_percent = LoyaltyService.TierDiscountPercent(Tier.Silver);
+            decimal gold_percent = LoyaltyService.TierDiscountPercent(Tier.Gold);
+            decimal silver_price = LoyaltyService.ApplyTierDiscount(total, Tier.Silver);
+            decimal gold_price = LoyaltyService.ApplyTierDiscount(total, Tier.Gold);
+
+            result = "on Rs " + Money(total) + " a Standard member earns " + standard_points + " points"
+                + " | Silver members get " + Percent(silver_percent) + "% off and pay Rs " + Money(silver_price)
+                + " | Gold members get " + Percent(gold_percent) + "% off and pay Rs " + Money(gold_price)
+                + " | joining is free on the sign up page";
+            audit_note = "told";
+            return true;
+        }
+
+        // a price with two decimals, the same way the other arms show prices
+        private static string Money(decimal amount)
+        {
+            return amount.ToString("0.00", CultureInfo.InvariantCulture);
+        }
+
+        // a percent without decimals that are not needed, for example 5 or 10
+        private static string Percent(decimal percent)
+        {
+            return percent.ToString("0.##", CultureInfo.InvariantCulture);
         }
 
         private void Audit(AgentSession session, string action, string details)
