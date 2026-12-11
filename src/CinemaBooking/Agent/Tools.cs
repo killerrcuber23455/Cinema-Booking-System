@@ -965,7 +965,86 @@ namespace CinemaBooking.Agent
 
         private string CheaperOrQuieter(AgentSession session, int showing_id, int seat_count)
         {
-            return "";
+            if (session.Role != Role.Customer)
+            {
+                return "";
+            }
+
+            Showing? chosen = _showing_service.FindShowing(showing_id);
+            if (chosen == null)
+            {
+                return "";
+            }
+
+            // the other showings of the same film on the same day with enough free seats, cheaper or less than half full
+            Showing[] same_film = _showing_service.GetShowingsForFilm(chosen.FilmId);
+            Showing[] found = new Showing[same_film.Length];
+            int found_count = 0;
+            for (int index = 0; index < same_film.Length; index++)
+            {
+                Showing other = same_film[index];
+                if (other.Id == showing_id || other.StartsAt.Date != chosen.StartsAt.Date)
+                {
+                    continue;
+                }
+
+                string[]? free_seats = _showing_service.GetFreeSeats(other.Id);
+                if (free_seats == null || free_seats.Length < seat_count)
+                {
+                    continue;
+                }
+
+                if (other.Price < chosen.Price || IsQuiet(other))
+                {
+                    found[found_count] = other;
+                    found_count++;
+                }
+            }
+
+            // the earliest first, by insertion
+            for (int index = 1; index < found_count; index++)
+            {
+                Showing current = found[index];
+                int position = index - 1;
+                while (position >= 0 && found[position].StartsAt > current.StartsAt)
+                {
+                    found[position + 1] = found[position];
+                    position--;
+                }
+                found[position + 1] = current;
+            }
+
+            string hints = "";
+            for (int index = 0; index < found_count && index < MAX_HINTS; index++)
+            {
+                Showing other = found[index];
+                bool cheaper = other.Price < chosen.Price;
+                bool quiet = IsQuiet(other);
+                string what = "";
+                if (cheaper)
+                {
+                    what = "Rs " + (chosen.Price - other.Price).ToString("0.##", CultureInfo.InvariantCulture) + " cheaper";
+                }
+                if (cheaper && quiet)
+                {
+                    what = what + " and quieter";
+                }
+                else if (quiet)
+                {
+                    what = "quieter";
+                }
+
+                hints = hints + "\nalso that day: the " + other.StartsAt.ToString("HH:mm", CultureInfo.InvariantCulture)
+                    + " is " + what + " (showing " + other.Id + ")";
+            }
+            return hints;
+        }
+
+        // less than half of the seats of the showing are taken
+        private static bool IsQuiet(Showing showing)
+        {
+            int total = showing.SeatGrid.Rows * showing.SeatGrid.SeatsPerRow;
+            return showing.SeatGrid.ListTakenSeats().Length * 2 < total;
         }
 
         // read only: it looks a booking up and never changes one
