@@ -143,7 +143,7 @@ namespace CinemaBooking.Agent
 
                 if (status_number < 200 || status_number > 299)
                 {
-                    return AiReply.Fail("the AI service returned an error (status " + status_number + ")");
+                    return AiReply.Fail("the AI service returned an error (status " + status_number + ")", AiFailureKind.Other, ReadErrorDetail(body));
                 }
 
                 return ReadReplyText(body);
@@ -258,6 +258,36 @@ namespace CinemaBooking.Agent
             }
 
             return tools;
+        }
+
+        // the error.message of a refused call, cut short, so the audit says why, the key is never in it (card 522)
+        private static string ReadErrorDetail(string body)
+        {
+            const int MAX_DETAIL_LETTERS = 200;
+            if (string.IsNullOrWhiteSpace(body))
+            {
+                return "";
+            }
+
+            try
+            {
+                using (JsonDocument document = JsonDocument.Parse(body))
+                {
+                    JsonElement root = document.RootElement;
+                    if (root.ValueKind == JsonValueKind.Object
+                        && root.TryGetProperty("error", out JsonElement error)
+                        && error.ValueKind == JsonValueKind.Object)
+                    {
+                        string detail = ReadString(error, "message");
+                        return detail.Length > MAX_DETAIL_LETTERS ? detail.Substring(0, MAX_DETAIL_LETTERS) : detail;
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                return "";
+            }
+            return "";
         }
 
         // pulls choices[0].message.content out of the reply, or says the answer could not be read

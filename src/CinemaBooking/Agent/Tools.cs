@@ -50,6 +50,9 @@ namespace CinemaBooking.Agent
         private const string NO_UPCOMING = "you have no upcoming bookings";
         private const int MIN_GAP_MINUTES = 15;
         private const int MAX_GAP_MINUTES = 45;
+        private const string WHATS_ON = "whats_on";
+        private const string BAD_WHATS_ON_DATE = "bad input: date must look like 2026-12-31, today or later, at most 14 days ahead";
+        private const string NOTHING_ON = "no showings left on this day";
 
         // the shape every arm has, false means the input was bad
         private delegate bool ArmHandler(AgentInput[] inputs, AgentSession session, out string result, out string audit_note);
@@ -81,6 +84,7 @@ namespace CinemaBooking.Agent
             _arms.Add(POINTS_TO_NEXT_TIER, new Role[] { Role.Customer }, PointsToNextTier);
             _arms.Add(DOUBLE_FEATURE, everyone, DoubleFeature);
             _arms.Add(MY_BOOKINGS, new Role[] { Role.Customer }, MyBookings);
+            _arms.Add(WHATS_ON, everyone, WhatsOn);
         }
 
         // set by prepare_booking so the person can check it and confirm
@@ -108,7 +112,8 @@ namespace CinemaBooking.Agent
                 new ArmInfo(NEXT_BEST_SHOWING, "when a showing is full, find the nearest other showing of the same film or genre that has seats together", new string[] { "showing_id", "seat_count" }),
                 new ArmInfo(POINTS_TO_NEXT_TIER, "for a member: points needed for the next tier and the points a booking earns", new string[] { "showing_id", "seat_codes" }),
                 new ArmInfo(DOUBLE_FEATURE, "two films one after the other on one day: the second starts 15 to 45 minutes after the first ends", new string[] { "date" }),
-                new ArmInfo(MY_BOOKINGS, "for a member: own upcoming bookings with film, time, seats and reference", new string[0])
+                new ArmInfo(MY_BOOKINGS, "for a member: own upcoming bookings with film, time, seats and reference", new string[0]),
+                new ArmInfo(WHATS_ON, "every showing still to start on one day, all films, with time, screen, price and free seats. date is yyyy-MM-dd, leave it empty for today", new string[] { "date" })
             };
         }
 
@@ -894,6 +899,62 @@ namespace CinemaBooking.Agent
             }
 
             return found;
+        }
+
+        // whats_on (card 522): one call answers what is on tonight, what today looks like and which showings are quiet
+        private bool WhatsOn(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            audit_note = "";
+            string date_text = ReadInput(inputs, "date");
+            DateTime day = DateTime.Today;
+
+            if (date_text != "" && (!TryReadDay(date_text, out day) || day < DateTime.Today || (day - DateTime.Today).TotalDays > MAX_RANGE_DAYS))
+            {
+                result = BAD_WHATS_ON_DATE;
+                return false;
+            }
+
+            Showing[] showings = ShowingsOnDay(day);
+
+            // insertion sort by start time, the list of one day is short
+            for (int index = 1; index < showings.Length; index++)
+            {
+                Showing current = showings[index];
+                int place = index - 1;
+                while (place >= 0 && showings[place].StartsAt > current.StartsAt)
+                {
+                    showings[place + 1] = showings[place];
+                    place--;
+                }
+                showings[place + 1] = current;
+            }
+
+            audit_note = showings.Length + " showings on " + day.ToString(DAY_FORMAT, CultureInfo.InvariantCulture);
+            if (showings.Length == 0)
+            {
+                result = NOTHING_ON;
+                return true;
+            }
+
+            result = day.ToString("dddd " + DAY_FORMAT, CultureInfo.InvariantCulture);
+            int shown = showings.Length > MAX_SHOWINGS_SHOWN ? MAX_SHOWINGS_SHOWN : showings.Length;
+
+            for (int index = 0; index < shown; index++)
+            {
+                Showing showing = showings[index];
+                int total_seats = showing.SeatGrid.Rows * showing.SeatGrid.SeatsPerRow;
+                int free_seats = total_seats - showing.SeatGrid.ListTakenSeats().Length;
+                result += "\n" + showing.Id + " | " + TitleOf(showing.FilmId) + " | "
+                    + showing.StartsAt.ToString("HH:mm", CultureInfo.InvariantCulture) + " | screen " + showing.ScreenId
+                    + " | Rs " + showing.Price.ToString("0.00", CultureInfo.InvariantCulture)
+                    + " | " + free_seats + " of " + total_seats + " seats free";
+            }
+
+            if (showings.Length > MAX_SHOWINGS_SHOWN)
+            {
+                result += "\nand " + (showings.Length - MAX_SHOWINGS_SHOWN) + " more";
+            }
+            return true;
         }
 
         private static bool IsUpcomingOn(Showing showing, DateTime day, DateTime now)

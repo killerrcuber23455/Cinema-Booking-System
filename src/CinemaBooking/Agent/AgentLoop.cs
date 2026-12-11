@@ -1,5 +1,6 @@
 ﻿// the agent loop: asks the ai, runs the arm it wants, stops at the limits (owner: shankar)
 using System;
+using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -114,7 +115,10 @@ namespace CinemaBooking.Agent
 
                         try
                         {
-                            reply = await _ai_client.AskAsync(BuildChat(work_list, work_count), _tools.ListArms(), call_source.Token);
+                            // the last step sends no arms, so the model has to answer from what it found (card 522)
+                            bool last_step = steps == MAX_STEPS - 1;
+                            ArmInfo[] arms = last_step ? new ArmInfo[0] : _tools.ListArms();
+                            reply = await _ai_client.AskAsync(BuildChat(work_list, work_count, last_step), arms, call_source.Token);
                         }
                         catch (OperationCanceledException)
                         {
@@ -142,7 +146,8 @@ namespace CinemaBooking.Agent
                             return Stop(session, ACTION_API_FAILED, "one call took too long", CALL_MESSAGE);
                         }
 
-                        return Stop(session, ACTION_API_FAILED, "the AI call failed", reply.ErrorMessage);
+                        string failed_details = reply.Detail == "" ? "the AI call failed" : "the AI call failed: " + reply.Detail;
+                        return Stop(session, ACTION_API_FAILED, failed_details, reply.ErrorMessage);
                     }
 
                     if (!reply.IsArmCall)
@@ -172,26 +177,40 @@ namespace CinemaBooking.Agent
         }
 
         // what the ai sees: the short prompt, the newest remembered messages, then the tool results of this request
-        private AgentMessage[] BuildChat(AgentMessage[] work_list, int work_count)
+        private AgentMessage[] BuildChat(AgentMessage[] work_list, int work_count, bool last_step)
         {
             AgentMessage[] remembered = _memory.ListAll();
             int first_remembered = remembered.Length > MAX_REMEMBERED_SENT ? remembered.Length - MAX_REMEMBERED_SENT : 0;
             int sent_count = remembered.Length - first_remembered;
-            AgentMessage[] chat = new AgentMessage[1 + sent_count + work_count];
+            AgentMessage[] chat = new AgentMessage[2 + sent_count + work_count];
 
             chat[0] = new AgentMessage(SYSTEM_ROLE, SYSTEM_PROMPT);
+            chat[1] = new AgentMessage(SYSTEM_ROLE, ContextLine(last_step));
 
             for (int index = 0; index < sent_count; index++)
             {
-                chat[1 + index] = remembered[first_remembered + index];
+                chat[2 + index] = remembered[first_remembered + index];
             }
 
             for (int index = 0; index < work_count; index++)
             {
-                chat[1 + sent_count + index] = work_list[index];
+                chat[2 + sent_count + index] = work_list[index];
             }
 
             return chat;
+        }
+
+        // the second short system line (card 522): today's date so "tonight" and "this week" make sense,
+        // how to answer, and on the last step that no more arms can be used
+        private static string ContextLine(bool last_step)
+        {
+            string line = "Today is " + DateTime.Now.ToString("dddd yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+                + ". Answer in a few short plain lines and ask at most one question. For what is on a day use whats_on.";
+            if (last_step)
+            {
+                line += " No more tools: answer now from the results you have.";
+            }
+            return line;
         }
 
         // the inputs of a call as a json text, the form the api keeps them in
