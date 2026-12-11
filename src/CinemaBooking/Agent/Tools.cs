@@ -56,6 +56,12 @@ namespace CinemaBooking.Agent
         private const string PREPARE_SHOWING = "prepare_showing";
         private const string BAD_REPORT_RANGE = "bad input: from and to must be dates like 2026-12-31, from not after to, at most 31 days apart";
         private const int MAX_REPORT_DAYS = 31;
+        private const int MAX_REPORT_ROWS = 20;
+        private const string BAD_TIER = "bad input: tier must be Standard, Silver or Gold";
+        private const string BAD_SCREEN_ID = "bad input: screen_id must be a number above 0";
+        private const string BAD_START = "bad input: starts_at must look like 2026-12-31 20:00 and be in the future";
+        private const string BAD_PRICE = "bad input: price must be a number above 0";
+        private const string START_FORMAT = "yyyy-MM-dd HH:mm";
 
         // the shape every arm has, false means the input was bad
         private delegate bool ArmHandler(AgentInput[] inputs, AgentSession session, out string result, out string audit_note);
@@ -135,22 +141,240 @@ namespace CinemaBooking.Agent
         // card 509: the admin only arms, filled in one by one after their red tests
         private bool ReportOccupancy(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
         {
-            throw new NotImplementedException();
+            audit_note = "";
+            if (!TryReadReportRange(inputs, out DateTime from_time, out DateTime to_time))
+            {
+                result = BAD_REPORT_RANGE;
+                return false;
+            }
+
+            ShowingOccupancy[] rows = _database.GetShowingOccupancy(from_time, to_time);
+            SortOccupancy(rows);
+            audit_note = rows.Length + " showings";
+            if (rows.Length == 0)
+            {
+                result = "no showings found";
+                return true;
+            }
+
+            result = "";
+            for (int index = 0; index < rows.Length && index < MAX_REPORT_ROWS; index++)
+            {
+                ShowingOccupancy row = rows[index];
+                result = result + (result == "" ? "" : "\n") + row.ShowingId + " | " + TitleOf(row.FilmId) + " | screen " + row.ScreenId
+                    + " | " + row.StartsAt.ToString(START_FORMAT, CultureInfo.InvariantCulture)
+                    + " | " + row.SeatsSold + "/" + row.SeatsTotal + " (" + PercentSold(row) + "%)";
+            }
+
+            if (rows.Length > MAX_REPORT_ROWS)
+            {
+                result = result + "\nand " + (rows.Length - MAX_REPORT_ROWS) + " more";
+            }
+            return true;
+        }
+
+        // the from and to days of a report as whole days: from the start of from up to the start of the day after to.
+        // false if a day is bad, from is after to, or they are more than 31 days apart (card 509)
+        private static bool TryReadReportRange(AgentInput[] inputs, out DateTime from_time, out DateTime to_time)
+        {
+            to_time = DateTime.MinValue;
+            if (!TryReadDay(ReadInput(inputs, "from"), out from_time) || !TryReadDay(ReadInput(inputs, "to"), out DateTime to_day)
+                || to_day < from_time || (to_day - from_time).TotalDays > MAX_REPORT_DAYS)
+            {
+                return false;
+            }
+
+            to_time = to_day.AddDays(1);
+            return true;
+        }
+
+        private static int PercentSold(ShowingOccupancy row)
+        {
+            return row.SeatsTotal > 0 ? row.SeatsSold * 100 / row.SeatsTotal : 0;
+        }
+
+        // true when first goes after second: fuller, or as full and later
+        private static bool OccupancyComesAfter(ShowingOccupancy first, ShowingOccupancy second)
+        {
+            if (PercentSold(first) != PercentSold(second))
+            {
+                return PercentSold(first) > PercentSold(second);
+            }
+            return first.StartsAt > second.StartsAt;
+        }
+
+        // emptiest first, by insertion: a report is a few dozen rows
+        private static void SortOccupancy(ShowingOccupancy[] rows)
+        {
+            for (int index = 1; index < rows.Length; index++)
+            {
+                ShowingOccupancy current = rows[index];
+                int position = index - 1;
+                while (position >= 0 && OccupancyComesAfter(rows[position], current))
+                {
+                    rows[position + 1] = rows[position];
+                    position--;
+                }
+                rows[position + 1] = current;
+            }
         }
 
         private bool ReportSales(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
         {
-            throw new NotImplementedException();
+            audit_note = "";
+            if (!TryReadReportRange(inputs, out DateTime from_time, out DateTime to_time))
+            {
+                result = BAD_REPORT_RANGE;
+                return false;
+            }
+
+            FilmSales[] rows = _database.GetFilmSales(from_time, to_time);
+            audit_note = rows.Length + " films";
+            if (rows.Length == 0)
+            {
+                result = "no sales found";
+                return true;
+            }
+
+            // the best film first, by insertion
+            for (int index = 1; index < rows.Length; index++)
+            {
+                FilmSales current = rows[index];
+                int position = index - 1;
+                while (position >= 0 && rows[position].MoneyTaken < current.MoneyTaken)
+                {
+                    rows[position + 1] = rows[position];
+                    position--;
+                }
+                rows[position + 1] = current;
+            }
+
+            result = "";
+            int total_seats = 0;
+            decimal total_money = 0;
+            for (int index = 0; index < rows.Length; index++)
+            {
+                total_seats = total_seats + rows[index].SeatsSold;
+                total_money = total_money + rows[index].MoneyTaken;
+                if (index < MAX_REPORT_ROWS)
+                {
+                    result = result + (result == "" ? "" : "\n") + TitleOf(rows[index].FilmId) + " | " + rows[index].SeatsSold
+                        + " seats | Rs " + rows[index].MoneyTaken.ToString("0.00", CultureInfo.InvariantCulture);
+                }
+            }
+
+            if (rows.Length > MAX_REPORT_ROWS)
+            {
+                result = result + "\nand " + (rows.Length - MAX_REPORT_ROWS) + " more";
+            }
+            result = result + "\ntotal | " + total_seats + " seats | Rs " + total_money.ToString("0.00", CultureInfo.InvariantCulture);
+            return true;
         }
 
         private bool FindMembers(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
         {
-            throw new NotImplementedException();
+            audit_note = "";
+            string tier_text = ReadInput(inputs, "tier").Trim();
+            string name_part = ReadInput(inputs, "name").Trim();
+            Tier wanted_tier = Tier.Standard;
+            bool has_tier = tier_text != "";
+
+            if (has_tier && (!Enum.TryParse(tier_text, true, out wanted_tier) || !Enum.IsDefined(wanted_tier)))
+            {
+                result = BAD_TIER;
+                return false;
+            }
+
+            // only id, name, tier and points: never email, phone or anything secret
+            Member[] members = _database.GetAllMembers();
+            int found_count = 0;
+            result = "";
+            for (int index = 0; index < members.Length; index++)
+            {
+                Member member = members[index];
+                if (has_tier && member.Tier != wanted_tier)
+                {
+                    continue;
+                }
+                if (name_part != "" && member.Name.IndexOf(name_part, StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    continue;
+                }
+
+                found_count++;
+                if (found_count <= MAX_REPORT_ROWS)
+                {
+                    result = result + (result == "" ? "" : "\n") + member.Id + " | " + member.Name + " | " + member.Tier + " | " + member.Points + " points";
+                }
+            }
+
+            audit_note = found_count + " members";
+            if (found_count == 0)
+            {
+                result = "no members found";
+            }
+            else if (found_count > MAX_REPORT_ROWS)
+            {
+                result = result + "\nand " + (found_count - MAX_REPORT_ROWS) + " more";
+            }
+            return true;
         }
 
         private bool PrepareShowing(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
         {
-            throw new NotImplementedException();
+            audit_note = "";
+            result = "";
+            if (!int.TryParse(ReadInput(inputs, "film_id"), NumberStyles.None, CultureInfo.InvariantCulture, out int film_id))
+            {
+                result = BAD_FILM_ID;
+                return false;
+            }
+            if (!int.TryParse(ReadInput(inputs, "screen_id"), NumberStyles.None, CultureInfo.InvariantCulture, out int screen_id) || screen_id <= 0)
+            {
+                result = BAD_SCREEN_ID;
+                return false;
+            }
+            if (!DateTime.TryParseExact(ReadInput(inputs, "starts_at"), START_FORMAT, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime starts_at)
+                || starts_at <= DateTime.Now)
+            {
+                result = BAD_START;
+                return false;
+            }
+            if (!decimal.TryParse(ReadInput(inputs, "price"), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal price) || price <= 0)
+            {
+                result = BAD_PRICE;
+                return false;
+            }
+
+            Film? film = _film_service.FindById(film_id);
+            if (film == null)
+            {
+                result = "bad input: film " + film_id + " does not exist";
+                return false;
+            }
+            if (_showing_admin_service == null)
+            {
+                result = "this arm is not available right now";
+                return false;
+            }
+
+            // the same clash rule as the admin page: one screen cannot start two showings at the same time
+            Showing[] all_showings = _showing_admin_service.ListShowings();
+            for (int index = 0; index < all_showings.Length; index++)
+            {
+                if (all_showings[index].ScreenId == screen_id && all_showings[index].StartsAt == starts_at)
+                {
+                    result = "cannot propose: screen " + screen_id + " already has a showing at " + starts_at.ToString(START_FORMAT, CultureInfo.InvariantCulture);
+                    audit_note = "clash";
+                    return true;
+                }
+            }
+
+            LastShowingProposal = new ShowingProposal(film_id, screen_id, starts_at, price);
+            result = "proposal: " + film.Title + " on screen " + screen_id + " at " + starts_at.ToString(START_FORMAT, CultureInfo.InvariantCulture)
+                + " for Rs " + price.ToString("0.00", CultureInfo.InvariantCulture) + ", nothing is saved until the admin confirms it on the admin page";
+            audit_note = "film " + film_id + ", screen " + screen_id;
+            return true;
         }
 
         public string Run(string arm_name, AgentInput[] inputs, AgentSession session)
