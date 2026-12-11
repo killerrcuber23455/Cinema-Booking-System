@@ -22,11 +22,11 @@ namespace CinemaBooking
 
             // the login needs the database, so read appsettings.json first
             AuthService auth_service;
-            Database database;
+            IDatabase database;
             try
             {
                 AppConfig config = new AppConfig();
-                database = new Database(config);
+                database = DatabaseFactory.Create(config.GetDataAccess(), config.GetConnectionString());
                 UserRepository users = new UserRepository(config);
                 MemberService member_service = new MemberService(database);
                 auth_service = new AuthService(users, member_service);
