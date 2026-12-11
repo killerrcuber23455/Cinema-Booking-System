@@ -93,12 +93,14 @@ public class CatalogStoreFileRoleTests
     }
 
     [TestMethod]
-    public void LoadFilmFile_Staff_LoadsTheFilm()
+    // card 453: staff work the front desk, only an admin changes the catalogue
+    public void LoadFilmFile_Staff_IsRefusedAndLoadsNothing()
     {
-        bool is_loaded = _store.LoadFilmFile(_file_path, Role.Staff, out _);
+        bool is_loaded = _store.LoadFilmFile(_file_path, Role.Staff, out string message);
 
-        Assert.IsTrue(is_loaded);
-        Assert.IsNotNull(_films.Find(1));
-        Assert.IsTrue(IsInDatabase(1));
+        Assert.IsFalse(is_loaded);
+        Assert.AreEqual(CatalogStore.LOAD_NOT_ALLOWED_TEXT, message);
+        Assert.IsNull(_films.Find(1));
+        Assert.IsFalse(IsInDatabase(1));
     }
 }

@@ -213,12 +213,12 @@ namespace CinemaBooking.Tests
         // ---------- film file upload ----------
 
         [TestMethod]
-        public async Task UploadFilmFile_Staff_LoadsEveryFilmInTheFile()
+        public async Task UploadFilmFile_Admin_LoadsEveryFilmInTheFile()
         {
             using (WebApplicationFactory<WebProgram> app = StartWebApp(CinemaWithOneShowing()))
             using (HttpClient client = app.CreateClient())
             {
-                await SignIn(client, STAFF_EMAIL);
+                await SignIn(client, ADMIN_EMAIL);
                 string csv = "id,title,genre,year,duration_minutes,age_rating,description,poster_file\n"
                     + "50,Paper Moon Café,Romance,2024,104,12,two strangers share a table,paper_moon.jpg\n"
                     + "51,Storm Over Grand Bay,Action,2025,121,15,a rescue in a cyclone,storm.jpg\n";
@@ -236,13 +236,35 @@ namespace CinemaBooking.Tests
             }
         }
 
+        // card 453: staff work the front desk, only an admin changes the catalogue
+        [TestMethod]
+        public async Task UploadFilmFile_Staff_IsRefusedWithTheServiceMessage()
+        {
+            using (WebApplicationFactory<WebProgram> app = StartWebApp(CinemaWithOneShowing()))
+            using (HttpClient client = app.CreateClient())
+            {
+                await SignIn(client, STAFF_EMAIL);
+                MultipartFormDataContent form = new MultipartFormDataContent();
+                ByteArrayContent file = new ByteArrayContent(Encoding.UTF8.GetBytes(
+                    "id,title,genre,year,duration_minutes,age_rating,description,poster_file\n52,Quiet Lagoon,Drama,2024,99,0,a calm film,lagoon.jpg\n"));
+                file.Headers.ContentType = new MediaTypeHeaderValue("text/csv");
+                form.Add(file, "file", "one_film.csv");
+
+                HttpResponseMessage response = await client.PostAsync("/api/admin/films/upload", form);
+
+                Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+                Assert.AreEqual(CatalogStore.LOAD_NOT_ALLOWED_TEXT, (await ReadJson(response)).GetProperty("message").GetString());
+                Assert.IsFalse((await FilmTitles(client)).Contains("Quiet Lagoon"));
+            }
+        }
+
         [TestMethod]
         public async Task UploadFilmFile_NoFile_IsRefused()
         {
             using (WebApplicationFactory<WebProgram> app = StartWebApp(CinemaWithOneShowing()))
             using (HttpClient client = app.CreateClient())
             {
-                await SignIn(client, STAFF_EMAIL);
+                await SignIn(client, ADMIN_EMAIL);
 
                 HttpResponseMessage response = await client.PostAsync("/api/admin/films/upload", new MultipartFormDataContent());
 
@@ -269,12 +291,12 @@ namespace CinemaBooking.Tests
         }
 
         [TestMethod]
-        public async Task AddShowing_Staff_AddsItWithTheNextFreeId()
+        public async Task AddShowing_Admin_AddsItWithTheNextFreeId()
         {
             using (WebApplicationFactory<WebProgram> app = StartWebApp(CinemaWithOneShowing()))
             using (HttpClient client = app.CreateClient())
             {
-                await SignIn(client, STAFF_EMAIL);
+                await SignIn(client, ADMIN_EMAIL);
                 object form = new { filmId = 1, screenId = 2, startsAt = DateTime.Today.AddDays(2).AddHours(15), price = 250m };
 
                 HttpResponseMessage response = await client.PostAsJsonAsync("/api/admin/showings", form);
@@ -292,7 +314,7 @@ namespace CinemaBooking.Tests
             using (WebApplicationFactory<WebProgram> app = StartWebApp(CinemaWithOneShowing()))
             using (HttpClient client = app.CreateClient())
             {
-                await SignIn(client, STAFF_EMAIL);
+                await SignIn(client, ADMIN_EMAIL);
                 object form = new { filmId = 99, screenId = 1, startsAt = DateTime.Today.AddDays(2).AddHours(15), price = 250m };
 
                 HttpResponseMessage response = await client.PostAsJsonAsync("/api/admin/showings", form);
@@ -302,13 +324,46 @@ namespace CinemaBooking.Tests
             }
         }
 
+        // card 453: staff see the showings to answer customers, only an admin adds or removes them
         [TestMethod]
-        public async Task RemoveShowing_Staff_RemovesIt()
+        public async Task AddShowing_Staff_IsRefusedWithTheServiceMessage()
         {
             using (WebApplicationFactory<WebProgram> app = StartWebApp(CinemaWithOneShowing()))
             using (HttpClient client = app.CreateClient())
             {
                 await SignIn(client, STAFF_EMAIL);
+                object form = new { filmId = 1, screenId = 2, startsAt = DateTime.Today.AddDays(2).AddHours(15), price = 250m };
+
+                HttpResponseMessage response = await client.PostAsJsonAsync("/api/admin/showings", form);
+
+                Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+                Assert.AreEqual("only an admin can change showings", (await ReadJson(response)).GetProperty("message").GetString());
+                Assert.AreEqual(1, (await ReadJson(await client.GetAsync("/api/admin/showings"))).GetArrayLength());
+            }
+        }
+
+        [TestMethod]
+        public async Task RemoveShowing_Staff_IsRefusedAndKeepsIt()
+        {
+            using (WebApplicationFactory<WebProgram> app = StartWebApp(CinemaWithOneShowing()))
+            using (HttpClient client = app.CreateClient())
+            {
+                await SignIn(client, STAFF_EMAIL);
+
+                HttpResponseMessage response = await client.DeleteAsync("/api/admin/showings/10");
+
+                Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+                Assert.AreEqual(1, (await ReadJson(await client.GetAsync("/api/admin/showings"))).GetArrayLength());
+            }
+        }
+
+        [TestMethod]
+        public async Task RemoveShowing_Admin_RemovesIt()
+        {
+            using (WebApplicationFactory<WebProgram> app = StartWebApp(CinemaWithOneShowing()))
+            using (HttpClient client = app.CreateClient())
+            {
+                await SignIn(client, ADMIN_EMAIL);
 
                 HttpResponseMessage response = await client.DeleteAsync("/api/admin/showings/10");
 

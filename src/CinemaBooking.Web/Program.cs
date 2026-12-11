@@ -35,7 +35,7 @@ builder.Services.AddAuthorization();
 
 // the connection string is read when the first service is asked for, so a test can give its own
 // the real one comes from appsettings.json (ConnectionStrings:CinemaDb), the same name the desktop app uses
-builder.Services.AddSingleton<IDatabase>(provider => new Database(GetConnectionString(provider)));
+builder.Services.AddSingleton<IDatabase>(provider => DatabaseFactory.Create(GetDataAccess(provider), GetConnectionString(provider)));
 builder.Services.AddSingleton<IUserRepository>(provider => new UserRepository(GetConnectionString(provider)));
 
 // one film table and one showing table for the whole web app, every request shares them
@@ -122,5 +122,23 @@ static string GetConnectionString(IServiceProvider provider)
     return connection_string;
 }
 
+// reads the DataAccess setting: Ado or Ef, in any case. a missing or blank setting gives Ado, any other value is an error
+static DataAccessKind GetDataAccess(IServiceProvider provider)
+{
+    IConfiguration configuration = provider.GetRequiredService<IConfiguration>();
+    string text = (configuration["DataAccess"] ?? "").Trim();
+
+    if (text == "" || string.Equals(text, "Ado", StringComparison.OrdinalIgnoreCase))
+    {
+        return DataAccessKind.Ado;
+    }
+
+    if (string.Equals(text, "Ef", StringComparison.OrdinalIgnoreCase))
+    {
+        return DataAccessKind.Ef;
+    }
+
+    throw new InvalidOperationException("DataAccess must be Ado or Ef in appsettings.json.");
+}
 // the tests start the web app, so the program class must be public
 public partial class Program { }

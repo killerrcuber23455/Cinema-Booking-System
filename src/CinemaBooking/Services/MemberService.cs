@@ -12,6 +12,9 @@ namespace CinemaBooking.Services
 
         //the words agreed with Divyesh for every "no match"
         private const string MEMBER_NOT_FOUND_MESSAGE = "no member found with this email";
+        private const string NOT_STAFF_MEMBERS_MESSAGE = "Only staff or admin can view members";
+        private const string ADMIN_ONLY_MEMBERS_MESSAGE = "Only an admin can view all members";
+        public const int SEARCH_MIN_LETTERS = 2;
 
         //uses the database given so everyone shares the same data
         //the clock, given so a test can fix today. the real program uses the computer clock
@@ -112,13 +115,18 @@ namespace CinemaBooking.Services
             return new_id;
         }
 
-        //only staff or admin can view members
+        //only an admin sees the whole list of members (card 453), staff look one member up with FindMember
         //if refused an empty array with a reason is returned
         public Member[] GetAllMembers(Role role, out string error_message)
         {
             if (role != Role.Staff && role != Role.Admin)
             {
-                error_message = "Only staff or admin can view members";
+                error_message = NOT_STAFF_MEMBERS_MESSAGE;
+                return new Member[0];
+            }
+            if (role != Role.Admin)
+            {
+                error_message = ADMIN_ONLY_MEMBERS_MESSAGE;
                 return new Member[0];
             }
             error_message = "";
@@ -133,18 +141,69 @@ namespace CinemaBooking.Services
             return FindMemberById(member_id);
         }
 
+        //card 453: the members whose name or email holds the text, for the list under the desk's find box
+        //at most max_results, in name order. fewer than SEARCH_MIN_LETTERS letters gives none and no message
+        public Member[] SearchMembers(Role role, string text, int max_results, out string error_message)
+        {
+            if (role != Role.Staff && role != Role.Admin)
+            {
+                error_message = NOT_STAFF_MEMBERS_MESSAGE;
+                return new Member[0];
+            }
+
+            error_message = "";
+            string wanted = (text ?? "").Trim().ToLowerInvariant();
+            if (wanted.Length < SEARCH_MIN_LETTERS || max_results <= 0)
+            {
+                return new Member[0];
+            }
+
+            Member[] all_members = _database.GetAllMembers();
+            Member[] found = new Member[all_members.Length];
+            int count = 0;
+            for (int index = 0; index < all_members.Length; index++)
+            {
+                Member member = all_members[index];
+                if (member.Name.ToLowerInvariant().Contains(wanted) || member.Email.ToLowerInvariant().Contains(wanted))
+                {
+                    found[count] = member;
+                    count++;
+                }
+            }
+
+            //insertion sort by name, so the list reads in a steady order
+            for (int sorted_end = 1; sorted_end < count; sorted_end++)
+            {
+                Member current = found[sorted_end];
+                int compare_index = sorted_end - 1;
+                while (compare_index >= 0 && string.Compare(found[compare_index].Name, current.Name, StringComparison.OrdinalIgnoreCase) > 0)
+                {
+                    found[compare_index + 1] = found[compare_index];
+                    compare_index--;
+                }
+                found[compare_index + 1] = current;
+            }
+
+            int kept = Math.Min(count, max_results);
+            Member[] result = new Member[kept];
+            for (int index = 0; index < kept; index++)
+            {
+                result[index] = found[index];
+            }
+            return result;
+        }
+
         //finding a member by email, only staff or admin can do it
         //returns the member, or null with a reason
         public Member? FindMember(Role role, string email, out string error_message)
         {
-            //GetAllMembers already holds the rule "only staff and admin", so we reuse it
-            //this way the role rule and its message stay in one place
-            Member[] all_members = GetAllMembers(role, out error_message);
-
-            if (error_message != "")
+            //staff and admin may find one member at the desk, with the same refusal message GetAllMembers gives
+            if (role != Role.Staff && role != Role.Admin)
             {
+                error_message = NOT_STAFF_MEMBERS_MESSAGE;
                 return null;
             }
+            Member[] all_members = _database.GetAllMembers();
 
             //a null email counts as blank, a blank email never matches anything
             string wanted = (email ?? "").Trim().ToLowerInvariant();
