@@ -73,6 +73,7 @@ namespace CinemaBooking.Agent
         private const string SUGGEST_PRICE = "suggest_price";
         private const int QUIET_FILM_PERCENT = 15;
         private const decimal PRICE_CUT = 0.8m;
+        private const int MAX_HINTS = 3;
 
         // the shape every arm has, false means the input was bad
         private delegate bool ArmHandler(AgentInput[] inputs, AgentSession session, out string result, out string audit_note);
@@ -958,7 +959,13 @@ namespace CinemaBooking.Agent
                 + " | points earned " + priced.PointsEarned;
             audit_note = seat_codes.Length + " seats";
             result = result + ClashWarning(session, showing_id, priced.StartTime, film);
+            result = result + CheaperOrQuieter(session, showing_id, seat_codes.Length);
             return true;
+        }
+
+        private string CheaperOrQuieter(AgentSession session, int showing_id, int seat_count)
+        {
+            return "";
         }
 
         // read only: it looks a booking up and never changes one
