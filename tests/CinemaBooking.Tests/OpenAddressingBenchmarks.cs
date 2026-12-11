@@ -1,7 +1,7 @@
 // timing of the open addressing table against our chained hash table, card 483 (owner: akilesh)
-// the numbers go into docs/testing/timing-results.md. the times show in the test output as lines that start with "BENCH".
+// the numbers go into docs/testing/timing-results.md. the times show in the test output as lines that start with "BENCH"
 // they build with the normal suite but do not run in it: without CINEMA_BENCHMARK set to 1 every test here is
-// skipped. no database is used, so CINEMA_TEST_DB is not needed.
+// skipped. no database is used, so CINEMA_TEST_DB is not needed
 // how to run (PowerShell, from the repository folder), once in Debug and once in Release:
 //   $env:CINEMA_BENCHMARK = "1"
 //   dotnet test tests\CinemaBooking.Tests --filter "FullyQualifiedName~OpenAddressingBenchmarks" --logger "console;verbosity=detailed"

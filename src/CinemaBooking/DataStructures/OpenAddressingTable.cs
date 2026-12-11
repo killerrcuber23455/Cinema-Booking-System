@@ -1,8 +1,8 @@
 // open addressing hash table with linear probing, an experiment next to our chained HashTable (owner: irwin)
-// card 481. every item sits straight in the array: if its slot is taken it tries the next one (linear probing).
+// card 481. every item sits straight in the array: if its slot is taken it tries the next one (linear probing)
 // removed items leave a deletion marker so a search does not stop too early, and the table never gets
-// more than half full (load 0.5). the pseudocode and complexity are in docs/design/open-addressing.md.
-// it does not use List, Dictionary, HashSet, Queue or LinkedList from .NET.
+// more than half full (load 0.5). the pseudocode and complexity are in docs/design/open-addressing.md
+// it does not use List, Dictionary, HashSet, Queue or LinkedList from .NET
 using System;
 using System.Collections.Generic; // only for EqualityComparer, a comparer, not a collection
 
@@ -54,7 +54,7 @@ namespace CinemaBooking.DataStructures
             return slot;
         }
 
-        // gives back the slot that holds the key, or -1 if it is not there.
+        // gives back the slot that holds the key, or -1 if it is not there
         // it walks forward from the key's slot and stops at the first EMPTY slot, but not at a DELETED one
         private int FindSlot(TKey key)
         {
@@ -171,7 +171,7 @@ namespace CinemaBooking.DataStructures
             return result;
         }
 
-        // makes new arrays and puts back only the real items, so the deletion markers disappear.
+        // makes new arrays and puts back only the real items, so the deletion markers disappear
         // it doubles the size only if the real items need it, otherwise it keeps the size and just clears the markers
         private void Resize()
         {
