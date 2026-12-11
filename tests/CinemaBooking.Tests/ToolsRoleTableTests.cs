@@ -31,7 +31,7 @@ namespace CinemaBooking.Tests
         private static readonly Role[] ROLES = { Role.Guest, Role.Customer, Role.Staff, Role.Admin };
 
         // the admin only arms of card 509, they have their own tests in ToolsAdminArmsTests
-        private static readonly string[] ADMIN_ARMS = { "showing_occupancy", "sales_summary", "find_members", "prepare_showing" };
+        private static readonly string[] ADMIN_ARMS = { "showing_occupancy", "sales_summary", "find_members", "prepare_showing", "daily_brief", "suggest_showing", "recent_activity" };
 
         private readonly HashTable<int, Film> _films = new HashTable<int, Film>();
         private readonly ShowingTable _showing_table = new ShowingTable();

@@ -62,6 +62,13 @@ namespace CinemaBooking.Agent
         private const string BAD_START = "bad input: starts_at must look like 2026-12-31 20:00 and be in the future";
         private const string BAD_PRICE = "bad input: price must be a number above 0";
         private const string START_FORMAT = "yyyy-MM-dd HH:mm";
+        private const string DAILY_BRIEF = "daily_brief";
+        private const string SUGGEST_SHOWING = "suggest_showing";
+        private const string RECENT_ACTIVITY = "recent_activity";
+        private const int QUIET_PERCENT = 10;
+        private const int BUSY_PERCENT = 70;
+        private const int RECENT_COUNT = 20;
+        private const int SUGGEST_TRIES = 8;
 
         // the shape every arm has, false means the input was bad
         private delegate bool ArmHandler(AgentInput[] inputs, AgentSession session, out string result, out string audit_note);
@@ -100,6 +107,9 @@ namespace CinemaBooking.Agent
             _arms.Add(SALES_SUMMARY, admin_only, ReportSales);
             _arms.Add(FIND_MEMBERS, admin_only, FindMembers);
             _arms.Add(PREPARE_SHOWING, admin_only, PrepareShowing);
+            _arms.Add(DAILY_BRIEF, admin_only, DailyBrief);
+            _arms.Add(SUGGEST_SHOWING, admin_only, SuggestShowing);
+            _arms.Add(RECENT_ACTIVITY, admin_only, RecentActivity);
         }
 
         // set by prepare_booking so the person can check it and confirm
@@ -107,6 +117,173 @@ namespace CinemaBooking.Agent
 
         // set by prepare_showing so the admin can check it and confirm
         public ShowingProposal? LastShowingProposal { get; private set; }
+
+        private bool DailyBrief(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            DateTime today = DateTime.Today;
+            FilmSales[] sales = _database.GetFilmSales(today, today.AddDays(1));
+            ShowingOccupancy[] rows = _database.GetShowingOccupancy(today, today.AddDays(1));
+            audit_note = rows.Length + " showings";
+
+            int total_seats = 0;
+            decimal total_money = 0;
+            for (int index = 0; index < sales.Length; index++)
+            {
+                total_seats = total_seats + sales[index].SeatsSold;
+                total_money = total_money + sales[index].MoneyTaken;
+            }
+            result = "money taken today: Rs " + total_money.ToString("0.00", CultureInfo.InvariantCulture) + " for " + total_seats + " seats";
+
+            if (rows.Length == 0)
+            {
+                result = result + "\nno showings today";
+                return true;
+            }
+
+            // the emptiest first, then only the sold out showings and the ones under 10% full
+            SortOccupancy(rows);
+            int listed = 0;
+            int hidden = 0;
+            for (int index = 0; index < rows.Length; index++)
+            {
+                ShowingOccupancy row = rows[index];
+                bool sold_out = row.SeatsTotal > 0 && row.SeatsSold >= row.SeatsTotal;
+                bool quiet = !sold_out && PercentSold(row) < QUIET_PERCENT;
+                if (!sold_out && !quiet)
+                {
+                    continue;
+                }
+                if (listed >= MAX_REPORT_ROWS)
+                {
+                    hidden++;
+                    continue;
+                }
+
+                listed++;
+                result = result + "\n" + (sold_out ? "sold out" : "quiet") + " | " + row.ShowingId + " | " + TitleOf(row.FilmId) + " | screen " + row.ScreenId
+                    + " | " + row.StartsAt.ToString(START_FORMAT, CultureInfo.InvariantCulture)
+                    + " | " + row.SeatsSold + "/" + row.SeatsTotal + " (" + PercentSold(row) + "%)";
+            }
+
+            if (listed == 0)
+            {
+                result = result + "\nno sold out or quiet showings today";
+            }
+            if (hidden > 0)
+            {
+                result = result + "\nand " + hidden + " more";
+            }
+            return true;
+        }
+
+        private bool SuggestShowing(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            audit_note = "";
+            DateTime today = DateTime.Today;
+            ShowingOccupancy[] rows = _database.GetShowingOccupancy(today.AddDays(-7), today);
+
+            // the fullest showing of last week, the later one if two are as full
+            ShowingOccupancy? busiest = null;
+            for (int index = 0; index < rows.Length; index++)
+            {
+                if (PercentSold(rows[index]) >= BUSY_PERCENT && (busiest == null || OccupancyComesAfter(rows[index], busiest)))
+                {
+                    busiest = rows[index];
+                }
+            }
+
+            if (busiest == null)
+            {
+                result = "no suggestion: no showing was at least " + BUSY_PERCENT + "% full last week";
+                return true;
+            }
+            if (_showing_admin_service == null)
+            {
+                result = "this arm is not available right now";
+                return false;
+            }
+
+            Film? film = _film_service.FindById(busiest.FilmId);
+            if (film == null)
+            {
+                result = "no suggestion: film " + busiest.FilmId + " does not exist any more";
+                return true;
+            }
+
+            // the price of that showing, or of any other showing of the same film
+            Showing[] all_showings = _showing_admin_service.ListShowings();
+            decimal price = 0;
+            for (int index = 0; index < all_showings.Length; index++)
+            {
+                if (all_showings[index].Id == busiest.ShowingId)
+                {
+                    price = all_showings[index].Price;
+                    break;
+                }
+                if (all_showings[index].FilmId == busiest.FilmId && price == 0)
+                {
+                    price = all_showings[index].Price;
+                }
+            }
+            if (price <= 0)
+            {
+                result = "no suggestion: no price is known for " + film.Title;
+                return true;
+            }
+
+            // the same screen and time of day one week later, then a week further while that time is taken
+            DateTime candidate = busiest.StartsAt.AddDays(7);
+            while (candidate <= DateTime.Now)
+            {
+                candidate = candidate.AddDays(7);
+            }
+
+            for (int attempt = 0; attempt < SUGGEST_TRIES; attempt++)
+            {
+                bool clash = false;
+                for (int index = 0; index < all_showings.Length; index++)
+                {
+                    if (all_showings[index].ScreenId == busiest.ScreenId && all_showings[index].StartsAt == candidate)
+                    {
+                        clash = true;
+                    }
+                }
+
+                if (!clash)
+                {
+                    LastShowingProposal = new ShowingProposal(busiest.FilmId, busiest.ScreenId, candidate, price);
+                    result = "proposal: " + film.Title + " on screen " + busiest.ScreenId + " at " + candidate.ToString(START_FORMAT, CultureInfo.InvariantCulture)
+                        + " for Rs " + price.ToString("0.00", CultureInfo.InvariantCulture) + ", nothing is saved until the admin confirms it on the admin page";
+                    audit_note = "film " + busiest.FilmId + ", screen " + busiest.ScreenId;
+                    return true;
+                }
+                candidate = candidate.AddDays(7);
+            }
+
+            result = "no suggestion: no free time found in the next " + SUGGEST_TRIES + " weeks";
+            return true;
+        }
+
+        private bool RecentActivity(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            AuditLogEntry[] entries = _user_repository.GetRecentAudit(RECENT_COUNT);
+            audit_note = entries.Length + " entries";
+            if (entries.Length == 0)
+            {
+                result = "no activity yet";
+                return true;
+            }
+
+            // time, user and action only: the details can hold emails or other personal data
+            result = "";
+            for (int index = 0; index < entries.Length && index < RECENT_COUNT; index++)
+            {
+                AuditLogEntry entry = entries[index];
+                result = result + (result == "" ? "" : "\n") + entry.CreatedAt.ToString(START_FORMAT, CultureInfo.InvariantCulture)
+                    + " | " + (entry.UserId.HasValue ? "user " + entry.UserId.Value : "nobody") + " | " + entry.Action;
+            }
+            return true;
+        }
 
         // the stored title when the whole text is exactly the title of a film (trimmed, any case), otherwise "" (card 469).
         // the loop uses it to answer a title without asking the model
@@ -134,7 +311,10 @@ namespace CinemaBooking.Agent
                 new ArmInfo(SHOWING_OCCUPANCY, "admin only: seats sold out of seats for each showing in a date range (yyyy-MM-dd, at most 31 days), the emptiest first", new string[] { "from", "to" }),
                 new ArmInfo(SALES_SUMMARY, "admin only: seats sold and money taken per film in a date range (yyyy-MM-dd, at most 31 days)", new string[] { "from", "to" }),
                 new ArmInfo(FIND_MEMBERS, "admin only: find members by tier (Standard, Silver or Gold) or by part of the name", new string[] { "tier", "name" }),
-                new ArmInfo(PREPARE_SHOWING, "admin only: propose a new showing, nothing is saved until the admin confirms it on the admin page", new string[] { "film_id", "screen_id", "starts_at", "price" })
+                new ArmInfo(PREPARE_SHOWING, "admin only: propose a new showing, nothing is saved until the admin confirms it on the admin page", new string[] { "film_id", "screen_id", "starts_at", "price" }),
+            new ArmInfo(DAILY_BRIEF, "admin only: today in one look, the money taken, the sold out showings and the showings under 10% full", new string[0]),
+            new ArmInfo(SUGGEST_SHOWING, "admin only: from last week occupancy, propose one more showing of the busiest film, nothing is saved until the admin confirms it on the admin page", new string[0]),
+            new ArmInfo(RECENT_ACTIVITY, "admin only: the last 20 audit log entries, time, user and action only", new string[0])
             };
         }
 
