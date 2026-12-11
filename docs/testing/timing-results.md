@@ -1,6 +1,6 @@
 # Timing results
 
-Irwin Chinathoo (Tester 2). Cards 425, 472 and 492.
+Irwin Chinathoo (Tester 2). Cards 425, 472, 481 and 492.
 
 ## Sort and search (card 425)
 
@@ -273,3 +273,29 @@ Cost of the sort: the sorted copy is built once, by the first search after the f
 - Every prefix matched about one film. I did not time prefixes that match many films. In that case the walk forward takes one check for each match, and an empty prefix returns every film, so it costs O(n).
 - The linear times here are lower than the "Linear search" row in the card 425 table. That row times `SearchByTitle`, which makes a new lower-case string for every title, and this one does not.
 - One PC, one run in Debug and one in Release. Times will be different on another PC, but the growth from one size to the next should be similar.
+
+## Open addressing against the chained hash table (card 481)
+
+For card 481 I wrote OpenAddressingTable.cs next to Kushal's chained HashTable. It keeps every item straight in three arrays (states, keys and values), it uses linear probing, a removed item leaves a deletion marker, and it resizes before it is more than half full (load 0.5). The pseudocode is in docs/design/open-addressing.md. Akilesh's 12 equivalence tests for card 483 give the same work to both tables and compare every answer, and all 12 passed (screenshots 481-openaddressing-green.png and 481-openaddressing-test-explorer.png).
+
+I timed both tables with Akilesh's OpenAddressingBenchmarks on 11 Dec 2026, in Debug and in Release, with other programs closed and the charger in. Each table holds 10,000 int keys added in a fixed random order (seed 483), and each line is the average of 5 runs after 1 warm-up run. All 5 benchmarks passed in both builds.
+
+```
+$env:CINEMA_BENCHMARK = "1"
+dotnet test tests\CinemaBooking.Tests --filter "FullyQualifiedName~OpenAddressingBenchmarks" --logger "console;verbosity=detailed"
+dotnet test tests\CinemaBooking.Tests -c Release --filter "FullyQualifiedName~OpenAddressingBenchmarks" --logger "console;verbosity=detailed"
+```
+
+Average times in ms (Debug / Release):
+
+| ID | Work | Open addressing | Chained HashTable |
+|---|---|---|---|
+| O-01 | Add 10,000 keys | 1.13 / 0.81 | 6.46 / 5.06 |
+| O-02 | Find 10,000 keys | 0.153 / 0.084 | 0.287 / 0.158 |
+| O-03 | Find 10,000 keys that are not there | 0.121 / 0.071 | 0.159 / 0.077 |
+| O-04 | Remove 5,000 keys | 0.099 / 0.340 | 0.150 / 0.352 |
+| O-05 | List 10,000 values | 0.080 / 0.061 | 0.297 / 0.386 |
+
+What the numbers show: open addressing was faster or the same in every row. Adding was about 6 times faster, because the chained table makes a ChainList and an entry object for every item, whereas the open table only writes into arrays it already has. Moreover, finding a key was about 1.9 times faster and listing was 4 to 6 times faster, because the open table reads one array in order instead of following links from node to node. Nevertheless, finding a missing key and removing were close, since at load 0.5 a search for a missing key only looks at about 2 or 3 slots, and the chained table stops at the end of a short list too. The remove times in Release were higher than in Debug for both tables, so I treat that row as noise from the garbage collector and only compare the two tables in the same build.
+
+The cost is memory: the open table must stay at most half full, so it has more empty slots than the chained table (which allows 0.75), and its speed depends on the load staying low. In addition to that, our tables only hold tens or hundreds of films, members and showings, where these differences are a few microseconds. Thus the open table stays an experiment next to HashTable, as the card says, and this result is written up for the report. Divyesh decides if it joins the real code path.
