@@ -180,8 +180,13 @@ function scrollChat() {
     log.scrollTop = log.scrollHeight;
 }
 
+// the model is asked for plain text, any bold stars that still come back are taken out (card 522)
+function plainText(text) {
+    return (text || "").replace(/\*\*/g, "").replace(/^#+\s*/gm, "");
+}
+
 function addBubble(who, text) {
-    const bubble = makeElement("div", "chat-bubble " + who, text);
+    const bubble = makeElement("div", "chat-bubble " + who, who === "me" ? text : plainText(text));
     chat.parts.log.appendChild(bubble);
     scrollChat();
     return bubble;

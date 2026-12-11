@@ -32,6 +32,8 @@ namespace CinemaBooking.Agent
         private const string FUNCTION_TYPE = "function";
         private const string OBJECT_TYPE = "object";
         private const string STRING_TYPE = "string";
+        private const string ARRAY_TYPE = "array";
+        private const string SEAT_CODES_INPUT = "seat_codes";
         private const string TOOL_CHOICE_AUTO = "auto";
 
         private readonly HttpClient _http_client;
@@ -237,9 +239,22 @@ namespace CinemaBooking.Agent
 
                 for (int input_index = 0; input_index < arms[arm_index].InputNames.Length; input_index++)
                 {
+                    string input_name = arms[arm_index].InputNames[input_index];
                     JsonObject property = new JsonObject();
-                    property["type"] = STRING_TYPE;
-                    properties[arms[arm_index].InputNames[input_index]] = property;
+
+                    // some models send a seat list as an array, so seat_codes takes text or a list of text (card 522)
+                    if (input_name == SEAT_CODES_INPUT)
+                    {
+                        JsonObject item = new JsonObject();
+                        item["type"] = STRING_TYPE;
+                        property["type"] = new JsonArray(STRING_TYPE, ARRAY_TYPE);
+                        property["items"] = item;
+                    }
+                    else
+                    {
+                        property["type"] = STRING_TYPE;
+                    }
+                    properties[input_name] = property;
                 }
 
                 JsonObject parameters = new JsonObject();
@@ -439,6 +454,18 @@ namespace CinemaBooking.Agent
             if (value.ValueKind == JsonValueKind.String)
             {
                 return value.GetString() ?? "";
+            }
+
+            // a list of text becomes one comma text, the form the arms read (card 522)
+            if (value.ValueKind == JsonValueKind.Array)
+            {
+                string joined = "";
+                foreach (JsonElement item in value.EnumerateArray())
+                {
+                    string part = item.ValueKind == JsonValueKind.String ? item.GetString() ?? "" : item.GetRawText();
+                    joined += (joined == "" ? "" : ",") + part;
+                }
+                return joined;
             }
 
             return value.GetRawText();

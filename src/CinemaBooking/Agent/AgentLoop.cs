@@ -115,10 +115,10 @@ namespace CinemaBooking.Agent
 
                         try
                         {
-                            // the last step sends no arms, so the model has to answer from what it found (card 522)
+                            // the arms are always sent, the api refuses a call to an arm it was not given
+                            // on the last step the context line asks for an answer now (card 522)
                             bool last_step = steps == MAX_STEPS - 1;
-                            ArmInfo[] arms = last_step ? new ArmInfo[0] : _tools.ListArms();
-                            reply = await _ai_client.AskAsync(BuildChat(work_list, work_count, last_step), arms, call_source.Token);
+                            reply = await _ai_client.AskAsync(BuildChat(work_list, work_count, last_step), _tools.ListArms(), call_source.Token);
                         }
                         catch (OperationCanceledException)
                         {
@@ -205,10 +205,11 @@ namespace CinemaBooking.Agent
         private static string ContextLine(bool last_step)
         {
             string line = "Today is " + DateTime.Now.ToString("dddd yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
-                + ". Answer in a few short plain lines and ask at most one question. For what is on a day use whats_on.";
+                + ". Answer in a few short lines of plain text, no markdown or stars, and ask at most one question. "
+                + "For what is on use whats_on, with days 7 for this week. Give seat_codes as text like D6,D7.";
             if (last_step)
             {
-                line += " No more tools: answer now from the results you have.";
+                line += " This is the last step: answer now from the results you have, do not call a tool.";
             }
             return line;
         }
