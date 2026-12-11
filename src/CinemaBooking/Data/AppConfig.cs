@@ -6,10 +6,35 @@ using System.Text.Json;
 namespace CinemaBooking.Data
 {
     // reads settings from the appsettings.json file next to the program
+    // AppConfig.Current is the Singleton pattern (card 499, irwin): the whole app shares one AppConfig,
+    // so there is one connection string and one api key for the whole app. it is made the first time
+    // it is asked for. the constructors stay, so a test can still make its own AppConfig with its own file
     public class AppConfig
     {
         // the name of the config file
         private const string CONFIG_FILE_NAME = "appsettings.json";
+
+        // the one shared AppConfig, made the first time Current is asked for (card 499)
+        private static AppConfig? _current;
+
+        // only one thread at a time may check and make _current, so two threads cannot make two of them
+        private static readonly object _current_lock = new object();
+
+        // the one AppConfig for the whole app, the same object every time
+        public static AppConfig Current
+        {
+            get
+            {
+                // not written yet: it makes a new AppConfig every time, so two calls are not the same object (red)
+                return new AppConfig();
+            }
+        }
+
+        // for tests only: forgets the shared AppConfig, so the next Current makes a new one
+        public static void Reset()
+        {
+            // not written yet (red)
+        }
 
         // the full path of the config file
         private readonly string _file_path;
