@@ -25,7 +25,8 @@ namespace CinemaBooking
             IDatabase database;
             try
             {
-                AppConfig config = new AppConfig();
+                // the one shared AppConfig (Singleton, card 499), so the settings are not loaded in more than one place
+                AppConfig config = AppConfig.Current;
                 database = DatabaseFactory.Create(config.GetDataAccess(), config.GetConnectionString());
                 UserRepository users = new UserRepository(config);
                 MemberService member_service = new MemberService(database);

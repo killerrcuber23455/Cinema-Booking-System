@@ -25,15 +25,25 @@ namespace CinemaBooking.Data
         {
             get
             {
-                // not written yet: it makes a new AppConfig every time, so two calls are not the same object (red)
-                return new AppConfig();
+                lock (_current_lock)
+                {
+                    if (_current == null)
+                    {
+                        _current = new AppConfig();
+                    }
+
+                    return _current;
+                }
             }
         }
 
         // for tests only: forgets the shared AppConfig, so the next Current makes a new one
         public static void Reset()
         {
-            // not written yet (red)
+            lock (_current_lock)
+            {
+                _current = null;
+            }
         }
 
         // the full path of the config file
