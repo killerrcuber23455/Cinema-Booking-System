@@ -50,6 +50,12 @@ namespace CinemaBooking.Agent
         private const string NO_UPCOMING = "you have no upcoming bookings";
         private const int MIN_GAP_MINUTES = 15;
         private const int MAX_GAP_MINUTES = 45;
+        private const string SHOWING_OCCUPANCY = "showing_occupancy";
+        private const string SALES_SUMMARY = "sales_summary";
+        private const string FIND_MEMBERS = "find_members";
+        private const string PREPARE_SHOWING = "prepare_showing";
+        private const string BAD_REPORT_RANGE = "bad input: from and to must be dates like 2026-12-31, from not after to, at most 31 days apart";
+        private const int MAX_REPORT_DAYS = 31;
 
         // the shape every arm has, false means the input was bad
         private delegate bool ArmHandler(AgentInput[] inputs, AgentSession session, out string result, out string audit_note);
@@ -61,14 +67,16 @@ namespace CinemaBooking.Agent
         private readonly ShowingService _showing_service;
         private readonly BookingService _booking_service;
         private readonly IDatabase _database;
+        private readonly ShowingAdminService? _showing_admin_service;
 
-        public Tools(FilmService film_service, ShowingService showing_service, BookingService booking_service, IDatabase database, IUserRepository user_repository)
+        public Tools(FilmService film_service, ShowingService showing_service, BookingService booking_service, IDatabase database, IUserRepository user_repository, ShowingAdminService? showing_admin_service = null)
         {
             _film_service = film_service;
             _showing_service = showing_service;
             _user_repository = user_repository;
             _booking_service = booking_service;
             _database = database;
+            _showing_admin_service = showing_admin_service;
 
             Role[] everyone = { Role.Guest, Role.Customer, Role.Staff, Role.Admin };
             _arms.Add(SEARCH_FILMS, everyone, SearchFilms);
@@ -81,10 +89,18 @@ namespace CinemaBooking.Agent
             _arms.Add(POINTS_TO_NEXT_TIER, new Role[] { Role.Customer }, PointsToNextTier);
             _arms.Add(DOUBLE_FEATURE, everyone, DoubleFeature);
             _arms.Add(MY_BOOKINGS, new Role[] { Role.Customer }, MyBookings);
+            Role[] admin_only = { Role.Admin };
+            _arms.Add(SHOWING_OCCUPANCY, admin_only, ReportOccupancy);
+            _arms.Add(SALES_SUMMARY, admin_only, ReportSales);
+            _arms.Add(FIND_MEMBERS, admin_only, FindMembers);
+            _arms.Add(PREPARE_SHOWING, admin_only, PrepareShowing);
         }
 
         // set by prepare_booking so the person can check it and confirm
         public BookingProposal? LastProposal { get; private set; }
+
+        // set by prepare_showing so the admin can check it and confirm
+        public ShowingProposal? LastShowingProposal { get; private set; }
 
         // the stored title when the whole text is exactly the title of a film (trimmed, any case), otherwise "" (card 469).
         // the loop uses it to answer a title without asking the model
@@ -108,13 +124,39 @@ namespace CinemaBooking.Agent
                 new ArmInfo(NEXT_BEST_SHOWING, "when a showing is full, find the nearest other showing of the same film or genre that has seats together", new string[] { "showing_id", "seat_count" }),
                 new ArmInfo(POINTS_TO_NEXT_TIER, "for a member: points needed for the next tier and the points a booking earns", new string[] { "showing_id", "seat_codes" }),
                 new ArmInfo(DOUBLE_FEATURE, "two films one after the other on one day: the second starts 15 to 45 minutes after the first ends", new string[] { "date" }),
-                new ArmInfo(MY_BOOKINGS, "for a member: own upcoming bookings with film, time, seats and reference", new string[0])
+                new ArmInfo(MY_BOOKINGS, "for a member: own upcoming bookings with film, time, seats and reference", new string[0]),
+                new ArmInfo(SHOWING_OCCUPANCY, "admin only: seats sold out of seats for each showing in a date range (yyyy-MM-dd, at most 31 days), the emptiest first", new string[] { "from", "to" }),
+                new ArmInfo(SALES_SUMMARY, "admin only: seats sold and money taken per film in a date range (yyyy-MM-dd, at most 31 days)", new string[] { "from", "to" }),
+                new ArmInfo(FIND_MEMBERS, "admin only: find members by tier (Standard, Silver or Gold) or by part of the name", new string[] { "tier", "name" }),
+                new ArmInfo(PREPARE_SHOWING, "admin only: propose a new showing, nothing is saved until the admin confirms it on the admin page", new string[] { "film_id", "screen_id", "starts_at", "price" })
             };
+        }
+
+        // card 509: the admin only arms, filled in one by one after their red tests
+        private bool ReportOccupancy(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            throw new NotImplementedException();
+        }
+
+        private bool ReportSales(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            throw new NotImplementedException();
+        }
+
+        private bool FindMembers(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            throw new NotImplementedException();
+        }
+
+        private bool PrepareShowing(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            throw new NotImplementedException();
         }
 
         public string Run(string arm_name, AgentInput[] inputs, AgentSession session)
         {
             LastProposal = null;
+            LastShowingProposal = null;
             KeywordEntry<ArmHandler>? arm = _arms.Find(arm_name);
 
             //the name came from the ai, so it is not copied into the log
