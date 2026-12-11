@@ -299,6 +299,36 @@ public class FakeDatabase : IDatabase
     }
 
     // finds one booking by its reference, or null
+    // every booking made at or after from_time, newest first, like the real query (card 453)
+    public Booking[] GetBookingsSince(DateTime from_time)
+    {
+        Booking[] all_bookings = _bookings.ListAll();
+        ChainList<Booking> results = new ChainList<Booking>();
+
+        for (int index = 0; index < all_bookings.Length; index++)
+        {
+            if (all_bookings[index].CreatedAt >= from_time)
+            {
+                results.Add(CopyBooking(all_bookings[index], all_bookings[index].Id));
+            }
+        }
+
+        Booking[] found = results.ListAll();
+        // insertion sort, newest first
+        for (int sorted_end = 1; sorted_end < found.Length; sorted_end++)
+        {
+            Booking current = found[sorted_end];
+            int compare_index = sorted_end - 1;
+            while (compare_index >= 0 && found[compare_index].CreatedAt < current.CreatedAt)
+            {
+                found[compare_index + 1] = found[compare_index];
+                compare_index--;
+            }
+            found[compare_index + 1] = current;
+        }
+        return found;
+    }
+
     public Booking? FindBooking(string reference)
     {
         Booking? stored = FindStoredBooking(reference);

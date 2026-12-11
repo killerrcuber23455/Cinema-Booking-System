@@ -4,171 +4,262 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Admin · Île Cinema</title>
-  <link rel="stylesheet" href="/css/site.css?v=4">
+  <link rel="stylesheet" href="/css/site.css?v=6">
   <link rel="stylesheet" href="/css/booking.css?v=6">
-  <link rel="stylesheet" href="/css/account.css?v=2">
-  <link rel="stylesheet" href="/css/admin.css?v=1">
+  <link rel="stylesheet" href="/css/admin.css?v=4">
 </head>
-<body>
-  <header id="top-bar" class="top-bar"></header>
+<body class="admin-body">
+  <!-- staff and admin only. the page holds no rules: every number and every change comes from /api/admin (card 453) -->
+  <div class="desk">
+    <nav class="desk-side" aria-label="Admin">
+      <a class="desk-logo" href="/admin.html" aria-label="Île Cinema admin">
+        <svg viewBox="0 0 300 100" aria-hidden="true">
+          <text x="0" y="80" class="logo-fill">Île Cinema</text>
+          <text x="0" y="80" class="logo-run red">Île Cinema</text>
+          <text x="0" y="80" class="logo-run purple">Île Cinema</text>
+        </svg>
+      </a>
+      <p class="desk-role" id="desk-role">Admin</p>
 
-  <!-- staff and admin only. the page holds no rules: every add, edit and remove is checked by the api (card 453) -->
-  <main class="admin-page">
-    <div class="admin-head">
-      <h1>Admin</h1>
-      <p class="admin-who" id="admin-who"></p>
-    </div>
+      <div class="desk-nav" role="tablist" aria-orientation="vertical" aria-label="Admin parts">
+        <button type="button" role="tab" id="tab-overview" aria-controls="panel-overview">Overview</button>
+        <button type="button" role="tab" id="tab-desk" aria-controls="panel-desk">Check a booking</button>
+        <button type="button" role="tab" id="tab-films" aria-controls="panel-films">Films</button>
+        <button type="button" role="tab" id="tab-showings" aria-controls="panel-showings">Showings</button>
+        <button type="button" role="tab" id="tab-members" aria-controls="panel-members">Members</button>
+        <button type="button" role="tab" id="tab-tiers" aria-controls="panel-tiers">Tier rules</button>
+        <button type="button" role="tab" id="tab-staff" aria-controls="panel-staff">Staff accounts</button>
+      </div>
 
-    <div class="message" id="admin-message" role="alert" hidden>
-      <span class="message-badge" id="admin-message-badge" aria-hidden="true">!</span>
-      <div class="message-title" id="admin-message-text"></div>
-    </div>
-
-    <div class="admin-tabs" role="tablist" aria-label="Admin parts">
-      <button type="button" role="tab" id="tab-films" aria-controls="panel-films" aria-selected="true">Films</button>
-      <button type="button" role="tab" id="tab-showings" aria-controls="panel-showings" aria-selected="false" tabindex="-1">Showings</button>
-      <button type="button" role="tab" id="tab-members" aria-controls="panel-members" aria-selected="false" tabindex="-1">Members</button>
-      <button type="button" role="tab" id="tab-tiers" aria-controls="panel-tiers" aria-selected="false" tabindex="-1">Tiers</button>
-      <button type="button" role="tab" id="tab-staff" aria-controls="panel-staff" aria-selected="false" tabindex="-1">Staff accounts</button>
-    </div>
-
-    <!-- films: admins add, edit and remove, staff and admins load a film file -->
-    <section class="admin-panel" role="tabpanel" id="panel-films" aria-labelledby="tab-films">
-      <div class="admin-columns">
-        <div class="admin-box">
-          <div class="admin-box-head">
-            <h2>Films</h2>
-            <span class="admin-count" id="film-count"></span>
-          </div>
-          <ul class="admin-list" id="film-list"></ul>
+      <div class="desk-me">
+        <div class="desk-me-top">
+          <span id="desk-avatar"></span>
+          <span class="desk-me-text">Signed in as<br><span id="desk-me-email"></span></span>
         </div>
-
-        <div class="admin-side">
-          <form class="admin-box admin-form" id="film-form" novalidate>
-            <h2 id="film-form-title">Add a film</h2>
-            <p class="admin-note" id="film-admin-note" hidden>Only an admin can add, edit or remove films. You can still load a film file below.</p>
-            <label class="field">Title<input id="film-title" required maxlength="100"></label>
-            <div class="admin-pair">
-              <label class="field">Genre<input id="film-genre" required maxlength="40"></label>
-              <label class="field">Year<input id="film-year" type="number" min="1900" max="2100" required></label>
-            </div>
-            <div class="admin-pair">
-              <label class="field">Minutes<input id="film-minutes" type="number" min="1" max="600" required></label>
-              <label class="field">Age rating<input id="film-age" type="number" min="0" max="18" required></label>
-            </div>
-            <label class="field">Description<input id="film-description" maxlength="500"></label>
-            <label class="field">Poster file<input id="film-poster" placeholder="harbour.jpg" maxlength="200"></label>
-            <label class="field">Trailer link<input id="film-trailer" placeholder="https://www.youtube.com/watch?v=…" maxlength="300"></label>
-            <div class="admin-actions">
-              <button type="submit" class="button" id="film-save">Add film</button>
-              <button type="button" class="button quiet" id="film-cancel-edit" hidden>Stop editing</button>
-            </div>
-          </form>
-
-          <form class="admin-box admin-form" id="upload-form" novalidate>
-            <h2>Load a film file</h2>
-            <p class="admin-note">A .csv file with one film on each line. Films already in the list are left as they are.</p>
-            <label class="field">Film file<input id="upload-file" type="file" accept=".csv"></label>
-            <button type="submit" class="button" id="upload-button">Load file</button>
-          </form>
+        <div class="desk-me-links">
+          <a href="/films.html">View the website</a>
+          <button type="button" id="desk-sign-out">Sign out</button>
         </div>
       </div>
-    </section>
+    </nav>
 
-    <!-- showings: staff and admins add and remove, a showing with booked seats cannot be removed -->
-    <section class="admin-panel" role="tabpanel" id="panel-showings" aria-labelledby="tab-showings" hidden>
-      <div class="admin-columns">
-        <div class="admin-box">
-          <div class="admin-box-head">
-            <h2>Showings</h2>
-            <span class="admin-count" id="showing-count"></span>
+    <main class="desk-main">
+      <div class="message desk-message" id="admin-message" role="alert" hidden>
+        <span class="message-badge" id="admin-message-badge" aria-hidden="true">!</span>
+        <div class="message-title" id="admin-message-text"></div>
+      </div>
+
+      <!-- overview: the boss's first look at today -->
+      <section class="desk-panel" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" hidden>
+        <div class="panel-head">
+          <div>
+            <p class="panel-date" id="today-date"></p>
+            <h1 id="greeting">Good evening</h1>
           </div>
-          <ul class="admin-list" id="showing-list"></ul>
+          <span class="live-chip"><i aria-hidden="true"></i><span id="live-text">Live</span></span>
         </div>
 
-        <form class="admin-box admin-form admin-side" id="showing-form" novalidate>
-          <h2>Add a showing</h2>
-          <div class="field">
-            <label for="showing-film">Film</label>
-            <select id="showing-film" required></select>
-          </div>
-          <div class="admin-pair">
-            <label class="field">Screen<input id="showing-screen" type="number" min="1" value="1" required></label>
-            <label class="field">Price (Rs)<input id="showing-price" type="number" min="0" step="10" value="250" required></label>
-          </div>
-          <label class="field">Starts at<input id="showing-start" type="datetime-local" required></label>
-          <button type="submit" class="button" id="showing-save">Add showing</button>
-        </form>
-      </div>
-    </section>
+        <div class="kpis">
+          <div class="kpi" data-colour="red"><p>Bookings today</p><strong id="kpi-bookings" data-count="0">0</strong><span id="kpi-bookings-note"></span></div>
+          <div class="kpi" data-colour="red"><p>Seats sold today</p><strong id="kpi-seats" data-count="0">0</strong><span id="kpi-seats-note"></span></div>
+          <div class="kpi" data-colour="purple"><p>Members</p><strong id="kpi-members" data-count="0">0</strong><span>with points and a tier</span></div>
+          <div class="kpi" data-colour="purple"><p>Points used today</p><strong id="kpi-points" data-count="0">0</strong><span id="kpi-points-note"></span></div>
+        </div>
 
-    <!-- members: every member's tier and points, read only -->
-    <section class="admin-panel" role="tabpanel" id="panel-members" aria-labelledby="tab-members" hidden>
-      <div class="tier-totals" id="tier-totals"></div>
-      <div class="admin-box">
-        <div class="admin-box-head">
-          <h2>Members</h2>
-          <label class="field admin-search">
+        <div class="overview-grid">
+          <section class="desk-card chart-card" aria-labelledby="chart-title">
+            <div class="card-head"><h2 id="chart-title">Bookings by hour</h2><span>10:00 to 23:00</span></div>
+            <div class="hour-chart" id="hour-chart" role="img" aria-label="Bookings made each hour today"></div>
+            <div class="hour-labels" aria-hidden="true"><span>10</span><span>13</span><span>16</span><span>19</span><span>23</span></div>
+          </section>
+
+          <section class="desk-card" aria-labelledby="latest-title">
+            <div class="card-head"><h2 id="latest-title">Latest bookings</h2></div>
+            <ul class="latest-list" id="latest-list"></ul>
+          </section>
+
+          <section class="desk-card wide" aria-labelledby="tonight-title">
+            <div class="card-head"><h2 id="tonight-title">Today's showings</h2><span id="tonight-count"></span></div>
+            <ul class="tonight-list" id="tonight-list"></ul>
+          </section>
+        </div>
+      </section>
+
+      <!-- the staff desk: a customer shows a reference, staff see the booking -->
+      <section class="desk-panel" role="tabpanel" id="panel-desk" aria-labelledby="tab-desk" hidden>
+        <div class="desk-check">
+          <div>
+            <h1>Check a booking</h1>
+            <p class="panel-lead">Type the reference the customer shows you.</p>
+            <form class="ref-box" id="ref-form" novalidate>
+              <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a2 2 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a2 2 0 0 0 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z"/><path d="M14 5v14" stroke-dasharray="2 2"/></svg>
+              <label class="screen-reader-only" for="ref-input">Booking reference</label>
+              <input id="ref-input" placeholder="ILE-0000" autocomplete="off" spellcheck="false">
+              <button type="submit" class="button" id="ref-button">Find</button>
+            </form>
+            <div class="ref-recent" id="ref-recent" hidden></div>
+            <div id="desk-result"></div>
+          </div>
+          <aside>
+            <h2 class="aside-title">Today</h2>
+            <ul class="tonight-list compact" id="desk-today"></ul>
+          </aside>
+        </div>
+      </section>
+
+      <!-- films: admins add, edit and remove, staff and admins load a film file -->
+      <section class="desk-panel" role="tabpanel" id="panel-films" aria-labelledby="tab-films" hidden>
+        <div class="panel-head">
+          <div><h1>Films</h1><p class="panel-lead" id="film-count"></p></div>
+          <div class="head-actions">
+            <button type="button" class="button quiet" id="open-upload">Load a film file</button>
+            <button type="button" class="button" id="open-add-film">Add a film</button>
+          </div>
+        </div>
+        <p class="lock-note" id="film-lock-note" hidden>Only an admin can add, edit or remove films. You can still load a film file.</p>
+        <div class="table-card">
+          <table class="desk-table">
+            <thead><tr><th scope="col">Title</th><th scope="col">Genre</th><th scope="col">Year</th><th scope="col">Length</th><th scope="col">Rating</th><th scope="col">Trailer</th><th scope="col"><span class="screen-reader-only">Actions</span></th></tr></thead>
+            <tbody id="film-rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- showings -->
+      <section class="desk-panel" role="tabpanel" id="panel-showings" aria-labelledby="tab-showings" hidden>
+        <div class="panel-head">
+          <div><h1>Showings</h1><p class="panel-lead" id="showing-count"></p></div>
+          <button type="button" class="button" id="open-add-showing">Add showing</button>
+        </div>
+        <div class="table-card">
+          <table class="desk-table">
+            <thead><tr><th scope="col">Film</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Screen</th><th scope="col">Price</th><th scope="col">Seats sold</th><th scope="col"><span class="screen-reader-only">Actions</span></th></tr></thead>
+            <tbody id="showing-rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- members -->
+      <section class="desk-panel" role="tabpanel" id="panel-members" aria-labelledby="tab-members" hidden>
+        <div class="panel-head">
+          <div><h1>Members</h1><p class="panel-lead" id="member-count"></p></div>
+          <label class="search-box">
             <span class="screen-reader-only">Search members</span>
             <input id="member-search" type="search" placeholder="Search by name or email">
           </label>
         </div>
-        <div class="admin-table-wrap">
-          <table class="admin-table">
-            <thead>
-              <tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Tier</th><th scope="col" class="number">Points</th><th scope="col" class="number">Earned in total</th></tr>
-            </thead>
+        <div class="tier-totals" id="tier-totals"></div>
+        <div class="table-card">
+          <table class="desk-table">
+            <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Tier</th><th scope="col">Points</th><th scope="col" class="number">Earned in total</th></tr></thead>
             <tbody id="member-rows"></tbody>
           </table>
+          <p class="table-empty" id="member-empty" hidden></p>
         </div>
-        <p class="admin-empty" id="member-empty" hidden>No member matches that search.</p>
-      </div>
-    </section>
+      </section>
 
-    <!-- tiers: the rules as LoyaltyService holds them -->
-    <section class="admin-panel" role="tabpanel" id="panel-tiers" aria-labelledby="tab-tiers" hidden>
-      <ol class="tier-cards" id="tier-cards"></ol>
-      <p class="admin-note" id="points-rate"></p>
-    </section>
+      <!-- tier rules -->
+      <section class="desk-panel" role="tabpanel" id="panel-tiers" aria-labelledby="tab-tiers" hidden>
+        <h1>Tier rules</h1>
+        <p class="panel-lead" id="points-rate"></p>
+        <ol class="tier-cards" id="tier-cards"></ol>
+      </section>
 
-    <!-- staff accounts: admins only -->
-    <section class="admin-panel" role="tabpanel" id="panel-staff" aria-labelledby="tab-staff" hidden>
-      <p class="admin-note" id="staff-admin-note" hidden>Only an admin can create staff accounts or change roles.</p>
-      <div class="account-grid">
-        <form class="admin-box admin-form" id="staff-form" novalidate>
-          <h2>Create an account</h2>
-          <label class="field">Email<input id="staff-email" type="email" autocomplete="off" required></label>
-          <div class="field">
-            <label for="staff-role">Account type</label>
-            <select id="staff-role">
-            <option value="Staff">Staff</option>
-            <option value="Admin">Admin</option>
-          </select>
+      <!-- staff accounts -->
+      <section class="desk-panel" role="tabpanel" id="panel-staff" aria-labelledby="tab-staff" hidden>
+        <div class="panel-head">
+          <div><h1>Staff accounts</h1><p class="panel-lead" id="staff-count"></p></div>
+          <div class="head-actions">
+            <button type="button" class="button quiet" id="open-role">Change a role</button>
+            <button type="button" class="button" id="open-add-staff">Add staff account</button>
           </div>
-          <label class="field">First password
-            <input id="staff-password" type="password" autocomplete="new-password" minlength="8" required>
-            <span class="hint">At least 8 characters. They can change it on their account page.</span>
-          </label>
-          <button type="submit" class="button" id="staff-save">Create account</button>
-        </form>
+        </div>
+        <p class="lock-note" id="staff-lock-note" hidden>Only an admin can create staff accounts or change roles.</p>
+        <ul class="staff-cards" id="staff-cards"></ul>
+      </section>
+    </main>
+  </div>
 
-        <form class="admin-box admin-form" id="role-form" novalidate>
-          <h2>Change a role</h2>
-          <label class="field">Email of the account<input id="role-email" type="email" autocomplete="off" required></label>
-          <div class="field">
-            <label for="role-role">New account type</label>
-            <select id="role-role">
-            <option value="Staff">Staff</option>
-            <option value="Admin">Admin</option>
-          </select>
-          </div>
-          <button type="submit" class="button" id="role-save">Change role</button>
-        </form>
+  <!-- one side panel for every form. it slides in from the right -->
+  <div class="drawer-shade" id="drawer-shade" hidden></div>
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+    <div class="drawer-head">
+      <h2 id="drawer-title"></h2>
+      <button type="button" class="drawer-close" id="drawer-close" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <form class="drawer-form" id="film-form" novalidate hidden>
+      <label class="field">Title<input id="film-title" required maxlength="100"></label>
+      <div class="pair">
+        <label class="field">Genre<input id="film-genre" required maxlength="40"></label>
+        <label class="field">Year<input id="film-year" type="number" min="1900" max="2100" required></label>
       </div>
-    </section>
-  </main>
+      <div class="pair">
+        <label class="field">Length (minutes)<input id="film-minutes" type="number" min="1" max="600" required></label>
+        <label class="field">Age rating<input id="film-age" type="number" min="0" max="18" required></label>
+      </div>
+      <label class="field">Description<input id="film-description" maxlength="500"></label>
+      <label class="field">Poster file<input id="film-poster" placeholder="harbour.jpg" maxlength="200"></label>
+      <label class="field">Trailer link<input id="film-trailer" placeholder="https://www.youtube.com/watch?v=…" maxlength="300">
+        <span class="hint">Optional. Leave empty if there is no trailer yet.</span></label>
+      <button type="submit" class="button" id="film-save">Save film</button>
+    </form>
+
+    <form class="drawer-form" id="upload-form" novalidate hidden>
+      <p class="drawer-note">A .csv file with one film on each line. Films already in the list are left as they are.</p>
+      <label class="drop-zone" id="drop-zone">
+        <input id="upload-file" type="file" accept=".csv">
+        <strong id="drop-text">Choose a .csv file</strong>
+        <span>or drop it here</span>
+      </label>
+      <button type="submit" class="button" id="upload-button">Load file</button>
+    </form>
+
+    <form class="drawer-form" id="showing-form" novalidate hidden>
+      <div class="field">
+        <label for="showing-film">Film</label>
+        <select id="showing-film" required></select>
+      </div>
+      <div class="pair">
+        <label class="field">Screen<input id="showing-screen" type="number" min="1" value="1" required></label>
+        <label class="field">Price (Rs)<input id="showing-price" type="number" min="0" step="10" value="250" required></label>
+      </div>
+      <label class="field">Starts at<input id="showing-start" type="datetime-local" required></label>
+      <button type="submit" class="button" id="showing-save">Add showing</button>
+    </form>
+
+    <form class="drawer-form" id="staff-form" novalidate hidden>
+      <label class="field">Email<input id="staff-email" type="email" autocomplete="off" required></label>
+      <div class="field">
+        <label for="staff-role">Account type</label>
+        <select id="staff-role">
+          <option value="Staff">Staff</option>
+          <option value="Admin">Admin</option>
+        </select>
+      </div>
+      <label class="field">First password
+        <input id="staff-password" type="password" autocomplete="new-password" minlength="8" required>
+        <span class="hint">At least 8 characters. They can change it on their account page.</span>
+      </label>
+      <button type="submit" class="button" id="staff-save">Create account</button>
+    </form>
+
+    <form class="drawer-form" id="role-form" novalidate hidden>
+      <label class="field">Email of the account<input id="role-email" type="email" autocomplete="off" required></label>
+      <div class="field">
+        <label for="role-role">New account type</label>
+        <select id="role-role">
+          <option value="Staff">Staff</option>
+          <option value="Admin">Admin</option>
+        </select>
+      </div>
+      <button type="submit" class="button" id="role-save">Change role</button>
+    </form>
+  </aside>
 
   <script src="/js/site.js?v=6"></script>
-  <script src="/js/admin.js?v=1"></script>
+  <script src="/js/admin.js?v=2"></script>
 </body>
 </html>

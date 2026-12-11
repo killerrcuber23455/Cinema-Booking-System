@@ -149,6 +149,21 @@ public class FakeUserRepository : IUserRepository
         return false;
     }
 
+    // every staff and admin account in email order, without the hash or salt, like the real query (card 453)
+    public UserRecord[] GetStaffAccounts()
+    {
+        List<UserRecord> staff = new List<UserRecord>();
+        foreach (UserRecord user in _users)
+        {
+            if (user.Role == Role.Staff || user.Role == Role.Admin)
+            {
+                staff.Add(new UserRecord(user.Id, user.Email, "", "", user.Role, 0, null, null));
+            }
+        }
+        staff.Sort((first, second) => string.CompareOrdinal(first.Email, second.Email));
+        return staff.ToArray();
+    }
+
     public bool HasAnyAdmin()
     {
         for (int index = 0; index < _users.Count; index++)

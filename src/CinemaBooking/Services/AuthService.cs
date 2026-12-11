@@ -359,11 +359,16 @@ namespace CinemaBooking.Services
         }
 
         // card 453: staff and admins see who has a staff or admin account. a member sees nothing
-        // red step: nobody gets the list yet
         public UserRecord[] ListStaff(Role acting_role, out string error_message)
         {
+            if (acting_role != Role.Staff && acting_role != Role.Admin)
+            {
+                error_message = NOT_STAFF_LIST_MESSAGE;
+                return new UserRecord[0];
+            }
+
             error_message = "";
-            return new UserRecord[0];
+            return _user_repository.GetStaffAccounts();
         }
 
         // card 455: an admin changes the role of another user

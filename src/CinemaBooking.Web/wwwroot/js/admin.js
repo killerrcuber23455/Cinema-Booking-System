@@ -1,17 +1,19 @@
-// the admin page: films, showings, members, tiers and staff accounts (card 453) (owner: divyesh)
-// the page holds no rules. every add, edit and remove goes to /api/admin and the C# services decide
-// who may do it, so the page only shows their answers. text from the api always goes in with textContent
+// the admin desk: overview, check a booking, films, showings, members, tier rules and staff accounts (card 453) (owner: divyesh)
+// the page holds no rules. every number and every change goes through /api/admin and the C# services decide
+// who may do what, so the page only shows their answers. text from the api always goes in with textContent
 
 let signed_in_user = null;
 let all_films = [];
 let all_members = [];
 let editing_film_id = null;
 
-// ---------- messages ----------
+const reduce_motion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// ---------- small helpers ----------
 
 function showMessage(text, good) {
     const box = document.getElementById("admin-message");
-    box.className = good ? "message good" : "message refused";
+    box.className = good ? "message good desk-message" : "message refused desk-message";
     document.getElementById("admin-message-badge").textContent = good ? "✓" : "!";
     document.getElementById("admin-message-text").textContent = text;
     box.hidden = false;
@@ -31,18 +33,18 @@ function asSentence(text) {
     return /[.!?]$/.test(first) ? first : first + ".";
 }
 
-// sends a request and gives back { ok, body }. a network failure becomes a plain message
+// sends a request and gives back { ok, status, body }. a network failure becomes a plain message
 async function callApi(address, options) {
     let response;
     try {
         response = await fetch(address, options || {});
     } catch (error) {
-        return { ok: false, body: { message: "the cinema could not be reached, please try again" } };
+        return { ok: false, status: 0, body: { message: "the cinema could not be reached, please try again" } };
     }
 
     if (response.status === 401) {
         window.location.href = "/";
-        return { ok: false, body: { message: "sign in as staff or admin" } };
+        return { ok: false, status: 401, body: { message: "sign in as staff or admin" } };
     }
 
     let body = null;
@@ -51,7 +53,7 @@ async function callApi(address, options) {
     } catch (error) {
         body = null;
     }
-    return { ok: response.ok, body: body || {} };
+    return { ok: response.ok, status: response.status, body: body || {} };
 }
 
 function sendJson(address, method, data) {
@@ -79,74 +81,205 @@ function isAdmin() {
     return signed_in_user && signed_in_user.role === "Admin";
 }
 
-// ---------- tabs ----------
+function plural(count, one, many) {
+    return count.toLocaleString("en-GB") + " " + (count === 1 ? one : many);
+}
 
-const TAB_NAMES = ["films", "showings", "members", "tiers", "staff"];
-const loaded_tabs = {};
+const DAY_OPTIONS = { weekday: "short", day: "numeric", month: "short" };
+const TIME_OPTIONS = { hour: "2-digit", minute: "2-digit" };
 
-function openTab(name, move_focus) {
-    for (const other of TAB_NAMES) {
+function dayText(value) {
+    return new Date(value).toLocaleDateString("en-GB", DAY_OPTIONS);
+}
+
+function timeText(value) {
+    return new Date(value).toLocaleTimeString("en-GB", TIME_OPTIONS);
+}
+
+// "2 min ago", "3 h ago", for the latest bookings
+function agoText(value) {
+    const minutes = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 60000));
+    if (minutes < 1) { return "just now"; }
+    if (minutes < 60) { return minutes + " min ago"; }
+    return Math.round(minutes / 60) + " h ago";
+}
+
+// counts a number up from 0 once, easing out. less motion gets the number straight away
+function countUp(element, target) {
+    if (reduce_motion || target <= 0) {
+        element.textContent = target.toLocaleString("en-GB");
+        return;
+    }
+    const duration = 1000;
+    const started = performance.now();
+    function step(now) {
+        const done = Math.min(1, (now - started) / duration);
+        const eased = 1 - Math.pow(1 - done, 3);
+        element.textContent = Math.round(target * eased).toLocaleString("en-GB");
+        if (done < 1) {
+            requestAnimationFrame(step);
+        }
+    }
+    requestAnimationFrame(step);
+}
+
+// a fill bar grows to its width on the next frame, so the transition in the css plays
+function makeFillBar(fraction) {
+    const bar = makeElement("div", "fill-bar");
+    const fill = document.createElement("i");
+    bar.appendChild(fill);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        fill.style.width = Math.round(Math.min(1, Math.max(0, fraction)) * 100) + "%";
+    }));
+    return bar;
+}
+
+function cell(text, class_name) {
+    return makeElement("td", class_name || "", text === undefined || text === null ? "" : String(text));
+}
+
+// ---------- the panels ----------
+
+const PANELS = ["overview", "desk", "films", "showings", "members", "tiers", "staff"];
+const loaded_panels = {};
+
+function openPanel(name, move_focus) {
+    for (const other of PANELS) {
         const tab = document.getElementById("tab-" + other);
         const panel = document.getElementById("panel-" + other);
         const chosen = other === name;
         tab.setAttribute("aria-selected", chosen ? "true" : "false");
         tab.tabIndex = chosen ? 0 : -1;
         panel.hidden = !chosen;
+        panel.classList.remove("opening");
     }
+
+    // the opening sequence: the panel's parts rise in one after another
+    const panel = document.getElementById("panel-" + name);
+    void panel.offsetWidth;
+    panel.classList.add("opening");
+
     if (move_focus) {
         document.getElementById("tab-" + name).focus();
     }
     hideMessage();
     history.replaceState(null, "", "#" + name);
 
-    // each part is read from the api the first time it is opened
-    if (!loaded_tabs[name]) {
-        loaded_tabs[name] = true;
+    // the overview is read fresh each time, the other parts the first time they open
+    if (name === "overview") { loadOverview(); }
+    if (name === "desk") { loadDeskToday(); }
+    if (!loaded_panels[name]) {
+        loaded_panels[name] = true;
         if (name === "films") { loadFilms(); }
         if (name === "showings") { loadShowings(); }
         if (name === "members") { loadMembers(); }
         if (name === "tiers") { loadTiers(); }
+        if (name === "staff") { loadStaff(); }
     }
 }
 
-function setUpTabs() {
-    TAB_NAMES.forEach((name, index) => {
+function setUpNav() {
+    PANELS.forEach((name, index) => {
         const tab = document.getElementById("tab-" + name);
-        tab.addEventListener("click", () => openTab(name, false));
-        // left and right arrows move along the tabs, home and end jump to the ends
+        tab.addEventListener("click", () => openPanel(name, false));
+        // up and down arrows move along the sidebar, home and end jump to the ends
         tab.addEventListener("keydown", (event) => {
             let next = -1;
-            if (event.key === "ArrowRight") { next = (index + 1) % TAB_NAMES.length; }
-            else if (event.key === "ArrowLeft") { next = (index - 1 + TAB_NAMES.length) % TAB_NAMES.length; }
+            if (event.key === "ArrowDown" || event.key === "ArrowRight") { next = (index + 1) % PANELS.length; }
+            else if (event.key === "ArrowUp" || event.key === "ArrowLeft") { next = (index - 1 + PANELS.length) % PANELS.length; }
             else if (event.key === "Home") { next = 0; }
-            else if (event.key === "End") { next = TAB_NAMES.length - 1; }
+            else if (event.key === "End") { next = PANELS.length - 1; }
             if (next >= 0) {
                 event.preventDefault();
-                openTab(TAB_NAMES[next], true);
+                openPanel(PANELS[next], true);
             }
         });
     });
 }
 
+// ---------- the side panel ----------
+
+const FORMS = ["film-form", "upload-form", "showing-form", "staff-form", "role-form"];
+let drawer_opener = null;
+
+function openDrawer(form_id, title, opener) {
+    drawer_opener = opener || null;
+    hideMessage();
+    document.getElementById("drawer-title").textContent = title;
+    for (const id of FORMS) {
+        document.getElementById(id).hidden = id !== form_id;
+    }
+    const shade = document.getElementById("drawer-shade");
+    const drawer = document.getElementById("drawer");
+    shade.classList.remove("closing");
+    drawer.classList.remove("closing");
+    shade.hidden = false;
+    drawer.hidden = false;
+    const first = document.querySelector("#" + form_id + " input, #" + form_id + " button.pick-button");
+    if (first) {
+        first.focus();
+    }
+}
+
+function closeDrawer() {
+    const shade = document.getElementById("drawer-shade");
+    const drawer = document.getElementById("drawer");
+    if (drawer.hidden) {
+        return;
+    }
+    const finish = () => {
+        shade.hidden = true;
+        drawer.hidden = true;
+        shade.classList.remove("closing");
+        drawer.classList.remove("closing");
+        if (drawer_opener) {
+            drawer_opener.focus();
+        }
+    };
+    if (reduce_motion) {
+        finish();
+        return;
+    }
+    shade.classList.add("closing");
+    drawer.classList.add("closing");
+    setTimeout(finish, 220);
+}
+
+function setUpDrawer() {
+    document.getElementById("drawer-close").addEventListener("click", closeDrawer);
+    document.getElementById("drawer-shade").addEventListener("click", closeDrawer);
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+            closeDrawer();
+        }
+    });
+}
+
+// after a save the message shows on the page behind, so the drawer closes first
+function savedAndClose(text) {
+    closeDrawer();
+    showMessage(text, true);
+}
+
 // ---------- a row that asks before it removes ----------
 
 // the remove button turns into a small question inside the row, like cancelling a booking
-function addRemoveQuestion(row, side, question, remove) {
-    const remove_button = makeElement("button", "button quiet small-button", "Remove");
+function addRemoveQuestion(row, actions, question, remove) {
+    const remove_button = makeElement("button", "small-button", "Remove");
     remove_button.type = "button";
-    side.appendChild(remove_button);
+    actions.appendChild(remove_button);
 
     remove_button.addEventListener("click", () => {
         remove_button.hidden = true;
-        const ask = makeElement("div", "row-ask");
-        ask.appendChild(makeElement("span", "row-ask-text", question));
-        const yes = makeElement("button", "button small-button", "Yes, remove");
-        const keep = makeElement("button", "button quiet small-button", "Keep");
+        const ask = makeElement("span", "row-ask");
+        ask.appendChild(makeElement("span", "ask-text", question));
+        const yes = makeElement("button", "small-button danger", "Yes, remove");
+        const keep = makeElement("button", "small-button", "Keep");
         yes.type = "button";
         keep.type = "button";
         ask.appendChild(yes);
         ask.appendChild(keep);
-        side.appendChild(ask);
+        actions.appendChild(ask);
         row.classList.add("asking");
         keep.focus();
 
@@ -163,13 +296,204 @@ function addRemoveQuestion(row, side, question, remove) {
     });
 }
 
+// ---------- overview ----------
+
+function greetingFor(hour) {
+    if (hour < 12) { return "Good morning"; }
+    if (hour < 18) { return "Good afternoon"; }
+    return "Good evening";
+}
+
+async function loadOverview() {
+    const now = new Date();
+    document.getElementById("today-date").textContent =
+        now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+    const first_name = (signed_in_user.name || "").split(" ")[0];
+    document.getElementById("greeting").textContent = greetingFor(now.getHours()) + (first_name ? ", " + first_name : "");
+
+    const answer = await callApi("/api/admin/overview");
+    if (!answer.ok) {
+        showMessage(asSentence(answer.body.message || "the overview could not be read"), false);
+        return;
+    }
+    const report = answer.body;
+
+    document.getElementById("live-text").textContent = "Live, " + plural(report.showingsToday || 0, "showing", "showings") + " today";
+    countUp(document.getElementById("kpi-bookings"), report.bookingsToday || 0);
+    countUp(document.getElementById("kpi-seats"), report.seatsSoldToday || 0);
+    countUp(document.getElementById("kpi-members"), report.members || 0);
+    countUp(document.getElementById("kpi-points"), report.pointsUsedToday || 0);
+    document.getElementById("kpi-bookings-note").textContent = "since midnight";
+    document.getElementById("kpi-seats-note").textContent = "of " + (report.seatsToday || 0).toLocaleString("en-GB") + " across today's showings";
+    // 100 points are worth Rs 50, the same rate LoyaltyService uses
+    document.getElementById("kpi-points-note").textContent = "about Rs " + Math.round((report.pointsUsedToday || 0) / 2).toLocaleString("en-GB") + " in discounts";
+
+    drawHourChart(report.bookingsByHour || []);
+    drawLatest(report.latest || []);
+    drawToday(document.getElementById("tonight-list"), report.today || [], false);
+    document.getElementById("tonight-count").textContent = plural((report.today || []).length, "showing", "showings");
+}
+
+function drawHourChart(hours) {
+    const chart = document.getElementById("hour-chart");
+    chart.textContent = "";
+    let highest = 0;
+    for (const count of hours) {
+        highest = Math.max(highest, count);
+    }
+    const now_hour = new Date().getHours();
+
+    hours.forEach((count, index) => {
+        const hour = 10 + index;
+        const bar = makeElement("div", count === 0 ? "hour-bar empty" : "hour-bar");
+        if (hour === now_hour) {
+            bar.classList.add("now");
+        }
+        bar.style.height = highest === 0 ? "4px" : Math.max(4, Math.round(count / highest * 100)) + "%";
+        bar.style.animationDelay = (index * 0.05) + "s";
+        bar.dataset.tip = hour + ":00, " + plural(count, "booking", "bookings");
+        chart.appendChild(bar);
+    });
+}
+
+function drawLatest(latest) {
+    const list = document.getElementById("latest-list");
+    list.textContent = "";
+    if (latest.length === 0) {
+        list.appendChild(makeElement("li", "latest-meta", "No bookings yet today."));
+        return;
+    }
+    latest.forEach((booking, index) => {
+        const item = makeElement("li", index === 0 ? "fresh" : "");
+        const text = makeElement("div", "");
+        text.appendChild(makeElement("div", "latest-film", booking.filmTitle || "Booking"));
+        const seats = booking.seats && booking.seats.length ? ", seats " + booking.seats.join(", ") : "";
+        text.appendChild(makeElement("div", "latest-meta", booking.reference + seats));
+        item.appendChild(text);
+        item.appendChild(makeElement("span", "latest-ago", agoText(booking.createdAt)));
+        list.appendChild(item);
+    });
+}
+
+function drawToday(list, showings, compact) {
+    list.textContent = "";
+    if (showings.length === 0) {
+        list.appendChild(makeElement("li", "empty-line", "No showings today."));
+        return;
+    }
+    const now = Date.now();
+    for (const showing of showings) {
+        const item = makeElement("li", "tonight-item");
+        if (new Date(showing.startsAt).getTime() < now) {
+            item.classList.add("started");
+        }
+        const top = makeElement("div", "tonight-top");
+        top.appendChild(makeElement("span", "tonight-film", showing.filmTitle || "Showing " + showing.showingId));
+        top.appendChild(makeElement("span", "tonight-time", timeText(showing.startsAt)));
+        item.appendChild(top);
+        item.appendChild(makeElement("div", "tonight-meta",
+            "Screen " + showing.screenId + ", " + showing.seatsSold + " of " + showing.seatsTotal + " seats sold"));
+        item.appendChild(makeFillBar(showing.seatsTotal ? showing.seatsSold / showing.seatsTotal : 0));
+        list.appendChild(item);
+    }
+}
+
+// ---------- check a booking (the staff desk) ----------
+
+const recent_references = [];
+
+async function loadDeskToday() {
+    const answer = await callApi("/api/admin/overview");
+    if (answer.ok) {
+        drawToday(document.getElementById("desk-today"), answer.body.today || [], true);
+    }
+    setTimeout(() => document.getElementById("ref-input").focus(), 50);
+}
+
+async function checkBooking(event) {
+    if (event) {
+        event.preventDefault();
+    }
+    const input = document.getElementById("ref-input");
+    const reference = input.value.trim().toUpperCase();
+    const result = document.getElementById("desk-result");
+    if (reference === "") {
+        input.focus();
+        return;
+    }
+
+    const answer = await whileBusy(document.getElementById("ref-button"), "Finding…",
+        () => callApi("/api/admin/bookings/" + encodeURIComponent(reference)));
+    result.textContent = "";
+
+    if (!answer.ok) {
+        result.appendChild(makeElement("p", "desk-missing",
+            "No booking with reference " + reference + ". Check the letters and numbers with the customer."));
+        return;
+    }
+
+    rememberReference(reference);
+    result.appendChild(makeDeskTicket(answer.body));
+}
+
+function makeDeskTicket(booking) {
+    const cancelled = booking.status === "Cancelled";
+    const ticket = makeElement("article", cancelled ? "desk-ticket cancelled" : "desk-ticket");
+    ticket.appendChild(makeElement("div", "desk-ticket-art"));
+    const body = makeElement("div", "desk-ticket-body");
+
+    const top = makeElement("div", "desk-ticket-top");
+    top.appendChild(makeElement("span", "desk-ticket-ref", booking.reference));
+    top.appendChild(makeElement("span", cancelled ? "status-chip cancelled" : "status-chip confirmed", cancelled ? "Cancelled" : "Booked"));
+    body.appendChild(top);
+
+    body.appendChild(makeElement("h2", "", booking.filmTitle || "Film"));
+    if (booking.screenId) {
+        body.appendChild(makeElement("div", "desk-ticket-when",
+            dayText(booking.startsAt) + ", " + timeText(booking.startsAt) + ", Screen " + booking.screenId));
+    }
+
+    const facts = makeElement("div", "desk-ticket-facts");
+    const fact = (label, value, plain) => {
+        const box = makeElement("div", "");
+        box.appendChild(makeElement("small", "", label));
+        box.appendChild(makeElement("b", plain ? "plain" : "", value));
+        facts.appendChild(box);
+    };
+    fact("Seats", (booking.seats || []).join(", ") || "None");
+    fact("Name", booking.name || "Guest", true);
+    fact("Paid", "Rs " + Number(booking.total || 0).toLocaleString("en-GB"));
+    body.appendChild(facts);
+
+    ticket.appendChild(body);
+    return ticket;
+}
+
+function rememberReference(reference) {
+    const at = recent_references.indexOf(reference);
+    if (at !== -1) {
+        recent_references.splice(at, 1);
+    }
+    recent_references.unshift(reference);
+    recent_references.length = Math.min(recent_references.length, 4);
+
+    const box = document.getElementById("ref-recent");
+    box.textContent = "Recent:";
+    for (const ref of recent_references) {
+        const button = makeElement("button", "", ref);
+        button.type = "button";
+        button.addEventListener("click", () => {
+            document.getElementById("ref-input").value = ref;
+            checkBooking();
+        });
+        box.appendChild(button);
+    }
+    box.hidden = false;
+}
+
 // ---------- films ----------
 
 async function loadFilms() {
-    const list = document.getElementById("film-list");
-    list.textContent = "";
-    list.appendChild(makeElement("li", "admin-empty", "Loading films…"));
-
     const answer = await callApi("/api/films");
     all_films = Array.isArray(answer.body) ? answer.body : [];
     drawFilms();
@@ -177,32 +501,29 @@ async function loadFilms() {
 }
 
 function drawFilms() {
-    const list = document.getElementById("film-list");
-    list.textContent = "";
-    document.getElementById("film-count").textContent = all_films.length + (all_films.length === 1 ? " film" : " films");
+    const rows = document.getElementById("film-rows");
+    rows.textContent = "";
+    document.getElementById("film-count").textContent = plural(all_films.length, "film", "films") + " on the catalogue";
 
-    if (all_films.length === 0) {
-        list.appendChild(makeElement("li", "admin-empty", "No films yet. Add one, or load a film file."));
-        return;
-    }
+    all_films.forEach((film, index) => {
+        const row = document.createElement("tr");
+        row.style.animationDelay = Math.min(index * 0.03, 0.4) + "s";
+        row.appendChild(cell(film.title, "title-cell"));
+        row.appendChild(cell(film.genre, "muted-cell"));
+        row.appendChild(cell(film.year, "muted-cell"));
+        row.appendChild(cell(film.durationMinutes + " min", "muted-cell"));
+        row.appendChild(cell(film.ageRating > 0 ? film.ageRating + "+" : "All ages"));
+        const has_trailer = film.trailerUrl && film.trailerUrl.trim() !== "";
+        row.appendChild(cell(has_trailer ? "Added" : "None yet", has_trailer ? "trailer-yes" : "trailer-no"));
 
-    for (const film of all_films) {
-        const row = makeElement("li", "admin-row");
-        const main = makeElement("div", "admin-row-main");
-        main.appendChild(makeElement("p", "admin-row-title", film.title));
-        const facts = film.genre + ", " + film.year + ", " + film.durationMinutes + " min, "
-            + (film.ageRating > 0 ? film.ageRating + "+" : "all ages");
-        main.appendChild(makeElement("p", "admin-row-facts", facts));
-        row.appendChild(main);
-
-        const side = makeElement("div", "admin-row-side");
+        const actions = makeElement("td", "actions-cell");
         if (isAdmin()) {
-            const edit = makeElement("button", "button quiet small-button", "Edit");
+            const edit = makeElement("button", "small-button", "Edit");
             edit.type = "button";
-            edit.addEventListener("click", () => startEditingFilm(film));
-            side.appendChild(edit);
+            edit.addEventListener("click", () => startEditingFilm(film, edit));
+            actions.appendChild(edit);
 
-            addRemoveQuestion(row, side, "Remove " + film.title + "?", async () => {
+            addRemoveQuestion(row, actions, "Remove " + film.title + "?", async () => {
                 const answer = await callApi("/api/admin/films/" + film.id, { method: "DELETE" });
                 if (answer.ok) {
                     showMessage(film.title + " is removed.", true);
@@ -213,14 +534,50 @@ function drawFilms() {
                 }
             });
         }
-        row.appendChild(side);
-        list.appendChild(row);
-    }
+        row.appendChild(actions);
+        rows.appendChild(row);
+    });
 }
 
-function filmFormValues() {
-    return {
-        id: editing_film_id === null ? nextFilmId() : editing_film_id,
+// a new film takes the next id after the highest one in the list
+function nextFilmId() {
+    let highest = 0;
+    for (const film of all_films) {
+        highest = Math.max(highest, film.id);
+    }
+    return highest + 1;
+}
+
+function fillFilmForm(film) {
+    document.getElementById("film-title").value = film ? film.title || "" : "";
+    document.getElementById("film-genre").value = film ? film.genre || "" : "";
+    document.getElementById("film-year").value = film ? film.year || "" : "";
+    document.getElementById("film-minutes").value = film ? film.durationMinutes || "" : "";
+    document.getElementById("film-age").value = film ? film.ageRating || 0 : "";
+    document.getElementById("film-description").value = film ? film.description || "" : "";
+    document.getElementById("film-poster").value = film ? film.posterFile || "" : "";
+    document.getElementById("film-trailer").value = film ? film.trailerUrl || "" : "";
+}
+
+function startAddingFilm(opener) {
+    editing_film_id = null;
+    fillFilmForm(null);
+    document.getElementById("film-save").textContent = "Add film";
+    openDrawer("film-form", "Add a film", opener);
+}
+
+function startEditingFilm(film, opener) {
+    editing_film_id = film.id;
+    fillFilmForm(film);
+    document.getElementById("film-save").textContent = "Save changes";
+    openDrawer("film-form", "Edit " + film.title, opener);
+}
+
+async function saveFilm(event) {
+    event.preventDefault();
+    const editing = editing_film_id !== null;
+    const values = {
+        id: editing ? editing_film_id : nextFilmId(),
         title: document.getElementById("film-title").value,
         genre: document.getElementById("film-genre").value,
         year: Number(document.getElementById("film-year").value) || 0,
@@ -230,49 +587,6 @@ function filmFormValues() {
         posterFile: document.getElementById("film-poster").value,
         trailerUrl: document.getElementById("film-trailer").value
     };
-}
-
-// a new film takes the next id after the highest one in the list
-function nextFilmId() {
-    let highest = 0;
-    for (const film of all_films) {
-        if (film.id > highest) {
-            highest = film.id;
-        }
-    }
-    return highest + 1;
-}
-
-function startEditingFilm(film) {
-    editing_film_id = film.id;
-    document.getElementById("film-form-title").textContent = "Edit " + film.title;
-    document.getElementById("film-save").textContent = "Save changes";
-    document.getElementById("film-cancel-edit").hidden = false;
-    document.getElementById("film-title").value = film.title || "";
-    document.getElementById("film-genre").value = film.genre || "";
-    document.getElementById("film-year").value = film.year || "";
-    document.getElementById("film-minutes").value = film.durationMinutes || "";
-    document.getElementById("film-age").value = film.ageRating || 0;
-    document.getElementById("film-description").value = film.description || "";
-    document.getElementById("film-poster").value = film.posterFile || "";
-    document.getElementById("film-trailer").value = film.trailerUrl || "";
-    document.getElementById("film-form").classList.add("editing");
-    document.getElementById("film-title").focus();
-}
-
-function stopEditingFilm() {
-    editing_film_id = null;
-    document.getElementById("film-form").reset();
-    document.getElementById("film-form").classList.remove("editing");
-    document.getElementById("film-form-title").textContent = "Add a film";
-    document.getElementById("film-save").textContent = "Add film";
-    document.getElementById("film-cancel-edit").hidden = true;
-}
-
-async function saveFilm(event) {
-    event.preventDefault();
-    const values = filmFormValues();
-    const editing = editing_film_id !== null;
     const address = editing ? "/api/admin/films/" + editing_film_id : "/api/admin/films";
 
     const answer = await whileBusy(document.getElementById("film-save"), editing ? "Saving…" : "Adding…",
@@ -282,8 +596,8 @@ async function saveFilm(event) {
         showMessage(asSentence(answer.body.message || "the film could not be saved"), false);
         return;
     }
-    showMessage(values.title.trim() + (editing ? " is saved." : " is added."), true);
-    stopEditingFilm();
+    savedAndClose(values.title.trim() + (editing ? " is saved." : " is added."));
+    editing_film_id = null;
     await loadFilms();
 }
 
@@ -300,61 +614,71 @@ async function uploadFilmFile(event) {
     const answer = await whileBusy(document.getElementById("upload-button"), "Loading…",
         () => callApi("/api/admin/films/upload", { method: "POST", body: form }));
 
-    showMessage(asSentence(answer.body.message || (answer.ok ? "the film file is loaded" : "the film file could not be loaded")), answer.ok);
-    if (answer.ok) {
-        input.value = "";
-        await loadFilms();
+    const text = asSentence(answer.body.message || (answer.ok ? "the film file is loaded" : "the film file could not be loaded"));
+    if (!answer.ok) {
+        showMessage(text, false);
+        return;
+    }
+    input.value = "";
+    document.getElementById("drop-text").textContent = "Choose a .csv file";
+    savedAndClose(text);
+    await loadFilms();
+}
+
+function setUpDropZone() {
+    const zone = document.getElementById("drop-zone");
+    const input = document.getElementById("upload-file");
+    input.addEventListener("change", () => {
+        document.getElementById("drop-text").textContent =
+            input.files && input.files.length ? input.files[0].name : "Choose a .csv file";
+    });
+    for (const name of ["dragenter", "dragover"]) {
+        zone.addEventListener(name, () => zone.classList.add("over"));
+    }
+    for (const name of ["dragleave", "drop"]) {
+        zone.addEventListener(name, () => zone.classList.remove("over"));
     }
 }
 
 // ---------- showings ----------
 
-const WHEN_OPTIONS = { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" };
-
-function whenText(starts_at) {
-    return new Date(starts_at).toLocaleString("en-GB", WHEN_OPTIONS);
-}
-
 async function loadShowings() {
-    const list = document.getElementById("showing-list");
-    list.textContent = "";
-    list.appendChild(makeElement("li", "admin-empty", "Loading showings…"));
-
     if (all_films.length === 0) {
         await loadFilms();
     }
     const answer = await callApi("/api/admin/showings");
-    const showings = Array.isArray(answer.body) ? answer.body : [];
     if (!answer.ok) {
         showMessage(asSentence(answer.body.message || "the showings could not be read"), false);
     }
-    drawShowings(showings);
+    drawShowings(Array.isArray(answer.body) ? answer.body : []);
 }
 
+// every showing has 8 rows of 12 seats, the same grid ShowingAdminService makes
+const SEATS_PER_SHOWING = 96;
+
 function drawShowings(showings) {
-    const list = document.getElementById("showing-list");
-    list.textContent = "";
-    document.getElementById("showing-count").textContent = showings.length + (showings.length === 1 ? " showing" : " showings");
+    const rows = document.getElementById("showing-rows");
+    rows.textContent = "";
+    document.getElementById("showing-count").textContent = plural(showings.length, "showing", "showings") + " on sale";
 
-    if (showings.length === 0) {
-        list.appendChild(makeElement("li", "admin-empty", "No showings yet. Add one with the form."));
-        return;
-    }
+    showings.forEach((showing, index) => {
+        const row = document.createElement("tr");
+        row.style.animationDelay = Math.min(index * 0.03, 0.4) + "s";
+        row.appendChild(cell(showing.filmTitle || "Film " + showing.filmId, "title-cell"));
+        row.appendChild(cell(dayText(showing.startsAt), "muted-cell"));
+        row.appendChild(cell(timeText(showing.startsAt)));
+        row.appendChild(cell("Screen " + showing.screenId, "muted-cell"));
+        row.appendChild(cell("Rs " + showing.price, "muted-cell"));
 
-    for (const showing of showings) {
-        const row = makeElement("li", "admin-row");
-        const main = makeElement("div", "admin-row-main");
-        main.appendChild(makeElement("p", "admin-row-title", showing.filmTitle || "Film " + showing.filmId));
-        main.appendChild(makeElement("p", "admin-row-facts",
-            whenText(showing.startsAt) + ", screen " + showing.screenId + ", Rs " + showing.price));
-        row.appendChild(main);
+        const sold = makeElement("td", "");
+        const sold_box = makeElement("div", "sold-cell");
+        sold_box.appendChild(makeFillBar(showing.seatsTaken / SEATS_PER_SHOWING));
+        sold_box.appendChild(makeElement("span", "", showing.seatsTaken + " of " + SEATS_PER_SHOWING));
+        sold.appendChild(sold_box);
+        row.appendChild(sold);
 
-        const side = makeElement("div", "admin-row-side");
-        const taken = makeElement("span", showing.seatsTaken > 0 ? "seat-chip booked" : "seat-chip",
-            showing.seatsTaken + (showing.seatsTaken === 1 ? " seat booked" : " seats booked"));
-        side.appendChild(taken);
-
-        addRemoveQuestion(row, side, "Remove this showing?", async () => {
+        const actions = makeElement("td", "actions-cell");
+        addRemoveQuestion(row, actions, "Remove this showing?", async () => {
             const answer = await callApi("/api/admin/showings/" + showing.id, { method: "DELETE" });
             if (answer.ok) {
                 showMessage("The showing is removed.", true);
@@ -363,9 +687,9 @@ function drawShowings(showings) {
             }
             await loadShowings();
         });
-        row.appendChild(side);
-        list.appendChild(row);
-    }
+        row.appendChild(actions);
+        rows.appendChild(row);
+    });
 }
 
 function fillFilmChoice() {
@@ -399,7 +723,7 @@ async function saveShowing(event) {
         showMessage(asSentence(answer.body.message || "the showing could not be added"), false);
         return;
     }
-    showMessage("The showing is added.", true);
+    savedAndClose("The showing is added.");
     await loadShowings();
 }
 
@@ -408,7 +732,6 @@ async function saveShowing(event) {
 const TIER_ORDER = ["Standard", "Silver", "Gold"];
 
 async function loadMembers() {
-    document.getElementById("member-rows").textContent = "";
     const answer = await callApi("/api/admin/members");
     if (!answer.ok) {
         showMessage(asSentence(answer.body.message || "the members could not be read"), false);
@@ -419,6 +742,7 @@ async function loadMembers() {
 
     // most points first, so the members to look after are at the top
     all_members.sort((a, b) => b.points - a.points);
+    document.getElementById("member-count").textContent = plural(all_members.length, "member", "members");
     drawTierTotals();
     drawMembers();
 }
@@ -435,9 +759,11 @@ function drawTierTotals() {
         }
         const total = makeElement("div", "tier-total");
         total.dataset.tier = tier;
-        total.appendChild(makeElement("span", "tier-total-number", String(count)));
-        total.appendChild(makeElement("span", "tier-total-label", tier + (count === 1 ? " member" : " members")));
+        const number = makeElement("strong", "", "0");
+        total.appendChild(number);
+        total.appendChild(makeElement("span", "", tier + (count === 1 ? " member" : " members")));
         box.appendChild(total);
+        countUp(number, count);
     }
 }
 
@@ -445,6 +771,10 @@ function drawMembers() {
     const rows = document.getElementById("member-rows");
     rows.textContent = "";
     const wanted = document.getElementById("member-search").value.trim().toLowerCase();
+    let most_points = 0;
+    for (const member of all_members) {
+        most_points = Math.max(most_points, member.points);
+    }
     let shown = 0;
 
     for (const member of all_members) {
@@ -452,26 +782,35 @@ function drawMembers() {
         if (wanted !== "" && !text.includes(wanted)) {
             continue;
         }
-        shown++;
         const row = document.createElement("tr");
-        row.appendChild(makeElement("td", "", member.name));
-        row.appendChild(makeElement("td", "muted-cell", member.email));
+        row.style.animationDelay = Math.min(shown * 0.03, 0.4) + "s";
+        shown++;
+        row.appendChild(cell(member.name, "title-cell"));
+        row.appendChild(cell(member.email, "muted-cell"));
+
         const tier_cell = document.createElement("td");
         const chip = makeElement("span", "tier-chip", member.tier);
         chip.dataset.tier = member.tier;
         tier_cell.appendChild(chip);
         row.appendChild(tier_cell);
-        row.appendChild(makeElement("td", "number", member.points.toLocaleString("en-GB")));
-        row.appendChild(makeElement("td", "number muted-cell", member.lifetimePoints.toLocaleString("en-GB")));
+
+        const points = document.createElement("td");
+        const points_box = makeElement("div", "points-cell");
+        points_box.appendChild(makeFillBar(most_points ? member.points / most_points : 0));
+        points_box.appendChild(makeElement("span", "", member.points.toLocaleString("en-GB")));
+        points.appendChild(points_box);
+        row.appendChild(points);
+
+        row.appendChild(cell(member.lifetimePoints.toLocaleString("en-GB"), "number muted-cell"));
         rows.appendChild(row);
     }
 
     const empty = document.getElementById("member-empty");
-    empty.textContent = all_members.length === 0 ? "No members yet." : "No member matches that search.";
+    empty.textContent = all_members.length === 0 ? "No members yet. They appear here when they sign up." : "No member matches that search.";
     empty.hidden = shown > 0;
 }
 
-// ---------- tiers ----------
+// ---------- tier rules ----------
 
 async function loadTiers() {
     const answer = await callApi("/api/admin/tiers");
@@ -482,22 +821,61 @@ async function loadTiers() {
         return;
     }
 
-    for (const row of answer.body.rows || []) {
+    document.getElementById("points-rate").textContent =
+        asSentence(answer.body.pointsRate || "") + " Every 100 points is worth Rs 50 off a booking.";
+
+    (answer.body.rows || []).forEach((row, index) => {
         const card = makeElement("li", "tier-card");
         card.dataset.tier = row.tier;
-        card.appendChild(makeElement("h2", "tier-card-name", row.tier));
+        card.style.animation = "rise .5s cubic-bezier(.2,.8,.2,1) both";
+        card.style.animationDelay = (index * 0.08) + "s";
+        card.appendChild(makeElement("h2", "", row.tier));
         card.appendChild(makeElement("p", "tier-card-from",
             row.fromPoints === 0 ? "From the first booking" : "From " + row.fromPoints.toLocaleString("en-GB") + " points earned"));
-        const facts = makeElement("ul", "tier-card-facts");
-        facts.appendChild(makeElement("li", "", row.discountPercent > 0 ? row.discountPercent + "% off every booking" : "No discount"));
-        facts.appendChild(makeElement("li", "", "Points earned × " + row.pointsMultiplier));
+        const facts = makeElement("ul", "");
+        const fact = (label, value) => {
+            const item = makeElement("li", "");
+            item.appendChild(makeElement("span", "", label));
+            item.appendChild(makeElement("b", "", value));
+            facts.appendChild(item);
+        };
+        fact("Discount", row.discountPercent > 0 ? row.discountPercent + "%" : "None");
+        fact("Points earned", "× " + row.pointsMultiplier);
         card.appendChild(facts);
         cards.appendChild(card);
-    }
-    document.getElementById("points-rate").textContent = asSentence(answer.body.pointsRate || "");
+    });
 }
 
 // ---------- staff accounts ----------
+
+async function loadStaff() {
+    const answer = await callApi("/api/admin/staff");
+    const cards = document.getElementById("staff-cards");
+    cards.textContent = "";
+    if (!answer.ok) {
+        showMessage(asSentence(answer.body.message || "the staff accounts could not be read"), false);
+        return;
+    }
+
+    const accounts = Array.isArray(answer.body) ? answer.body : [];
+    document.getElementById("staff-count").textContent = plural(accounts.length, "account", "accounts");
+    accounts.forEach((account, index) => {
+        const name = account.email.split("@")[0];
+        const card = makeElement("li", "staff-card");
+        card.dataset.role = account.role;
+        card.style.animationDelay = Math.min(index * 0.05, 0.4) + "s";
+        if (signed_in_user.email && account.email.toLowerCase() === signed_in_user.email.toLowerCase()) {
+            card.classList.add("me");
+        }
+        card.appendChild(makeElement("span", "staff-initials", initialsOf(name.replace(/[._-]+/g, " ")) || "?"));
+        const text = makeElement("div", "staff-text");
+        text.appendChild(makeElement("div", "staff-name", card.classList.contains("me") ? name + " (you)" : name));
+        text.appendChild(makeElement("div", "staff-email", account.email));
+        card.appendChild(text);
+        card.appendChild(makeElement("span", account.role === "Admin" ? "role-badge admin" : "role-badge", account.role));
+        cards.appendChild(card);
+    });
+}
 
 async function createStaff(event) {
     event.preventDefault();
@@ -515,7 +893,8 @@ async function createStaff(event) {
         return;
     }
     document.getElementById("staff-email").value = "";
-    showMessage((role === "Admin" ? "Admin" : "Staff") + " account " + email + " is created.", true);
+    savedAndClose((role === "Admin" ? "Admin" : "Staff") + " account " + email + " is created.");
+    await loadStaff();
 }
 
 async function changeRole(event) {
@@ -531,22 +910,35 @@ async function changeRole(event) {
         return;
     }
     document.getElementById("role-email").value = "";
-    showMessage(email + " is now " + (role === "Admin" ? "an admin" : "staff") + ".", true);
+    savedAndClose(email + " is now " + (role === "Admin" ? "an admin" : "staff") + ".");
+    await loadStaff();
 }
 
 // ---------- start ----------
 
-// staff see the admin-only forms locked with a note, the api would refuse them anyway
+// staff see what only an admin may do, locked with a note. the api would refuse it anyway
 function showWhatThisRoleCanDo() {
     const admin = isAdmin();
-    document.getElementById("film-admin-note").hidden = admin;
-    document.getElementById("staff-admin-note").hidden = admin;
-    for (const id of ["film-form", "staff-form", "role-form"]) {
-        const form = document.getElementById(id);
-        form.classList.toggle("locked", !admin);
-        for (const control of form.querySelectorAll("input, select, button")) {
-            control.disabled = !admin;
-        }
+    document.getElementById("film-lock-note").hidden = admin;
+    document.getElementById("staff-lock-note").hidden = admin;
+    for (const id of ["open-add-film", "open-add-staff", "open-role"]) {
+        document.getElementById(id).disabled = !admin;
+    }
+}
+
+function drawMe(user) {
+    document.getElementById("desk-role").textContent = user.role === "Admin" ? "Admin" : "Staff desk";
+    document.getElementById("desk-me-email").textContent = user.email || user.name;
+    const holder = document.getElementById("desk-avatar");
+    holder.textContent = "";
+    holder.appendChild(makeAvatar(user.name || user.email || "?", true));
+}
+
+async function signOut() {
+    try {
+        await fetch("/api/account/signout", { method: "POST" });
+    } finally {
+        window.location.href = "/";
     }
 }
 
@@ -559,29 +951,38 @@ async function start() {
         user = null;
     }
 
-    // only staff and admin have an admin page, everyone else goes home
+    // only staff and admin have the admin desk, everyone else goes home
     if (!user || (user.role !== "Staff" && user.role !== "Admin")) {
         window.location.href = "/";
         return;
     }
     signed_in_user = user;
 
-    drawHeader("admin", user);
-    document.getElementById("admin-who").textContent = "Signed in as " + user.name + " (" + user.role.toLowerCase() + ")";
+    drawMe(user);
     showWhatThisRoleCanDo();
     enhanceAllSelects();
-    setUpTabs();
+    setUpNav();
+    setUpDrawer();
+    setUpDropZone();
 
+    document.getElementById("desk-sign-out").addEventListener("click", signOut);
+    document.getElementById("ref-form").addEventListener("submit", checkBooking);
+    document.getElementById("open-add-film").addEventListener("click", (event) => startAddingFilm(event.currentTarget));
+    document.getElementById("open-upload").addEventListener("click", (event) => openDrawer("upload-form", "Load a film file", event.currentTarget));
+    document.getElementById("open-add-showing").addEventListener("click", (event) => openDrawer("showing-form", "Add a showing", event.currentTarget));
+    document.getElementById("open-add-staff").addEventListener("click", (event) => openDrawer("staff-form", "Add staff account", event.currentTarget));
+    document.getElementById("open-role").addEventListener("click", (event) => openDrawer("role-form", "Change a role", event.currentTarget));
     document.getElementById("film-form").addEventListener("submit", saveFilm);
-    document.getElementById("film-cancel-edit").addEventListener("click", stopEditingFilm);
     document.getElementById("upload-form").addEventListener("submit", uploadFilmFile);
     document.getElementById("showing-form").addEventListener("submit", saveShowing);
     document.getElementById("member-search").addEventListener("input", drawMembers);
     document.getElementById("staff-form").addEventListener("submit", createStaff);
     document.getElementById("role-form").addEventListener("submit", changeRole);
 
+    // an admin starts on the overview, staff on the booking check
     const asked = window.location.hash.replace("#", "");
-    openTab(TAB_NAMES.includes(asked) ? asked : "films", false);
+    const home = user.role === "Admin" ? "overview" : "desk";
+    openPanel(PANELS.includes(asked) ? asked : home, false);
 }
 
 start();

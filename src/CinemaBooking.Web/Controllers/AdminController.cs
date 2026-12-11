@@ -2,6 +2,7 @@
 // every rule stays in C#: CatalogStore adds, edits, removes and loads films, ShowingStore adds and removes showings,
 // and the services decide which role may do what. this controller only lets staff and admin in, then passes the request on
 using System.Security.Claims;
+using CinemaBooking.Data;
 using CinemaBooking.DataStructures;
 using CinemaBooking.Models;
 using CinemaBooking.Services;
@@ -23,17 +24,59 @@ namespace CinemaBooking.Web.Controllers
         private readonly FilmService _film_service;
         private readonly MemberService _member_service;
         private readonly AuthService _auth_service;
+        private readonly AdminOverviewService _overview_service;
 
         public AdminController(CatalogStore catalog_store, ShowingStore showing_store,
             ShowingAdminService showing_admin_service, FilmService film_service,
-            MemberService member_service, AuthService auth_service)
+            MemberService member_service, AuthService auth_service, AdminOverviewService overview_service)
         {
+            _overview_service = overview_service;
             _catalog_store = catalog_store;
             _showing_store = showing_store;
             _showing_admin_service = showing_admin_service;
             _film_service = film_service;
             _member_service = member_service;
             _auth_service = auth_service;
+        }
+
+        // ---------- overview and the staff desk ----------
+
+        // GET api/admin/overview   today's numbers, showings and newest bookings, worked out by AdminOverviewService
+        [HttpGet("overview")]
+        public IActionResult Overview()
+        {
+            IActionResult? refused = RefuseIfNotStaff(out Role role);
+            if (refused != null)
+            {
+                return refused;
+            }
+
+            string error_message;
+            OverviewReport? report = _overview_service.BuildReport(role, out error_message);
+            if (report == null)
+            {
+                return BadRequest(new { message = error_message });
+            }
+            return Ok(report);
+        }
+
+        // GET api/admin/bookings/ILE-4821   the staff desk looks up any booking by its reference
+        [HttpGet("bookings/{reference}")]
+        public IActionResult FindBooking(string reference)
+        {
+            IActionResult? refused = RefuseIfNotStaff(out Role role);
+            if (refused != null)
+            {
+                return refused;
+            }
+
+            string error_message;
+            DeskBooking? booking = _overview_service.FindForDesk(role, reference, out error_message);
+            if (booking == null)
+            {
+                return NotFound(new { message = error_message });
+            }
+            return Ok(booking);
         }
 
         // ---------- films ----------
@@ -272,6 +315,31 @@ namespace CinemaBooking.Web.Controllers
 
         // ---------- staff accounts ----------
 
+        // GET api/admin/staff   every staff and admin account. only the email and role go out, never a hash
+        [HttpGet("staff")]
+        public IActionResult ListStaff()
+        {
+            IActionResult? refused = RefuseIfNotStaff(out Role role);
+            if (refused != null)
+            {
+                return refused;
+            }
+
+            string error_message;
+            UserRecord[] accounts = _auth_service.ListStaff(role, out error_message);
+            if (error_message != "")
+            {
+                return BadRequest(new { message = error_message });
+            }
+
+            StaffRow[] rows = new StaffRow[accounts.Length];
+            for (int index = 0; index < accounts.Length; index++)
+            {
+                rows[index] = new StaffRow { Email = accounts[index].Email, Role = accounts[index].Role.ToString() };
+            }
+            return Ok(rows);
+        }
+
         // POST api/admin/staff   email, role and password. AuthService lets only an admin make the account
         [HttpPost("staff")]
         public IActionResult CreateStaff(StaffForm form)
@@ -418,6 +486,12 @@ namespace CinemaBooking.Web.Controllers
         {
             public string? Email { get; set; }
             public string? Role { get; set; }
+        }
+
+        public class StaffRow
+        {
+            public string Email { get; set; } = "";
+            public string Role { get; set; } = "";
         }
 
         public class MemberRow
