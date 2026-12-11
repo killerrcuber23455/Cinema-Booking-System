@@ -48,16 +48,17 @@ public class ShowingStoreRemoveTests
     }
 
     [TestMethod]
-    public void RemoveShowing_Staff_RemovesFromTableAndDatabase()
+    // card 453: staff work the front desk, only an admin plans the showings
+    public void RemoveShowing_Staff_ReturnsFalseAndKeepsIt()
     {
         AddShowing(10, SIX_THIRTY);
 
         bool is_removed = _store.RemoveShowing(10, Role.Staff, out string message);
 
-        Assert.IsTrue(is_removed);
-        Assert.AreEqual("", message);
-        Assert.IsNull(_table.FindShowing(10));
-        Assert.IsNull(ShowingInDatabase(10));
+        Assert.IsFalse(is_removed);
+        Assert.AreEqual("only an admin can change showings", message);
+        Assert.IsNotNull(_table.FindShowing(10));
+        Assert.IsNotNull(ShowingInDatabase(10));
     }
 
     [TestMethod]
@@ -80,7 +81,7 @@ public class ShowingStoreRemoveTests
         bool is_removed = _store.RemoveShowing(10, Role.Customer, out string message);
 
         Assert.IsFalse(is_removed);
-        Assert.AreEqual("only staff and admins can change showings", message);
+        Assert.AreEqual("only an admin can change showings", message);
         Assert.IsNotNull(_table.FindShowing(10));
         Assert.IsNotNull(ShowingInDatabase(10));
     }

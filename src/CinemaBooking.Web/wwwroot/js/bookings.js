@@ -180,7 +180,11 @@ async function cancelBooking(row, booking, email, yes_button, keep_button) {
     }
 
     const cancelled = await response.json();
-    showMessage("Booking " + cancelled.reference + " is cancelled. Seats " + seatsText(booking.seats) + " are back on sale.", true);
+    // one seat "is" back on sale, two or more "are" (card 453)
+    const seat_words = booking.seats.length === 1
+        ? "Seat " + seatsText(booking.seats) + " is back on sale."
+        : "Seats " + seatsText(booking.seats) + " are back on sale.";
+    showMessage("Booking " + cancelled.reference + " is cancelled. " + seat_words, true);
 
     // the row is drawn again from the controller's answer, and settles into its cancelled look
     const new_row = makeBookingRow(cancelled, email);
@@ -210,7 +214,11 @@ async function loadMyBookings() {
         list.appendChild(makeBookingRow(booking, ""));
     }
     list.hidden = bookings.length === 0;
-    document.getElementById("no-bookings").hidden = bookings.length !== 0;
+    const none = document.getElementById("no-bookings");
+    none.hidden = bookings.length !== 0;
+    if (bookings.length === 0 && !none.previousElementSibling?.classList.contains("empty-moon")) {
+        none.before(makeEmptyMoon("Nothing booked yet."));
+    }
 }
 
 async function findBooking(event) {

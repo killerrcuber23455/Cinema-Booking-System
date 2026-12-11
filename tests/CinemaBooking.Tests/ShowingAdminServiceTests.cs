@@ -62,13 +62,16 @@ public class ShowingAdminServiceTests
     }
 
     [TestMethod]
-    public void AddShowing_StaffRole_IsAllowed()
+    // card 453: staff work the front desk, only an admin plans the showings
+    public void AddShowing_StaffRole_IsRefusedAndNothingIsAdded()
     {
         ShowingTable table = new ShowingTable();
 
         bool is_added = MakeService(table).AddShowing(10, 1, 1, SIX_THIRTY, 250m, Role.Staff, out string error_message);
 
-        Assert.IsTrue(is_added);
+        Assert.IsFalse(is_added);
+        Assert.AreEqual("only an admin can change showings", error_message);
+        Assert.AreEqual(0, table.Count);
     }
 
     [TestMethod]
@@ -79,7 +82,7 @@ public class ShowingAdminServiceTests
         bool is_added = MakeService(table).AddShowing(10, 1, 1, SIX_THIRTY, 250m, Role.Customer, out string error_message);
 
         Assert.IsFalse(is_added);
-        Assert.AreEqual("only staff and admins can change showings", error_message);
+        Assert.AreEqual("only an admin can change showings", error_message);
         Assert.AreEqual(0, table.Count);
     }
 
@@ -91,7 +94,7 @@ public class ShowingAdminServiceTests
         bool is_added = MakeService(table).AddShowing(10, 1, 1, SIX_THIRTY, 250m, Role.Guest, out string error_message);
 
         Assert.IsFalse(is_added);
-        Assert.AreEqual("only staff and admins can change showings", error_message);
+        Assert.AreEqual("only an admin can change showings", error_message);
         Assert.AreEqual(0, table.Count);
     }
 
@@ -229,7 +232,7 @@ public class ShowingAdminServiceTests
         bool is_removed = service.RemoveShowing(10, Role.Customer, out string error_message);
 
         Assert.IsFalse(is_removed);
-        Assert.AreEqual("only staff and admins can change showings", error_message);
+        Assert.AreEqual("only an admin can change showings", error_message);
         Assert.IsNotNull(table.FindShowing(10));
     }
 

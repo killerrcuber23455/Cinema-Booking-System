@@ -668,6 +668,50 @@ namespace CinemaBooking.Data
         }
 
         // finds one booking by its reference. returns null if there is none.
+        // every booking made at or after from_time, newest first, each with its seats (card 453)
+        public Booking[] GetBookingsSince(DateTime from_time)
+        {
+            Booking[] bookings = new Booking[8];
+            int count = 0;
+
+            using (SqlConnection connection = OpenConnection())
+            {
+                using (SqlCommand command = new SqlCommand(
+                    "SELECT " + BOOKING_COLUMNS + " FROM bookings WHERE created_at >= @from_time ORDER BY created_at DESC",
+                    connection))
+                {
+                    command.Parameters.AddWithValue("@from_time", from_time);
+
+                    using (SqlDataReader reader = command.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            if (count == bookings.Length)
+                            {
+                                bookings = Grow(bookings);
+                            }
+
+                            bookings[count] = ReadBooking(reader);
+                            count++;
+                        }
+                    }
+                }
+
+                // the reader is closed now, so each booking's seats can be read on the same connection
+                for (int i = 0; i < count; i++)
+                {
+                    bookings[i].Seats = GetSeats(connection, bookings[i].Id);
+                }
+            }
+
+            Booking[] found = new Booking[count];
+            for (int i = 0; i < count; i++)
+            {
+                found[i] = bookings[i];
+            }
+            return found;
+        }
+
         public Booking? FindBooking(string reference)
         {
             Booking? booking = null;

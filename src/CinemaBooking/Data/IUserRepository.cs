@@ -28,5 +28,9 @@ namespace CinemaBooking.Data
         // saves a new password hash and salt, clears the failed attempts and the lock,
         // false if the user is not found
         bool UpdatePassword(int user_id, string password_hash, string salt);
+
+        // every staff and admin account, by email (card 453, the staff accounts page).
+        // a repository that does not write its own version finds none
+        UserRecord[] GetStaffAccounts() => new UserRecord[0];
     }
 }

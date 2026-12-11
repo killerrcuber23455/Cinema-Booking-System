@@ -94,6 +94,48 @@ namespace CinemaBooking.Data
             }
         }
 
+        // reads the DataAccess setting: Ado or Ef, in any case. a missing or blank setting gives Ado.
+        // throws FileNotFoundException if the file is missing, and InvalidOperationException if the value is not Ado or Ef.
+        public DataAccessKind GetDataAccess()
+        {
+            if (!File.Exists(_file_path))
+            {
+                throw new FileNotFoundException(
+                    "appsettings.json was not found. Copy appsettings.example.json to appsettings.json and fill in your values.",
+                    _file_path);
+            }
+
+            string json_text = File.ReadAllText(_file_path);
+
+            using (JsonDocument document = JsonDocument.Parse(json_text))
+            {
+                JsonElement setting;
+
+                if (!document.RootElement.TryGetProperty("DataAccess", out setting))
+                {
+                    return DataAccessKind.Ado;
+                }
+
+                if (setting.ValueKind != JsonValueKind.String)
+                {
+                    throw new InvalidOperationException("DataAccess must be Ado or Ef in appsettings.json.");
+                }
+
+                string text = (setting.GetString() ?? "").Trim();
+
+                if (text == "" || string.Equals(text, "Ado", StringComparison.OrdinalIgnoreCase))
+                {
+                    return DataAccessKind.Ado;
+                }
+
+                if (string.Equals(text, "Ef", StringComparison.OrdinalIgnoreCase))
+                {
+                    return DataAccessKind.Ef;
+                }
+
+                throw new InvalidOperationException("DataAccess must be Ado or Ef in appsettings.json.");
+            }
+        }
         // the text of one setting, trimmed, or "" if it is missing or is not text (owner: shankar)
         private static string ReadText(JsonElement section, string name)
         {

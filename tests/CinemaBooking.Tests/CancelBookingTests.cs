@@ -15,7 +15,7 @@ public class CancelBookingTests
 {
     private const int SHOWING_ID = 1;
 
-    private Database? _database;
+    private IDatabase? _database;
     private ShowingTable _showings = new ShowingTable();
     private readonly List<int> _created_ids = new List<int>();
 
@@ -34,7 +34,7 @@ public class CancelBookingTests
             Assert.Inconclusive("CINEMA_TEST_DB does not look like the TEST database, nothing was run");
         }
 
-        _database = new Database(connection_string);
+        _database = TestDatabase.Create(connection_string);
         _showings = new ShowingTable();
         _showings.CreateShowing(SHOWING_ID, 1, 1, DateTime.Now.AddDays(1), 250m, 8, 12);
 

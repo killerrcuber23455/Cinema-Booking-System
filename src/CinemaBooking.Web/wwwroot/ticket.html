@@ -4,9 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>You're booked · Île Cinema</title>
-  <link rel="stylesheet" href="/css/site.css?v=4">
+  <link rel="stylesheet" href="/css/site.css?v=7">
+  <link rel="stylesheet" href="/css/effects.css?v=5">
   <link rel="stylesheet" href="/css/seats.css?v=3">
-  <link rel="stylesheet" href="/css/booking.css?v=6">
+  <link rel="stylesheet" href="/css/booking.css?v=7">
 </head>
 <body>
   <header id="top-bar" class="top-bar"></header>
@@ -27,6 +28,14 @@
     <h1 id="ticket-title">You're booked</h1>
     <p class="muted ticket-lead" id="ticket-lead">Keep this reference, you need it to find or cancel the booking.</p>
 
+    <!-- the ticket prints out of a small machine, once (adapted from Uiverse.io by chase2k25, MIT licence) -->
+    <div class="printer" id="printer">
+      <div class="printer-body" aria-hidden="true">
+        <span class="printer-light"></span>
+        <span class="printer-lens"><span class="printer-flash"></span></span>
+        <span class="printer-slot"></span>
+      </div>
+      <div class="printer-feed">
     <article class="ticket" id="ticket" aria-labelledby="ticket-film">
       <div class="ticket-art" id="ticket-art" aria-hidden="true"></div>
       <div class="ticket-main">
@@ -45,14 +54,16 @@
         <div class="stub-label">Show this at the door</div>
       </div>
     </article>
+      </div>
+    </div>
 
     <div class="ticket-actions">
-      <a class="button" href="/films.html">Book another film</a>
+      <a class="button" href="/films.html" data-hero>Book another film</a>
       <a class="button quiet" id="ticket-manage" href="/bookings.html">Find or cancel this booking</a>
     </div>
   </main>
 
-  <script src="/js/site.js?v=5"></script>
-  <script src="/js/ticket.js?v=2"></script>
+  <script src="/js/site.js?v=8"></script>
+  <script src="/js/ticket.js?v=3"></script>
 </body>
 </html>

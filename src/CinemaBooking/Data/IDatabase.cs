@@ -71,6 +71,10 @@ namespace CinemaBooking.Data
         // a database class that does not write its own version finds nothing
         Showing? FindShowingForDisplay(int showing_id) => null;
 
+        // every booking made at or after from_time, newest first, with its seats (card 453, the admin overview).
+        // a database class that does not write its own version finds none
+        Booking[] GetBookingsSince(DateTime from_time) => new Booking[0];
+
         // deletes a showing by id, false if it is not found or the showing has bookings
         bool DeleteShowing(int showing_id);
 
