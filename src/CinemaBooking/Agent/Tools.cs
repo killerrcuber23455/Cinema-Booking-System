@@ -43,6 +43,13 @@ namespace CinemaBooking.Agent
         private const string TOP_TIER_TEXT = "you are at the top tier";
         private const string DAY_FORMAT = "yyyy-MM-dd";
         private const int MAX_RANGE_DAYS = 14;
+        private const string DOUBLE_FEATURE = "double_feature";
+        private const string MY_BOOKINGS = "my_bookings";
+        private const string BAD_DATE = "bad input: date must look like 2026-12-31";
+        private const string NO_DOUBLE_FEATURE = "no double feature found for this day";
+        private const string NO_UPCOMING = "you have no upcoming bookings";
+        private const int MIN_GAP_MINUTES = 15;
+        private const int MAX_GAP_MINUTES = 45;
 
         // the shape every arm has, false means the input was bad
         private delegate bool ArmHandler(AgentInput[] inputs, AgentSession session, out string result, out string audit_note);
@@ -72,6 +79,8 @@ namespace CinemaBooking.Agent
             _arms.Add(SUGGEST_SEATS, everyone, SuggestSeats);
             _arms.Add(NEXT_BEST_SHOWING, everyone, NextBestShowing);
             _arms.Add(POINTS_TO_NEXT_TIER, new Role[] { Role.Customer }, PointsToNextTier);
+            _arms.Add(DOUBLE_FEATURE, everyone, DoubleFeature);
+            _arms.Add(MY_BOOKINGS, new Role[] { Role.Customer }, MyBookings);
         }
 
         // set by prepare_booking so the person can check it and confirm
@@ -89,7 +98,9 @@ namespace CinemaBooking.Agent
                 new ArmInfo(FIND_BOOKING, "find a booking by its reference", new string[] { "reference", "email" }),
                 new ArmInfo(SUGGEST_SEATS, "suggests up to three blocks of seats for a showing, nothing is saved", new string[] { "showing_id", "seat_count" }),
                 new ArmInfo(NEXT_BEST_SHOWING, "when a showing is full, find the nearest other showing of the same film or genre that has seats together", new string[] { "showing_id", "seat_count" }),
-                new ArmInfo(POINTS_TO_NEXT_TIER, "for a member: points needed for the next tier and the points a booking earns", new string[] { "showing_id", "seat_codes" })
+                new ArmInfo(POINTS_TO_NEXT_TIER, "for a member: points needed for the next tier and the points a booking earns", new string[] { "showing_id", "seat_codes" }),
+                new ArmInfo(DOUBLE_FEATURE, "two films one after the other on one day: the second starts 15 to 45 minutes after the first ends", new string[] { "date" }),
+                new ArmInfo(MY_BOOKINGS, "for a member: own upcoming bookings with film, time, seats and reference", new string[0])
             };
         }
 
@@ -335,6 +346,7 @@ namespace CinemaBooking.Agent
                 + " | discount Rs " + priced.DiscountAmount.ToString("0.00", CultureInfo.InvariantCulture)
                 + " | points earned " + priced.PointsEarned;
             audit_note = seat_codes.Length + " seats";
+            result = result + ClashWarning(session, showing_id, priced.StartTime, film);
             return true;
         }
 
@@ -720,6 +732,253 @@ namespace CinemaBooking.Agent
             }
 
             return next_row;
+        }
+
+        // members only: a line for every other confirmed booking that runs at the same time as the new showing (card 519).
+        // a Showing has no end time, so the end is the start plus the length of its film
+        private string ClashWarning(AgentSession session, int showing_id, DateTime new_start, Film? new_film)
+        {
+            // the member id comes from the sign in, a guest has no booking list to compare
+            if (!session.MemberId.HasValue || new_film == null)
+            {
+                return "";
+            }
+
+            DateTime new_end = new_start.AddMinutes(new_film.DurationMinutes);
+            Booking[] bookings = _database.GetBookingsForMember(session.MemberId.Value);
+            string warning = "";
+
+            for (int index = 0; index < bookings.Length; index++)
+            {
+                Booking booking = bookings[index];
+
+                if (booking.Status != BookingStatus.Confirmed || booking.ShowingId == showing_id)
+                {
+                    continue;
+                }
+
+                Showing? other = _showing_service.FindShowing(booking.ShowingId);
+                Film? other_film = other == null ? null : _film_service.FindById(other.FilmId);
+
+                if (other == null || other_film == null)
+                {
+                    continue;
+                }
+
+                DateTime other_end = other.StartsAt.AddMinutes(other_film.DurationMinutes);
+
+                // touching is not an overlap: a showing that starts when the other one ends is fine
+                if (new_start < other_end && other.StartsAt < new_end)
+                {
+                    warning = warning + "\nwarning: this overlaps with " + other_film.Title + ", which ends at "
+                        + other_end.ToString("HH:mm", CultureInfo.InvariantCulture);
+                }
+            }
+
+            return warning;
+        }
+
+        // two films one after the other on one day: the second starts 15 to 45 minutes after the first ends (card 519)
+        private bool DoubleFeature(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            result = "";
+            audit_note = "";
+
+            if (!TryReadDay(ReadInput(inputs, "date"), out DateTime day))
+            {
+                result = BAD_DATE;
+                return false;
+            }
+
+            Showing[] day_showings = ShowingsOnDay(day);
+            DateTime[] ends = new DateTime[day_showings.Length];
+
+            for (int index = 0; index < day_showings.Length; index++)
+            {
+                ends[index] = day_showings[index].StartsAt.AddMinutes(MinutesOf(day_showings[index].FilmId));
+            }
+
+            int pair_count = 0;
+
+            for (int first_index = 0; first_index < day_showings.Length; first_index++)
+            {
+                for (int second_index = 0; second_index < day_showings.Length; second_index++)
+                {
+                    if (first_index == second_index)
+                    {
+                        continue;
+                    }
+
+                    // a second film that starts before the first ends has a negative gap, so an overlap is never a pair
+                    double gap = (day_showings[second_index].StartsAt - ends[first_index]).TotalMinutes;
+
+                    if (gap < MIN_GAP_MINUTES || gap > MAX_GAP_MINUTES)
+                    {
+                        continue;
+                    }
+
+                    pair_count++;
+
+                    if (pair_count > MAX_SHOWINGS_SHOWN)
+                    {
+                        continue;
+                    }
+
+                    Showing first = day_showings[first_index];
+                    Showing second = day_showings[second_index];
+                    result = result + (result == "" ? "" : "\n") + TitleOf(first.FilmId) + " | showing " + first.Id + " | "
+                        + first.StartsAt.ToString("HH:mm", CultureInfo.InvariantCulture) + " to "
+                        + ends[first_index].ToString("HH:mm", CultureInfo.InvariantCulture)
+                        + " then " + TitleOf(second.FilmId) + " | showing " + second.Id + " | "
+                        + second.StartsAt.ToString("HH:mm", CultureInfo.InvariantCulture) + " | gap " + (int)gap + " min";
+                }
+            }
+
+            audit_note = pair_count + " pairs";
+
+            if (pair_count == 0)
+            {
+                result = NO_DOUBLE_FEATURE;
+            }
+            else if (pair_count > MAX_SHOWINGS_SHOWN)
+            {
+                result = result + "\nand " + (pair_count - MAX_SHOWINGS_SHOWN) + " more";
+            }
+
+            return true;
+        }
+
+        // every showing of one day that has not started yet. the services have no "all showings" method,
+        // so every film is reached through the genre list
+        private Showing[] ShowingsOnDay(DateTime day)
+        {
+            Film[] films = AllFilms();
+            Showing[][] per_film = new Showing[films.Length][];
+            DateTime now = DateTime.Now;
+            int match_count = 0;
+
+            for (int film_index = 0; film_index < films.Length; film_index++)
+            {
+                per_film[film_index] = _showing_service.GetShowingsForFilm(films[film_index].Id);
+
+                for (int showing_index = 0; showing_index < per_film[film_index].Length; showing_index++)
+                {
+                    if (IsUpcomingOn(per_film[film_index][showing_index], day, now))
+                    {
+                        match_count++;
+                    }
+                }
+            }
+
+            Showing[] found = new Showing[match_count];
+            int next = 0;
+
+            for (int film_index = 0; film_index < per_film.Length; film_index++)
+            {
+                for (int showing_index = 0; showing_index < per_film[film_index].Length; showing_index++)
+                {
+                    if (IsUpcomingOn(per_film[film_index][showing_index], day, now))
+                    {
+                        found[next] = per_film[film_index][showing_index];
+                        next++;
+                    }
+                }
+            }
+
+            return found;
+        }
+
+        private static bool IsUpcomingOn(Showing showing, DateTime day, DateTime now)
+        {
+            return showing.StartsAt.Date == day.Date && showing.StartsAt > now;
+        }
+
+        // every film, found genre by genre (a film has one genre, so none is counted twice)
+        private Film[] AllFilms()
+        {
+            string[] genres = _film_service.ListGenres();
+            Film[][] groups = new Film[genres.Length][];
+            int total = 0;
+
+            for (int index = 0; index < genres.Length; index++)
+            {
+                groups[index] = _film_service.SearchByGenre(genres[index]);
+                total += groups[index].Length;
+            }
+
+            Film[] films = new Film[total];
+            int next = 0;
+
+            for (int index = 0; index < groups.Length; index++)
+            {
+                for (int inner = 0; inner < groups[index].Length; inner++)
+                {
+                    films[next] = groups[index][inner];
+                    next++;
+                }
+            }
+
+            return films;
+        }
+
+        private int MinutesOf(int film_id)
+        {
+            Film? film = _film_service.FindById(film_id);
+            return film == null ? 0 : film.DurationMinutes;
+        }
+
+        // members only: the upcoming confirmed bookings of the signed in member.
+        // never the email or the phone number, and never another member's booking (card 519)
+        private bool MyBookings(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            result = "";
+            audit_note = "";
+
+            // the member id comes from the sign in, anything the ai sends is ignored
+            if (!session.MemberId.HasValue)
+            {
+                result = NO_UPCOMING;
+                return true;
+            }
+
+            Booking[] bookings = _database.GetBookingsForMember(session.MemberId.Value);
+            DateTime now = DateTime.Now;
+            int found_count = 0;
+
+            for (int index = 0; index < bookings.Length; index++)
+            {
+                Booking booking = bookings[index];
+                Showing? showing = _showing_service.FindShowing(booking.ShowingId);
+
+                if (booking.Status != BookingStatus.Confirmed || showing == null || showing.StartsAt <= now)
+                {
+                    continue;
+                }
+
+                found_count++;
+
+                if (found_count > MAX_SHOWINGS_SHOWN)
+                {
+                    continue;
+                }
+
+                result = result + (result == "" ? "" : "\n") + booking.Reference + " | " + TitleOf(showing.FilmId) + " | "
+                    + showing.StartsAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+                    + " | seats " + string.Join(", ", booking.Seats);
+            }
+
+            audit_note = found_count + " bookings";
+
+            if (found_count == 0)
+            {
+                result = NO_UPCOMING;
+            }
+            else if (found_count > MAX_SHOWINGS_SHOWN)
+            {
+                result = result + "\nand " + (found_count - MAX_SHOWINGS_SHOWN) + " more";
+            }
+
+            return true;
         }
 
         // reference, film, time, seats and status. never the email, phone or name

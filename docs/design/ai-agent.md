@@ -63,6 +63,22 @@ Three changes to the agent arms, all in `Tools.cs`. They only read data, so none
 **Answers that are not errors:** "no showing found with room for these seats", "showing not found", "no showings found". They are normal results, logged as `agent_done`. A wrong input (bad count, bad date, bad seat list) returns `bad input` and logs `agent_bad_input`.
 
 **Tests:** `AgentNextBestTests` (23 tests, written by Akilesh before the code, red first). `ToolsRoleTableTests` was updated for the two new arms and has a new test that the members only arm is refused for every role except customer.
+
+### Clash warning, double feature and my bookings (card 519)
+
+| Arm | Who | Input | What it answers |
+|---|---|---|---|
+| `prepare_booking` | as before | as before | the same proposal, plus a warning line when the member already has another confirmed booking that runs at the same time |
+| `double_feature` | everyone | `date` | pairs of showings on one day where the second starts 15 to 45 minutes after the first ends |
+| `my_bookings` | members only | none | the signed in member's upcoming confirmed bookings: reference, film, time and seats |
+
+**How the rules work**
+- A showing has no end time, so the end is the start plus the length of its film. Two showings overlap when each starts before the other ends. A showing that starts exactly when the other ends is not an overlap.
+- The clash warning is only for members, the member comes from the sign in, and the proposal is still made (`LastProposal` is set): it is a warning, the member decides. Cancelled bookings, other members' bookings and the same showing are ignored.
+- `double_feature` accepts only `yyyy-MM-dd`. The gap is counted from the end of the first film to the start of the second, 15 and 45 minutes included. A negative gap is an overlap, so an overlap can never be a pair. It lists at most 10 pairs.
+- `my_bookings` never shows an email or a phone number, and anything the AI sends as input is ignored. Guest, staff and admin are refused by the role table.
+
+**Limit:** the services have no "all showings of a day" method, so `double_feature` reaches every film through the genre list.
  
 ## 3. Flow (this is the think, act, observe loop from Week 12)
  

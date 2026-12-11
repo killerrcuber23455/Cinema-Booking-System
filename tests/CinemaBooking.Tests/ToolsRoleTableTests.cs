@@ -20,12 +20,12 @@ namespace CinemaBooking.Tests
 
         private static readonly string[] ARMS =
             { "search_films", "list_showings", "check_free_seats", "prepare_booking", "find_booking", "suggest_seats",
-            "next_best_showing", "points_to_next_tier" };
+              "next_best_showing", "points_to_next_tier", "double_feature", "my_bookings" };
 
         // arms that only a signed in member may use (card 513)
         private static bool IsMembersOnly(string arm)
         {
-            return arm == "points_to_next_tier";
+            return arm == "points_to_next_tier" || arm == "my_bookings";
         }
 
         private static readonly Role[] ROLES = { Role.Guest, Role.Customer, Role.Staff, Role.Admin };
@@ -61,6 +61,10 @@ namespace CinemaBooking.Tests
                     return new AgentInput[] { new AgentInput("showing_id", "2"), new AgentInput("seat_count", "2") };
                 case "points_to_next_tier":
                     return new AgentInput[] { new AgentInput("showing_id", "2"), new AgentInput("seat_codes", "A1") };
+                case "double_feature":
+                    return new AgentInput[] { new AgentInput("date", "2099-01-05") };
+                case "my_bookings":
+                    return new AgentInput[0];
                 default:
                     return new AgentInput[] { new AgentInput("reference", "CB-ABC234"), new AgentInput("email", "ann@example.com") };
             }
