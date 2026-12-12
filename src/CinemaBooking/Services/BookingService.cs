@@ -9,6 +9,9 @@ namespace CinemaBooking.Services
 {
     public class BookingService
     {
+        //card 330: a guest has no points to use
+        public const string ONLY_MEMBERS_POINTS_TEXT = "only members can use points";
+
         //screen size from row A to H and seats 1 to 12
         private const char FIRST_ROW_LETTER = 'A';
         private const char LAST_ROW_LETTER = 'H';
