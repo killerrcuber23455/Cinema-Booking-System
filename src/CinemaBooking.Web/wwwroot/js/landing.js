@@ -252,6 +252,12 @@ function startLanding() {
     document.getElementById("panel-guest").addEventListener("submit", submitGuest);
 
     loadStrips();
+
+    // the chat can send someone here to sign in or sign up, ?open= opens that panel (card 523)
+    const asked = new URLSearchParams(window.location.search).get("open");
+    if (asked === "signin" || asked === "signup") {
+        openPanel(asked, null);
+    }
 }
 
 startLanding();

@@ -1,4 +1,4 @@
-// the chat helper on every page except the welcome page (cards 508, 510 and 522) (owner: divyesh)
+// the chat helper on every page except the welcome page (cards 508, 510, 522 and 523) (owner: divyesh)
 // it only shows what /api/agent sends back, the agent never books and the person confirms on the details page
 // in admin mode a new showing or a new price comes as a card, and only the admin's Confirm saves it (card 510)
 
@@ -6,6 +6,21 @@ const CHAT_MAX_LETTERS = 500;
 const CHAT_DRAFT_KEY = "booking_draft";
 const CHAT_BIRTH_KEY = "guest_date_of_birth";
 const CHAT_OPEN_KEY = "chat_open";
+
+// the conversation is kept in this tab, so the chat carries on after the agent opens a page (card 523)
+const CHAT_LOG_KEY = "chat_log";
+const CHAT_LOG_MAX = 30;
+const CHAT_MOVE_WAIT_MS = 700;
+
+// the only pages the chat may move to, the same list the agent's open_page arm builds from
+const CHAT_OPEN_PAGES = [
+    /^\/\?open=(signin|signup)$/,
+    /^\/films\.html(\?title=[^&#]*)?$/,
+    /^\/film\.html\?id=\d+$/,
+    /^\/seats\.html\?showing=\d+(&seats=[A-Z]\d{1,2}(,[A-Z]\d{1,2}){0,5})?$/,
+    /^\/bookings\.html$/,
+    /^\/admin\.html#(desk|overview|films|showings|members|tiers|staff|assistant)$/
+];
 
 const chat = {
     page: "",
@@ -195,11 +210,60 @@ function plainText(text) {
     return (text || "").replace(/\*\*/g, "").replace(/^#+\s*/gm, "");
 }
 
-function addBubble(who, text) {
+function addBubble(who, text, keep = true) {
     const bubble = makeElement("div", "chat-bubble " + who, who === "me" ? text : plainText(text));
     chat.parts.log.appendChild(bubble);
     scrollChat();
+    if (keep && (who === "me" || who === "bot")) {
+        keepInLog(who, text);
+    }
     return bubble;
+}
+
+// ---------- the conversation kept in this tab (card 523) ----------
+
+function readLog() {
+    const saved = trySession(() => JSON.parse(sessionStorage.getItem(CHAT_LOG_KEY) || "null"));
+    return saved && Array.isArray(saved.lines) ? saved : null;
+}
+
+function keepInLog(who, text) {
+    const saved = readLog() || { mode: chat.mode, lines: [] };
+    saved.lines.push({ who: who, text: text });
+    saved.lines = saved.lines.slice(-CHAT_LOG_MAX);
+    trySession(() => sessionStorage.setItem(CHAT_LOG_KEY, JSON.stringify(saved)));
+}
+
+// the lines from before the page changed. a log from another mode (signed in or out since) is dropped
+function restoreLog() {
+    const saved = readLog();
+    if (!saved || saved.mode !== chat.mode || saved.lines.length === 0) {
+        trySession(() => sessionStorage.removeItem(CHAT_LOG_KEY));
+        return false;
+    }
+    for (const line of saved.lines) {
+        addBubble(line.who === "me" ? "me" : "bot", line.text, false);
+    }
+    return true;
+}
+
+// the agent chose a page: the chat stays open and the browser moves there, only to a page on the list
+function moveToPage(page) {
+    const url = page && typeof page.url === "string" ? page.url : "";
+    if (!CHAT_OPEN_PAGES.some((rule) => rule.test(url))) {
+        return;
+    }
+    trySession(() => sessionStorage.setItem(CHAT_OPEN_KEY, "1"));
+    setTimeout(() => {
+        const target = new URL(url, window.location.origin);
+        // only the part after # changes on the admin page, so the page is loaded again to show that tab
+        if (target.pathname === window.location.pathname && target.search === window.location.search) {
+            window.location.hash = target.hash;
+            window.location.reload();
+            return;
+        }
+        window.location.href = url;
+    }, CHAT_MOVE_WAIT_MS);
 }
 
 function addTyping() {
@@ -408,7 +472,9 @@ async function startChat() {
     }
     chat.parts.mode_line.textContent =
         chat.mode === "admin" ? "Admin mode" : chat.mode === "staff" ? "Front desk mode" : chat.mode === "member" ? "Member" : "Guest";
-    addBubble("bot", chatWelcome(chat.mode));
+    if (!restoreLog()) {
+        addBubble("bot", chatWelcome(chat.mode), false);
+    }
     showReplies(answer.starters);
 }
 
@@ -470,6 +536,10 @@ async function askChat(raw_text) {
     }
     if (answer.priceProposal) {
         addPriceCard(answer.priceProposal);
+    }
+    if (answer.page) {
+        moveToPage(answer.page);
+        return;
     }
     showReplies(answer.replies);
     chat.parts.input.focus();
