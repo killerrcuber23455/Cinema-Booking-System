@@ -9,6 +9,8 @@ const GUEST_DOB_KEY = "guest_date_of_birth";
 let draft = null;
 let signed_in = null;
 let is_sending = false;
+// card 330: the points the member chose to use, the controller works out what they take off
+let points_to_use = 0;
 
 // ---------- words ----------
 
@@ -99,7 +101,7 @@ function drawQuote(quote) {
     const discount_row = document.getElementById("summary-discount-row");
     if (quote.discountPercent > 0) {
         document.getElementById("summary-discount-label").textContent = quote.tier + " member, " + quote.discountPercent + "% off";
-        document.getElementById("summary-discount").textContent = "−" + money(quote.ticketTotal - quote.total);
+        document.getElementById("summary-discount").textContent = "−" + money(quote.ticketTotal - quote.afterTier);
         discount_row.hidden = false;
     } else {
         discount_row.hidden = true;
@@ -109,10 +111,44 @@ function drawQuote(quote) {
         ? "This film is rated " + quote.ageRating + ". You must be " + quote.ageRating + " or older to book it."
         : "This film is for all ages.";
 
+    drawPoints(quote);
     document.getElementById("summary-total").textContent = money(quote.total);
     document.getElementById("summary-points").textContent = quote.viewer === "member"
         ? "You earn " + quote.pointsEarned + " points with this booking."
         : "Members earn points on every booking.";
+}
+
+// card 330: a member with 100 points or more picks how many to use, 100 points take Rs 50 off
+function drawPoints(quote) {
+    const use_row = document.getElementById("summary-use-row");
+    const picker = document.getElementById("points-to-use");
+    const can_use = quote.viewer === "member" && quote.maxPointsToUse > 0;
+    use_row.hidden = !can_use;
+    if (can_use) {
+        picker.textContent = "";
+        const none = makeOption(0, "None (" + quote.pointsBalance.toLocaleString("en-GB") + " points)");
+        picker.appendChild(none);
+        for (let points = 100; points <= quote.maxPointsToUse; points += 100) {
+            picker.appendChild(makeOption(points, points + " points, " + money(points / 2) + " off"));
+        }
+        picker.value = String(quote.pointsToUse);
+    }
+
+    const points_row = document.getElementById("summary-points-row");
+    if (quote.pointsDiscount > 0) {
+        document.getElementById("summary-points-label").textContent = quote.pointsToUse + " points used";
+        document.getElementById("summary-points-discount").textContent = "−" + money(quote.pointsDiscount);
+        points_row.hidden = false;
+    } else {
+        points_row.hidden = true;
+    }
+}
+
+function makeOption(value, text) {
+    const option = document.createElement("option");
+    option.value = String(value);
+    option.textContent = text;
+    return option;
 }
 
 function quoteAddress() {
@@ -121,6 +157,9 @@ function quoteAddress() {
     const birth = signed_in === null ? (document.getElementById("guest-birth").value || storedBirth()) : "";
     if (birth) {
         address += "&birth=" + encodeURIComponent(birth);
+    }
+    if (signed_in !== null && points_to_use > 0) {
+        address += "&points=" + encodeURIComponent(points_to_use);
     }
     return address;
 }
@@ -147,7 +186,7 @@ async function loadQuote() {
 
 function bookingForm() {
     if (signed_in !== null) {
-        return { showingId: draft.showingId, seats: draft.seats };
+        return { showingId: draft.showingId, seats: draft.seats, pointsToUse: points_to_use };
     }
     return {
         showingId: draft.showingId,
@@ -290,6 +329,10 @@ async function start() {
     document.getElementById("as-guest").addEventListener("click", () => setBookingAs(false));
     document.getElementById("member-sign-in-link").href = "/?next=" + encodeURIComponent("/details.html");
     document.getElementById("details-form").addEventListener("submit", confirmBooking);
+    document.getElementById("points-to-use").addEventListener("change", (event) => {
+        points_to_use = Number(event.target.value) || 0;
+        loadQuote();
+    });
 
     await loadQuote();
 }

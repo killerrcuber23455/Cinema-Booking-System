@@ -113,6 +113,13 @@
 .summary-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: 15px; }
 .summary-row.discount { color: #B8A8E6; }
 .summary-row[hidden] { display: none; }
+/* card 330: the member picks how many points to use, in blocks of 100 */
+.summary-row.points-pick { align-items: center; }
+.summary-row.points-pick select {
+    min-width: 0; max-width: 60%; padding: 6px 10px; border-radius: 10px; font: inherit; font-size: 14px;
+    color: inherit; background: rgba(255, 255, 255, .06); border: 1px solid rgba(184, 168, 230, .45);
+}
+.summary-row.points-pick select:focus-visible { outline: 2px solid #B8A8E6; outline-offset: 2px; }
 /* no picture on this step, the title starts at the top (Details board) */
 .details-summary .summary-body { margin-top: 0; padding: 24px; }
 .confirm-button { width: 100%; height: 54px; margin-top: 20px; font-size: 16px; }
