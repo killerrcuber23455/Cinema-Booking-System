@@ -7,23 +7,77 @@ namespace CinemaBooking.Algorithms
     public static class SortHelper
     {
         // merge sort: O(n log n) in every case and stable, so films with equal keys keep their order
+        // one copy of the films and one helper array are made once, not a new array at every split (card 467)
         // returns a new sorted array and leaves the original alone
         // sort_by is "title", "year" or "rating"
         public static Film[] MergeSort(Film[] films, string sort_by)
         {
-            if (films.Length <= 1)
+            Film[] result = new Film[films.Length];
+
+            for (int index = 0; index < films.Length; index++)
             {
-                return CopyRange(films, 0, films.Length);
+                result[index] = films[index];
             }
 
-            int middle = films.Length / 2;
-            Film[] left = CopyRange(films, 0, middle);
-            Film[] right = CopyRange(films, middle, films.Length);
+            if (result.Length >= 2)
+            {
+                Film[] helper = new Film[result.Length];
+                SortRange(result, helper, 0, result.Length, sort_by);
+            }
 
-            Film[] sorted_left = MergeSort(left, sort_by);
-            Film[] sorted_right = MergeSort(right, sort_by);
+            return result;
+        }
 
-            return Merge(sorted_left, sorted_right, sort_by);
+        // sorts items from low up to (not including) high
+        private static void SortRange(Film[] items, Film[] helper, int low, int high, string sort_by)
+        {
+            if (high - low < 2)
+            {
+                return;
+            }
+
+            int middle = (low + high) / 2;
+            SortRange(items, helper, low, middle, sort_by);
+            SortRange(items, helper, middle, high, sort_by);
+            MergeRanges(items, helper, low, middle, high, sort_by);
+        }
+
+        // joins the sorted ranges low..middle and middle..high, using the helper array
+        private static void MergeRanges(Film[] items, Film[] helper, int low, int middle, int high, string sort_by)
+        {
+            for (int index = low; index < high; index++)
+            {
+                helper[index] = items[index];
+            }
+
+            int left = low;
+            int right = middle;
+            int put = low;
+
+            while (left < middle && right < high)
+            {
+                // we take from the left when equal, so equal films keep their order (stable)
+                if (Compare(helper[left], helper[right], sort_by) <= 0)
+                {
+                    items[put] = helper[left];
+                    left++;
+                }
+                else
+                {
+                    items[put] = helper[right];
+                    right++;
+                }
+
+                put++;
+            }
+
+            // when the left part is finished, the rest of the right part is already in place at the end
+            while (left < middle)
+            {
+                items[put] = helper[left];
+                left++;
+                put++;
+            }
         }
 
         // binary search: O(log n) on an array already sorted by title
@@ -118,48 +172,6 @@ namespace CinemaBooking.Algorithms
             }
 
             return copy;
-        }
-
-        // joins two sorted arrays into one sorted array
-        private static Film[] Merge(Film[] left, Film[] right, string sort_by)
-        {
-            Film[] result = new Film[left.Length + right.Length];
-            int left_index = 0;
-            int right_index = 0;
-            int result_index = 0;
-
-            while (left_index < left.Length && right_index < right.Length)
-            {
-                // we take from the left when equal, so equal films keep their order (stable)
-                if (Compare(left[left_index], right[right_index], sort_by) <= 0)
-                {
-                    result[result_index] = left[left_index];
-                    left_index++;
-                }
-                else
-                {
-                    result[result_index] = right[right_index];
-                    right_index++;
-                }
-
-                result_index++;
-            }
-
-            while (left_index < left.Length)
-            {
-                result[result_index] = left[left_index];
-                left_index++;
-                result_index++;
-            }
-
-            while (right_index < right.Length)
-            {
-                result[result_index] = right[right_index];
-                right_index++;
-                result_index++;
-            }
-
-            return result;
         }
 
         // negative if film_a comes first, 0 if equal, positive if film_b comes first
