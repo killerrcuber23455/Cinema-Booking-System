@@ -176,7 +176,25 @@ namespace CinemaBooking.Data
         // throws FileNotFoundException if the file is missing, the same as GetConnectionString
         public string GetTmdbKey()
         {
-            throw new NotImplementedException();
+            if (!File.Exists(_file_path))
+            {
+                throw new FileNotFoundException(
+                    "appsettings.json was not found. Copy appsettings.example.json to appsettings.json and fill in your values.",
+                    _file_path);
+            }
+
+            string json_text = File.ReadAllText(_file_path);
+
+            using (JsonDocument document = JsonDocument.Parse(json_text))
+            {
+                JsonElement tmdb_section;
+                if (!document.RootElement.TryGetProperty("Tmdb", out tmdb_section) || tmdb_section.ValueKind != JsonValueKind.Object)
+                {
+                    return "";
+                }
+
+                return ReadText(tmdb_section, "ApiKey");
+            }
         }
         // the text of one setting, trimmed, or "" if it is missing or is not text (owner: shankar)
         private static string ReadText(JsonElement section, string name)
