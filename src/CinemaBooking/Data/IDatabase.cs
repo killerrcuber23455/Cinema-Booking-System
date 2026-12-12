@@ -84,5 +84,17 @@ namespace CinemaBooking.Data
         // reads every screen into the hash table, returns how many were added
         int LoadScreens(HashTable<int, CinemaScreen> screen_table);
 
+        // every showing that starts from from_time up to (not including) to_time: its confirmed seats sold and the seats it has (card 509).
+        // a database class that does not write its own version gives none
+        ShowingOccupancy[] GetShowingOccupancy(DateTime from_time, DateTime to_time) => new ShowingOccupancy[0];
+
+        // seats sold and money taken for each film by confirmed bookings made from from_time up to (not including) to_time (card 509).
+        // a database class that does not write its own version gives none
+        FilmSales[] GetFilmSales(DateTime from_time, DateTime to_time) => new FilmSales[0];
+
+        // how many bookings made from from_time up to (not including) to_time are cancelled (card 520, problem alerts).
+        // a database that does not write its own version counts none
+        int GetCancelledCount(DateTime from_time, DateTime to_time) => 0;
+
     }
 }
