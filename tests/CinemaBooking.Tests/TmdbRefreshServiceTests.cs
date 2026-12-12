@@ -157,7 +157,7 @@ namespace CinemaBooking.Tests
             TmdbRefreshService service = MakeService();
             _answer = new TmdbResult(false, "no TMDB key is set, the seeded films stay", new TmdbMovie[0]);
 
-            TmdbRefreshResult result = await service.RefreshAsync(Role.Staff, CancellationToken.None);
+            TmdbRefreshResult result = await service.RefreshAsync(Role.Admin, CancellationToken.None);
 
             Assert.IsFalse(result.Ok);
             Assert.IsNotNull(_film_service.FindById(1));
@@ -167,9 +167,9 @@ namespace CinemaBooking.Tests
         [TestMethod]
         [DataRow(Role.Guest, false)]
         [DataRow(Role.Customer, false)]
-        [DataRow(Role.Staff, true)]
+        [DataRow(Role.Staff, false)]
         [DataRow(Role.Admin, true)]
-        public async Task Refresh_IsOnlyForStaffAndAdmin(Role role, bool allowed)
+        public async Task Refresh_IsOnlyForAdmin(Role role, bool allowed)
         {
             TmdbRefreshService service = MakeService(Movie(101, "Film One"));
 
@@ -180,7 +180,7 @@ namespace CinemaBooking.Tests
             Assert.AreEqual(allowed, _film_service.FindById(2) != null);
             if (!allowed)
             {
-                Assert.Contains("only staff or an admin", result.Message);
+                Assert.Contains("only an admin", result.Message);
             }
         }
 

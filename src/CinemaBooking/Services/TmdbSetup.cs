@@ -45,6 +45,12 @@ namespace CinemaBooking.Services
                 database, film_service, posters_folder);
         }
 
+        // the same, from the key itself, for the website that reads its own settings (card 485)
+        public static TmdbRefreshService? Create(string api_key, IDatabase database, FilmService film_service, string posters_folder, HttpMessageHandler? handler = null)
+        {
+            throw new NotImplementedException();
+        }
+
         // the bytes of one picture, or null when the download fails or takes too long
         private static async Task<byte[]?> DownloadPictureAsync(HttpClient http_client, string url, CancellationToken cancel)
         {
