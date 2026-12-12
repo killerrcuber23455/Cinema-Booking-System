@@ -185,9 +185,10 @@ namespace CinemaBooking.Web.Controllers
         }
 
         // GET api/bookings/mine
-        // the signed in member's own bookings, newest first. 401 for anyone who is not a member
+        // the signed in member's own bookings, newest first. 401 for anyone who is not a member.
+        // the database is awaited, so the request holds no thread while sql server reads (card 479)
         [HttpGet("mine")]
-        public ActionResult<BookingView[]> Mine()
+        public async Task<ActionResult<BookingView[]>> Mine()
         {
             Member? member = SignedInMember();
             if (member == null)
@@ -195,7 +196,7 @@ namespace CinemaBooking.Web.Controllers
                 return Unauthorized(new { message = "sign in to see your bookings" });
             }
 
-            Booking[] bookings = _database.GetBookingsForMember(member.Id);
+            Booking[] bookings = await _database.GetBookingsForMemberAsync(member.Id);
             BookingView[] views = new BookingView[bookings.Length];
             for (int index = 0; index < bookings.Length; index++)
             {

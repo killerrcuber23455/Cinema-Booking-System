@@ -1,5 +1,6 @@
 // the database methods the services use, so a fake database can replace sql server in tests (owner: kushal)
 using System;
+using System.Threading.Tasks;
 using CinemaBooking.DataStructures;
 using CinemaBooking.Models;
 
@@ -98,6 +99,14 @@ namespace CinemaBooking.Data
         // how many bookings made from from_time up to (not including) to_time are cancelled (card 520, problem alerts).
         // a database that does not write its own version counts none
         int GetCancelledCount(DateTime from_time, DateTime to_time) => 0;
+
+        // async versions for the website (card 479). they give the same answer as the plain methods.
+        // a database class that does not write its own version runs the plain method and hands back its answer
+        Task<string[]> GetTakenSeatsAsync(int showing_id) => Task.FromResult(GetTakenSeats(showing_id));
+
+        Task<int> SaveBookingAsync(Booking booking) => Task.FromResult(SaveBooking(booking));
+
+        Task<Booking[]> GetBookingsForMemberAsync(int member_id) => Task.FromResult(GetBookingsForMember(member_id));
 
     }
 }
