@@ -20,7 +20,7 @@ namespace CinemaBooking.Tests
 
         private static readonly string[] ARMS =
             { "search_films", "list_showings", "check_free_seats", "prepare_booking", "find_booking", "suggest_seats",
-              "next_best_showing", "points_to_next_tier", "double_feature", "my_bookings", "member_benefit", "whats_on", "recommend_films" };
+              "next_best_showing", "points_to_next_tier", "double_feature", "my_bookings", "member_benefit", "whats_on", "recommend_films", "open_page" };
 
         // arms that only a signed in member may use (card 513)
         private static bool IsMembersOnly(string arm)
@@ -76,6 +76,8 @@ namespace CinemaBooking.Tests
                     return new AgentInput[0];
                 case "member_benefit":
                     return new AgentInput[] { new AgentInput("total", "250") };
+                case "open_page":
+                    return new AgentInput[] { new AgentInput("page", "whats_on") };
                 default:
                     return new AgentInput[] { new AgentInput("reference", "CB-ABC234"), new AgentInput("email", "ann@example.com") };
             }

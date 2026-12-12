@@ -89,6 +89,16 @@ namespace CinemaBooking.Agent
         private const string BAD_WHATS_ON_DATE = "bad input: date must look like 2026-12-31, today or later, at most 14 days ahead, and days a number from 1 to 7";
         private const string NOTHING_ON = "no showings left on this day";
         private const string NOTHING_ON_DAYS = "no showings left on these days";
+
+        // card 523: open_page and the only pages it may open
+        private const string OPEN_PAGE = "open_page";
+        private const int MAX_PAGE_SEATS = 6;
+        private const int MAX_PAGE_TITLE = 100;
+        private const string NOT_ON_THE_LIST = "bad input: this page is not on the list. page must be one of: sign_in, create_account, whats_on, film, seat_map, my_bookings, front_desk, admin_overview, admin_films, admin_showings, admin_members, admin_tiers, admin_staff, admin_assistant";
+        private const string PAGE_NOT_FOR_ROLE = "this page is not for your role, tell the person what they can do instead";
+        private const string PAGE_SEATS_BAD = "bad input: seat_codes must be up to 6 seats of this showing such as C5,C6";
+        private const string PAGE_NO_FILM = "bad input: no film with this film_id";
+        private const string PAGE_OPENED = "the page is opening now, tell the person in one short sentence. they still type their own details and press the buttons themselves";
         private const int MAX_WHATS_ON_DAYS = 7;
         private const int MAX_WHATS_ON_LINES = 20;
 
@@ -141,6 +151,7 @@ namespace CinemaBooking.Agent
             _arms.Add(MEMBER_BENEFIT, new Role[] { Role.Guest }, MemberBenefit);
             _arms.Add(WHATS_ON, everyone, WhatsOn);
             _arms.Add(RECOMMEND_FILMS, everyone, RecommendFilms);
+            _arms.Add(OPEN_PAGE, everyone, OpenPage);
         }
 
         // set by prepare_booking so the person can check it and confirm
@@ -151,6 +162,9 @@ namespace CinemaBooking.Agent
 
         // the last price change suggested by suggest_price, nothing is changed until the admin confirms it (card 520)
         public PriceProposal? LastPriceProposal { get; private set; }
+
+        // the page open_page chose for the person, the chat panel moves there (card 523)
+        public PageLink? LastPage { get; private set; }
 
         private bool ProblemAlerts(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
         {
@@ -490,6 +504,7 @@ namespace CinemaBooking.Agent
                 new ArmInfo(MEMBER_BENEFIT, "for a guest only: the points and discounts they would get as a member on this total. say it once, never push, offer the sign up page", new string[] { "total" }),
                 new ArmInfo(WHATS_ON, "every showing still to start, all films, with time, screen, price and free seats. date is yyyy-MM-dd, empty for today. days is 1 to 7, empty for one day, 7 for this week", new string[] { "date", "days" }),
                 new ArmInfo(RECOMMEND_FILMS, "films like a film (give film_id or title), or for a signed in member with neither, films like the ones they booked. only films the person is old enough for", new string[] { "film_id", "title" }),
+                new ArmInfo(OPEN_PAGE, "take the person to a page of the site instead of only telling them. page is one of sign_in, create_account, whats_on (title to search), film (film_id), seat_map (showing_id, seat_codes to pick), my_bookings (members), front_desk (staff and admin), admin_overview, admin_films, admin_showings, admin_members, admin_tiers, admin_staff, admin_assistant (admin only). it never fills in or sends a form", new string[] { "page", "film_id", "showing_id", "seat_codes", "title" }),
                 new ArmInfo(SHOWING_OCCUPANCY, "admin only: seats sold out of seats for each showing in a date range (yyyy-MM-dd, at most 31 days), the emptiest first", new string[] { "from", "to" }),
                 new ArmInfo(SALES_SUMMARY, "admin only: seats sold and money taken per film in a date range (yyyy-MM-dd, at most 31 days)", new string[] { "from", "to" }),
                 new ArmInfo(FIND_MEMBERS, "admin only: find members by tier (Standard, Silver or Gold) or by part of the name", new string[] { "tier", "name" }),
@@ -746,6 +761,7 @@ namespace CinemaBooking.Agent
             LastProposal = null;
             LastShowingProposal = null;
             LastPriceProposal = null;
+            LastPage = null;
             KeywordEntry<ArmHandler>? arm = _arms.Find(arm_name);
 
             //the name came from the ai, so it is not copied into the log
@@ -2030,6 +2046,151 @@ namespace CinemaBooking.Agent
                 bool is_capital = letter >= 'A' && letter <= 'Z';
                 bool is_digit = letter >= '0' && letter <= '9';
                 if (!is_capital && !is_digit) return false;
+            }
+            return true;
+        }
+
+        // card 523: picks one page from the fixed list, the address is built here and never taken from the ai
+        // the page only opens, the person still types their details and presses Confirm
+        private bool OpenPage(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            string page = ReadInput(inputs, "page").ToLowerInvariant();
+            audit_note = page;
+            result = PAGE_OPENED;
+            PageLink? link = null;
+
+            switch (page)
+            {
+                case "sign_in":
+                case "create_account":
+                    if (session.Role != Role.Guest)
+                    {
+                        result = PAGE_NOT_FOR_ROLE;
+                        return false;
+                    }
+                    link = page == "sign_in" ? new PageLink("/?open=signin", "the sign in page") : new PageLink("/?open=signup", "the sign up page");
+                    break;
+
+                case "whats_on":
+                    string title = ReadInput(inputs, "title");
+                    if (title.Length > MAX_PAGE_TITLE)
+                    {
+                        title = title.Substring(0, MAX_PAGE_TITLE);
+                    }
+                    link = title == ""
+                        ? new PageLink("/films.html", "What's on")
+                        : new PageLink("/films.html?title=" + Uri.EscapeDataString(title), "What's on");
+                    break;
+
+                case "film":
+                    if (!int.TryParse(ReadInput(inputs, "film_id"), out int film_id) || _film_service.FindById(film_id) == null)
+                    {
+                        result = PAGE_NO_FILM;
+                        return false;
+                    }
+                    link = new PageLink("/film.html?id=" + film_id, _film_service.FindById(film_id)!.Title);
+                    break;
+
+                case "seat_map":
+                    if (!TrySeatMapLink(inputs, out link, out result))
+                    {
+                        return false;
+                    }
+                    break;
+
+                case "my_bookings":
+                    if (session.Role != Role.Customer)
+                    {
+                        result = PAGE_NOT_FOR_ROLE;
+                        return false;
+                    }
+                    link = new PageLink("/bookings.html", "My bookings");
+                    break;
+
+                case "front_desk":
+                    if (session.Role != Role.Staff && session.Role != Role.Admin)
+                    {
+                        result = PAGE_NOT_FOR_ROLE;
+                        return false;
+                    }
+                    link = new PageLink("/admin.html#desk", "the front desk");
+                    break;
+
+                case "admin_overview":
+                case "admin_films":
+                case "admin_showings":
+                case "admin_members":
+                case "admin_tiers":
+                case "admin_staff":
+                case "admin_assistant":
+                    if (session.Role != Role.Admin)
+                    {
+                        result = PAGE_NOT_FOR_ROLE;
+                        return false;
+                    }
+                    string panel = page.Substring("admin_".Length);
+                    link = new PageLink("/admin.html#" + panel, "the admin " + panel + " page");
+                    break;
+
+                default:
+                    audit_note = "not on the list";
+                    result = NOT_ON_THE_LIST;
+                    return false;
+            }
+
+            LastPage = link;
+            return true;
+        }
+
+        // the seat map of a showing that exists, with up to 6 seats of its grid already picked
+        private bool TrySeatMapLink(AgentInput[] inputs, out PageLink? link, out string result)
+        {
+            link = null;
+            result = "";
+            if (!int.TryParse(ReadInput(inputs, "showing_id"), out int showing_id))
+            {
+                result = BAD_SHOWING_ID;
+                return false;
+            }
+            Showing? showing = _showing_service.FindShowing(showing_id);
+            if (showing == null)
+            {
+                result = NO_SUCH_SHOWING;
+                return false;
+            }
+
+            string url = "/seats.html?showing=" + showing_id;
+            string typed = ReadInput(inputs, "seat_codes");
+            if (typed != "")
+            {
+                if (!TryReadSeats(typed, out string[] seat_codes) || seat_codes.Length > MAX_PAGE_SEATS
+                    || !AreSeatsOnTheGrid(seat_codes, showing.SeatGrid))
+                {
+                    result = PAGE_SEATS_BAD;
+                    return false;
+                }
+                url += "&seats=" + string.Join(",", seat_codes);
+            }
+
+            link = new PageLink(url, "the seat map");
+            result = PAGE_OPENED;
+            return true;
+        }
+
+        // every seat is a row letter and a number that this showing's grid has
+        private static bool AreSeatsOnTheGrid(string[] seat_codes, SeatGrid grid)
+        {
+            for (int index = 0; index < seat_codes.Length; index++)
+            {
+                int row = seat_codes[index][0] - 'A';
+                if (row < 0 || row >= grid.Rows)
+                {
+                    return false;
+                }
+                if (!int.TryParse(seat_codes[index].Substring(1), out int number) || number < 1 || number > grid.SeatsPerRow)
+                {
+                    return false;
+                }
             }
             return true;
         }

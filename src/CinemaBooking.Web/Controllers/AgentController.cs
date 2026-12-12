@@ -121,6 +121,13 @@ namespace CinemaBooking.Web.Controllers
             public decimal Price { get; set; }
         }
 
+        // the page the agent opened, the chat panel moves there (card 523)
+        public class PageView
+        {
+            public string Url { get; set; } = "";
+            public string Label { get; set; } = "";
+        }
+
         public class ChatAnswer
         {
             public bool Offline { get; set; }
@@ -128,6 +135,7 @@ namespace CinemaBooking.Web.Controllers
             public ProposalView? Proposal { get; set; }
             public ShowingProposalView? ShowingProposal { get; set; }
             public PriceProposalView? PriceProposal { get; set; }
+            public PageView? Page { get; set; }
             public string[] Replies { get; set; } = new string[0];
         }
 
@@ -181,6 +189,7 @@ namespace CinemaBooking.Web.Controllers
                 Proposal = ViewOf(result.Proposal),
                 ShowingProposal = ViewOf(result.ShowingProposal),
                 PriceProposal = ViewOf(result.PriceProposal),
+                Page = result.Page == null ? null : new PageView { Url = result.Page.Url, Label = result.Page.Label },
                 Replies = ChatStarters.RepliesAfter(result, session.Role)
             });
         }
