@@ -80,6 +80,7 @@ namespace CinemaBooking.Services
                     Film film = new Film(next_id, movie.Title, movie.Genre, movie.Year, movie.DurationMinutes,
                         movie.AgeRating, movie.Description, poster_file);
                     film.TrailerUrl = movie.TrailerUrl;
+                    film.TmdbId = movie.TmdbId;
 
                     // SQL first, and the film goes into memory only when SQL has it
                     if (!film.IsValid(out string errors) || !_database.SaveFilm(film))
@@ -117,17 +118,25 @@ namespace CinemaBooking.Services
             return next_id;
         }
 
-        // a film with the same title (any case) and year is the same film
+        // a film with the same tmdb id is the same film. a film without a tmdb id (the seeded ones) is the same film
+        // when the title (any case) and the year are the same
         private bool IsAlreadyThere(TmdbMovie movie)
         {
             Film[] films = _film_service.SortFilms("title");
             for (int index = 0; index < films.Length; index++)
             {
-                if (films[index].Year == movie.Year && string.Equals(films[index].Title, movie.Title, StringComparison.OrdinalIgnoreCase))
+                if (films[index].TmdbId == movie.TmdbId)
+                {
+                    return true;
+                }
+
+                if (films[index].TmdbId == null && films[index].Year == movie.Year
+                    && string.Equals(films[index].Title, movie.Title, StringComparison.OrdinalIgnoreCase))
                 {
                     return true;
                 }
             }
+
             return false;
         }
 
