@@ -25,6 +25,7 @@ namespace CinemaBooking.Agent
         private const string BAD_SHOWING_ID = "bad input: showing_id must be a number";
         private const string PREPARE_BOOKING = "prepare_booking";
         private const string BAD_SEATS = "bad input: seat_codes must list seats such as A1,A2";
+        private const string BAD_MAX_TOTAL = "bad input: max_total must be a number above 0";
         private const string FIND_BOOKING = "find_booking";
         private const string BAD_REFERENCE = "bad input: reference must look like CB-ABC234";
         private const string NO_BOOKING_TEXT = "no booking found with this reference";
@@ -494,7 +495,7 @@ namespace CinemaBooking.Agent
                 new ArmInfo(SEARCH_FILMS, "find films by title or genre", new string[] { "title", "genre" }),
                 new ArmInfo(LIST_SHOWINGS, "list the showings of a film that have not started, optionally only from and to a date (yyyy-MM-dd, at most 14 days)", new string[] { "film_id", "from", "to" }),
                 new ArmInfo(CHECK_FREE_SEATS, "list the free seats of a showing", new string[] { "showing_id" }),
-                new ArmInfo(PREPARE_BOOKING, "price seats for a showing, nothing is saved until the person confirms", new string[] { "showing_id", "seat_codes" }),
+                new ArmInfo(PREPARE_BOOKING, "price seats for a showing, nothing is saved until the person confirms", new string[] { "showing_id", "seat_codes", "max_total" }),
                 new ArmInfo(FIND_BOOKING, "find a booking by its reference", new string[] { "reference", "email" }),
                 new ArmInfo(SUGGEST_SEATS, "suggests up to three blocks of seats for a showing, nothing is saved", new string[] { "showing_id", "seat_count" }),
                 new ArmInfo(NEXT_BEST_SHOWING, "when a showing is full, find the nearest other showing of the same film or genre that has seats together", new string[] { "showing_id", "seat_count" }),
@@ -1024,6 +1025,18 @@ namespace CinemaBooking.Agent
                 return false;
             }
 
+
+            // card 512: an optional budget, a total above it never becomes a proposal
+            string max_total_text = ReadInput(inputs, "max_total");
+            bool has_budget = max_total_text != "";
+            decimal max_total = 0m;
+            if (has_budget && (!decimal.TryParse(max_total_text, NumberStyles.Number, CultureInfo.InvariantCulture, out max_total)
+                || max_total <= 0))
+            {
+                result = BAD_MAX_TOTAL;
+                return false;
+            }
+
             // the member id comes from the sign in, never from the ai
             BookingProposal? priced;
             string error_message;
@@ -1038,6 +1051,15 @@ namespace CinemaBooking.Agent
             string film_title = "";
             Film? film = _film_service.FindById(_showing_service.GetFilmId(showing_id));
             if (film != null) film_title = film.Title;
+
+            if (has_budget && priced.TotalPrice > max_total)
+            {
+                result = "the total is Rs " + priced.TotalPrice.ToString("0.00", CultureInfo.InvariantCulture)
+                    + ", above the budget of Rs " + max_total.ToString("0.00", CultureInfo.InvariantCulture)
+                    + ", no proposal was made. Suggest fewer seats or another showing";
+                audit_note = "over budget";
+                return true;
+            }
 
             LastProposal = new BookingProposal(showing_id, film_title, priced.StartTime, priced.SeatCodes,
                 priced.TotalPrice, priced.DiscountAmount, priced.PointsEarned, priced.PointsToUse);
