@@ -1,6 +1,6 @@
 // card 483: the open addressing table must give the same answers as our chained hash table for the same work (owner: akilesh)
-// the chained HashTable is the one we trust, so the same keys go into both and every answer is compared.
-// red first: OpenAddressingTable (card 481, irwin) is empty at the moment and every method throws.
+// the chained HashTable is the one we trust, so the same keys go into both and every answer is compared
+// red first: OpenAddressingTable (card 481, irwin) is empty at the moment and every method throws
 using CinemaBooking.DataStructures;
 
 namespace CinemaBooking.Tests;
@@ -111,7 +111,7 @@ public class OpenAddressingEquivalenceTests
     [TestMethod]
     public void Remove_KeyInTheMiddleOfACollidingRun_OthersAreStillFound()
     {
-        // keys that are far apart by the same step usually land in the same slot, so they form one run.
+        // keys that are far apart by the same step usually land in the same slot, so they form one run
         // taking one out of the middle must not hide the ones after it (the usual mistake with linear probing)
         OpenAddressingTable<int, int> open_table = new OpenAddressingTable<int, int>();
         int[] keys = { 0, 16, 32, 48, 64, 80 };
@@ -123,7 +123,8 @@ public class OpenAddressingEquivalenceTests
 
         Assert.IsTrue(open_table.Remove(32));
 
-        Assert.IsNull(open_table.Find(32));
+        // the values are int, so a missing key gives the default value 0, not null (the same as HashTable)
+        Assert.AreEqual(0, open_table.Find(32));
         for (int index = 0; index < keys.Length; index++)
         {
             if (keys[index] != 32)

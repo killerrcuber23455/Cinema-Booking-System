@@ -6,15 +6,30 @@ namespace CinemaBooking.Services
 {
     public static class LoyaltyService
     {
-        //every loyalty number lives here
-        private const decimal SILVER_DISCOUNT_PERCENT = 5m;
-        private const decimal GOLD_DISCOUNT_PERCENT = 10m;
-        private const decimal SILVER_MULTIPLIER = 1.25m;
-        private const decimal GOLD_MULTIPLIER = 1.5m;
+        //every tier has its own rule class (Strategy pattern), the tier numbers live in those classes
+        private static readonly ITierRule STANDARD_RULE = new StandardTierRule();
+        private static readonly ITierRule SILVER_RULE = new SilverTierRule();
+        private static readonly ITierRule GOLD_RULE = new GoldTierRule();
+
+        //the tiers from the highest to the lowest, the first one the member has enough points for is his tier
+        private static readonly Tier[] TIERS_HIGH_TO_LOW = { Tier.Gold, Tier.Silver, Tier.Standard };
+
         private const decimal RUPEES_PER_POINT = 10m;
         private const decimal PERCENT_BASE = 100m;
-        private const int SILVER_FROM_POINTS = 100;
-        private const int GOLD_FROM_POINTS = 300;
+
+        //picks the rule of a tier, every number below asks this rule
+        private static ITierRule RuleFor(Tier tier)
+        {
+            switch (tier)
+            {
+                case Tier.Gold:
+                    return GOLD_RULE;
+                case Tier.Silver:
+                    return SILVER_RULE;
+                default:
+                    return STANDARD_RULE;
+            }
+        }
 
         //100 points are worth Rs 50, and points are only used in whole blocks of 100
         private const int POINTS_PER_BLOCK = 100;
@@ -23,17 +38,13 @@ namespace CinemaBooking.Services
         //percent taken off the final ticket according to tier
         public static decimal TierDiscountPercent(Tier tier)
         {
-            if (tier == Tier.Gold) return GOLD_DISCOUNT_PERCENT;
-            if (tier == Tier.Silver) return SILVER_DISCOUNT_PERCENT;
-            return 0m;
+            return RuleFor(tier).DiscountPercent;
         }
 
         //how many points the tier earns
         public static decimal PointsMultiplier(Tier tier)
         {
-            if (tier == Tier.Gold) return GOLD_MULTIPLIER;
-            if (tier == Tier.Silver) return SILVER_MULTIPLIER;
-            return 1m;
+            return RuleFor(tier).PointsMultiplier;
         }
 
         //final amount left to pay
@@ -54,9 +65,7 @@ namespace CinemaBooking.Services
         //the lifetime points where a tier starts (the tier rules window shows these)
         public static int PointsNeededFor(Tier tier)
         {
-            if (tier == Tier.Gold) return GOLD_FROM_POINTS;
-            if (tier == Tier.Silver) return SILVER_FROM_POINTS;
-            return 0;
+            return RuleFor(tier).PointsNeeded;
         }
 
         //how many rupees paid give one point
@@ -68,8 +77,13 @@ namespace CinemaBooking.Services
         //the tier a member reaches from all points he ever earned
         public static Tier TierForLifetimePoints(int lifetime_points)
         {
-            if (lifetime_points >= GOLD_FROM_POINTS) return Tier.Gold;
-            if (lifetime_points >= SILVER_FROM_POINTS) return Tier.Silver;
+            for (int i = 0; i < TIERS_HIGH_TO_LOW.Length; i++)
+            {
+                if (lifetime_points >= RuleFor(TIERS_HIGH_TO_LOW[i]).PointsNeeded)
+                {
+                    return TIERS_HIGH_TO_LOW[i];
+                }
+            }
             return Tier.Standard;
         }
 
