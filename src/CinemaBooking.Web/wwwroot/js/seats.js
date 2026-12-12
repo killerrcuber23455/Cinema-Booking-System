@@ -187,6 +187,19 @@ function toggleSeat(seat) {
     drawSummary();
 }
 
+// the chat can open the map with seats already picked (?seats=C5,C6, card 523). only free seats are picked,
+// and the person can still change them like any other pick
+function pickAskedSeats() {
+    const asked = new URLSearchParams(window.location.search).get("seats") || "";
+    for (const code of asked.split(",").slice(0, 6)) {
+        const seat = document.querySelector('.seat[data-code="' + code.replace(/[^A-Z0-9]/g, "") + '"]');
+        if (seat && !seat.disabled && chosen.indexOf(seat.dataset.code) === -1) {
+            chosen.push(seat.dataset.code);
+            seat.setAttribute("aria-pressed", "true");
+        }
+    }
+}
+
 // ---------- the summary ----------
 
 // seats in hall order, A1 before A2 before B1
@@ -279,6 +292,7 @@ async function loadSeats() {
             return;
         }
         drawSeats(seat_map);
+        pickAskedSeats();
         drawSummary();
     } catch (error) {
         showProblem("The seats could not be loaded. Refresh the page to try again.");

@@ -18,6 +18,9 @@ namespace CinemaBooking.Web.Controllers
         private const string NO_FILE_MESSAGE = "choose a film file to upload";
         private const string NOT_CSV_MESSAGE = "the film file must be a .csv file";
         private const string CSV_EXTENSION = ".csv";
+        private const string TMDB_ADMIN_ONLY_MESSAGE = "only an admin can refresh the films from TMDB";
+        private const string NO_TMDB_KEY_MESSAGE = "no TMDB key is set, add Tmdb:ApiKey to appsettings.json";
+        private const string TMDB_AUDIT_ACTION = "tmdb_refresh";
         private const int SEARCH_RESULTS = 5;
         private const string AGENT_AUDIT_PREFIX = "agent_";
         private const int RECENT_ACTIVITY = 25;
@@ -32,12 +35,15 @@ namespace CinemaBooking.Web.Controllers
         private readonly AssistantSwitch _assistant_switch;
         private readonly IConfiguration _configuration;
         private readonly IUserRepository _user_repository;
+        private readonly TmdbRefreshHolder _tmdb_holder;
 
         public AdminController(CatalogStore catalog_store, ShowingStore showing_store,
             ShowingAdminService showing_admin_service, FilmService film_service,
             MemberService member_service, AuthService auth_service, AdminOverviewService overview_service,
-            AssistantSwitch assistant_switch, IConfiguration configuration, IUserRepository user_repository)
+            AssistantSwitch assistant_switch, IConfiguration configuration, IUserRepository user_repository,
+            TmdbRefreshHolder tmdb_holder)
         {
+            _tmdb_holder = tmdb_holder;
             _assistant_switch = assistant_switch;
             _configuration = configuration;
             _user_repository = user_repository;
@@ -245,6 +251,36 @@ namespace CinemaBooking.Web.Controllers
                     System.IO.File.Delete(temp_path);
                 }
             }
+        }
+
+        // POST api/admin/films/tmdb   adds the films now playing from TMDB, admin only (card 485)
+        // TmdbRefreshService saves each new film to SQL first and keeps the ones already there
+        [HttpPost("films/tmdb")]
+        public async Task<IActionResult> RefreshFromTmdb(CancellationToken cancel)
+        {
+            IActionResult? refused = RefuseIfNotStaff(out Role role);
+            if (refused != null)
+            {
+                return refused;
+            }
+            if (role != Role.Admin)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new { message = TMDB_ADMIN_ONLY_MESSAGE });
+            }
+            if (_tmdb_holder.Service == null)
+            {
+                return BadRequest(new { message = NO_TMDB_KEY_MESSAGE });
+            }
+
+            TmdbRefreshResult result = await _tmdb_holder.Service.RefreshAsync(role, cancel);
+            if (!result.Ok)
+            {
+                return BadRequest(new { message = result.Message });
+            }
+
+            UserRecord? account = _user_repository.FindByEmail(User.FindFirstValue(ClaimTypes.Email) ?? "");
+            _user_repository.WriteAudit(account?.Id, TMDB_AUDIT_ACTION, result.Message);
+            return Ok(new { message = result.Message, added = result.Added });
         }
 
         // ---------- showings ----------

@@ -207,6 +207,12 @@ document.getElementById("film-filters").addEventListener("submit", (event) => {
     loadFilms();
 });
 
+// the chat can open this page with a search already typed, ?title= fills the box (card 523)
+const asked_title = new URLSearchParams(window.location.search).get("title");
+if (asked_title) {
+    document.getElementById("film-search").value = asked_title.slice(0, 100);
+}
+
 enhanceAllSelects();
 loadHeader();
 loadFilms();

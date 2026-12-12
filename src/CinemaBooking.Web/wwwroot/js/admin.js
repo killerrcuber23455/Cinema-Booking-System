@@ -683,6 +683,17 @@ async function uploadFilmFile(event) {
     await loadFilms();
 }
 
+// adds the films now playing from TMDB, the server keeps the films already there (card 485)
+async function refreshFromTmdb(event) {
+    const answer = await whileBusy(event.currentTarget, "Refreshing…",
+        () => callApi("/api/admin/films/tmdb", { method: "POST" }));
+    const text = asSentence(answer.body.message || (answer.ok ? "the films are refreshed" : "the films could not be refreshed"));
+    showMessage(text, answer.ok);
+    if (answer.ok) {
+        await loadFilms();
+    }
+}
+
 function setUpDropZone() {
     const zone = document.getElementById("drop-zone");
     const input = document.getElementById("upload-file");
@@ -1365,6 +1376,7 @@ async function start() {
     document.getElementById("desk-sign-out").addEventListener("click", signOut);
     document.getElementById("ref-form").addEventListener("submit", checkBooking);
     document.getElementById("open-add-film").addEventListener("click", (event) => startAddingFilm(event.currentTarget));
+    document.getElementById("tmdb-refresh").addEventListener("click", refreshFromTmdb);
     document.getElementById("open-upload").addEventListener("click", (event) => openDrawer("upload-form", "Load a film file", event.currentTarget));
     document.getElementById("open-add-showing").addEventListener("click", (event) => openDrawer("showing-form", "Add a showing", event.currentTarget));
     document.getElementById("open-add-staff").addEventListener("click", (event) => openDrawer("staff-form", "Add staff account", event.currentTarget));

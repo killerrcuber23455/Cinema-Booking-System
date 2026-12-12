@@ -183,6 +183,14 @@ namespace CinemaBooking.Agent
                         return new AgentResult(result, _tools.LastShowingProposal, _tools.LastPriceProposal);
                     }
 
+                    // a page to open goes to the window too, the chat panel moves there and carries on (card 523)
+                    if (_tools.LastPage != null)
+                    {
+                        string opening = "Taking you to " + _tools.LastPage.Label + ".";
+                        _memory.Add(ASSISTANT_ROLE, opening);
+                        return AgentResult.ForPage(opening, _tools.LastPage);
+                    }
+
                     // the call and its result go back with the same id, the way the api wants them
                     work_list[work_count] = new AgentMessage(ASSISTANT_ROLE, "", reply.ArmCallId, reply.ArmName, ArgumentsAsJson(reply.ArmInputs));
                     work_count++;

@@ -520,3 +520,26 @@ body.starry { background: transparent; }
 }
 
 @keyframes star-drift { to { transform: translateY(-2000px); } }
+
+/* the TMDB credit at the foot of the film pages (card 485) */
+.site-credits {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    max-width: 60rem;
+    margin: 3rem auto 1.5rem;
+    padding: 1rem 1.25rem 0;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.8rem;
+}
+
+.site-credits img {
+    flex: none;
+    height: 12px;
+    width: auto;
+}
+
+.site-credits p {
+    margin: 0;
+}
