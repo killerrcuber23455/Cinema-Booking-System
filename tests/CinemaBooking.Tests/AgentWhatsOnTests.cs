@@ -94,7 +94,7 @@ namespace CinemaBooking.Tests
         {
             string result = MakeTools().Run("whats_on", DateInput(Day(TOMORROW.AddDays(5))), Guest());
 
-            Assert.AreEqual("no showings left on this day", result);
+            StringAssert.StartsWith(result, "no showings left on this day");
         }
 
         [TestMethod]
@@ -131,6 +131,24 @@ namespace CinemaBooking.Tests
 
             Assert.IsNotNull(found);
             CollectionAssert.AreEqual(new[] { "date", "days" }, found.InputNames);
+        }
+
+        [TestMethod]
+        public void WhatsOn_NothingInTheRange_SaysWhenTheNextShowingIs()
+        {
+            string result = MakeTools().Run("whats_on",
+                new AgentInput[] { new AgentInput("date", Day(DateTime.Today)), new AgentInput("days", "1") }, Guest());
+
+            StringAssert.StartsWith(result, "no showings left on this day, the next showing is 11 | Cane Fire | 18:00");
+            StringAssert.Contains(result, Day(TOMORROW));
+        }
+
+        [TestMethod]
+        public void WhatsOn_NothingAtAllLater_SaysNoneArePlanned()
+        {
+            string result = MakeTools().Run("whats_on", DateInput(Day(TOMORROW.AddDays(5))), Guest());
+
+            Assert.AreEqual("no showings left on this day, and none are planned after that", result);
         }
 
         // ---------- the context line of the loop ----------

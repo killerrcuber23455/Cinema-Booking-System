@@ -142,7 +142,8 @@ namespace CinemaBooking.Tests
 
             await MakeLoop(ai).RunAsync("hi", Guest(), CancellationToken.None);
 
-            StringAssert.Contains(ai.LastMessages[1].Text, "greeting");
+            StringAssert.Contains(ai.LastMessages[1].Text, "Only when the person greets you");
+            StringAssert.Contains(ai.LastMessages[1].Text, "never start other answers with a greeting");
             StringAssert.Contains(ai.LastMessages[1].Text, "Never offer anything the tools cannot do");
         }
     }
