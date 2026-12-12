@@ -12,6 +12,9 @@ namespace CinemaBooking.Agent
         public ShowingProposal? ShowingProposal { get; }
         public PriceProposal? PriceProposal { get; }
 
+        // only set when the agent opens a page for the person (card 523)
+        public PageLink? Page { get; }
+
         public AgentResult(string text, BookingProposal? proposal)
         {
             Text = text;

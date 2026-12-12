@@ -152,6 +152,9 @@ namespace CinemaBooking.Agent
         // the last price change suggested by suggest_price, nothing is changed until the admin confirms it (card 520)
         public PriceProposal? LastPriceProposal { get; private set; }
 
+        // the page open_page chose for the person, the chat panel moves there (card 523)
+        public PageLink? LastPage { get; private set; }
+
         private bool ProblemAlerts(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
         {
             DateTime now = DateTime.Now;
