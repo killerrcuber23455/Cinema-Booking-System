@@ -122,7 +122,7 @@ namespace CinemaBooking.Agent
                             // the arms are always sent, the api refuses a call to an arm it was not given
                             // on the last step the context line asks for an answer now (card 522)
                             bool last_step = steps == MAX_STEPS - 1;
-                            reply = await _ai_client.AskAsync(BuildChat(work_list, work_count, last_step), _tools.ListArms(), call_source.Token);
+                            reply = await _ai_client.AskAsync(BuildChat(work_list, work_count, last_step, session.Role), _tools.ListArms(), call_source.Token);
                         }
                         catch (OperationCanceledException)
                         {
@@ -195,7 +195,7 @@ namespace CinemaBooking.Agent
         }
 
         // what the ai sees: the short prompt, the newest remembered messages, then the tool results of this request
-        private AgentMessage[] BuildChat(AgentMessage[] work_list, int work_count, bool last_step)
+        private AgentMessage[] BuildChat(AgentMessage[] work_list, int work_count, bool last_step, Role role)
         {
             AgentMessage[] remembered = _memory.ListAll();
             int first_remembered = remembered.Length > MAX_REMEMBERED_SENT ? remembered.Length - MAX_REMEMBERED_SENT : 0;
@@ -203,7 +203,7 @@ namespace CinemaBooking.Agent
             AgentMessage[] chat = new AgentMessage[2 + sent_count + work_count];
 
             chat[0] = new AgentMessage(SYSTEM_ROLE, SYSTEM_PROMPT);
-            chat[1] = new AgentMessage(SYSTEM_ROLE, ContextLine(last_step));
+            chat[1] = new AgentMessage(SYSTEM_ROLE, ContextLine(last_step, role));
 
             for (int index = 0; index < sent_count; index++)
             {
@@ -230,14 +230,21 @@ namespace CinemaBooking.Agent
         }
 
         // the second short system line (card 522): today's date so "tonight" and "this week" make sense,
-        // how to answer, and on the last step that no more arms can be used
-        private static string ContextLine(bool last_step)
+        // how to answer, and on the last step that no more arms can be used.
+        // the admin also hears that planning showings and prices is part of the job (card 510), the first line stays the same
+        private static string ContextLine(bool last_step, Role role)
         {
             string line = "Today is " + DateTime.Now.ToString("dddd yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
                 + ". Answer in a few short lines of plain text, no markdown or stars, and ask at most one question. "
                 + "For what is on use whats_on, with days 7 for this week. Give seat_codes as text like D6,D7. "
                 + "Only when the person greets you, greet back in one friendly line, never start other answers with a greeting. "
                 + "Never offer anything the tools cannot do.";
+            if (role == Role.Admin)
+            {
+                line += " The person is the cinema admin: adding a showing or changing a price is part of showings, so help with it. "
+                    + "To add a showing find the film_id with search_films, then call prepare_showing with starts_at as yyyy-MM-dd HH:mm. "
+                    + "For a cheaper price on a quiet film use suggest_price. Nothing is saved until the admin presses Confirm on the card.";
+            }
             if (last_step)
             {
                 line += " This is the last step: answer now from the results you have, do not call a tool.";
