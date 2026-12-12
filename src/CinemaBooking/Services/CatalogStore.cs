@@ -13,7 +13,7 @@ namespace CinemaBooking.Services
         public const string DELETE_FAILED_TEXT = "The film could not be removed from the database (a showing may still use it), so it was not removed.";
 
         public const string LOAD_NOT_ALLOWED_TEXT = "Only an admin can load a film file.";
-        public const string FILE_SAVE_FAILED_TEXT = "The films in the file could not be saved to the database (an id may already be used there), so none were loaded.";
+        public const string FILE_SAVE_FAILED_TEXT = "The films in the file could not be saved to the database (an id may already be used there, or the database is older than the code, then run the scripts in the database folder), so none were loaded.";
 
         private readonly IDatabase _database;
         private readonly HashTable<int, Film> _films;

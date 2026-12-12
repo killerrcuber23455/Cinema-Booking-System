@@ -16,6 +16,7 @@ namespace CinemaBooking.Data.Ef
         public string? Description { get; set; }
         public string? PosterFile { get; set; }
         public string? TrailerUrl { get; set; }
+        public int? TmdbId { get; set; }
     }
 
     internal class ScreenRow

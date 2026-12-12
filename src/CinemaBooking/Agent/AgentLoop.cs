@@ -1,5 +1,6 @@
 ﻿// the agent loop: asks the ai, runs the arm it wants, stops at the limits (owner: shankar)
 using System;
+using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -35,6 +36,7 @@ namespace CinemaBooking.Agent
         private const string ACTION_API_FAILED = "agent_api_failed";
         private const string ACTION_TIMEOUT = "agent_timeout";
         private const string ACTION_MAX_STEPS = "agent_max_steps";
+        private const string ACTION_RETRY = "agent_retry";
 
         // built from the constants, so the texts cannot go out of date
         private static readonly string STEPS_MESSAGE = "I could not finish in " + MAX_STEPS + " steps, please use the screens";
@@ -88,6 +90,9 @@ namespace CinemaBooking.Agent
             int work_count = 0;
             int steps = 0;
 
+            // one more try for a slow call, an empty answer or a refused tool call, at most once a request (card 522)
+            bool has_retried = false;
+
             using (CancellationTokenSource total_source = CancellationTokenSource.CreateLinkedTokenSource(cancel_token))
             {
                 total_source.CancelAfter(_total_timeout);
@@ -114,7 +119,10 @@ namespace CinemaBooking.Agent
 
                         try
                         {
-                            reply = await _ai_client.AskAsync(BuildChat(work_list, work_count), _tools.ListArms(), call_source.Token);
+                            // the arms are always sent, the api refuses a call to an arm it was not given
+                            // on the last step the context line asks for an answer now (card 522)
+                            bool last_step = steps == MAX_STEPS - 1;
+                            reply = await _ai_client.AskAsync(BuildChat(work_list, work_count, last_step), _tools.ListArms(), call_source.Token);
                         }
                         catch (OperationCanceledException)
                         {
@@ -123,6 +131,14 @@ namespace CinemaBooking.Agent
 
                         // only the timer of this one call ran out: not the user, not the total time
                         call_timed_out = call_source.IsCancellationRequested && !total_source.IsCancellationRequested;
+                    }
+
+                    if (!reply.IsOk && !has_retried && !cancel_token.IsCancellationRequested
+                        && !total_source.IsCancellationRequested && IsWorthOneMoreTry(reply, call_timed_out))
+                    {
+                        has_retried = true;
+                        _user_repository.WriteAudit(session.UserId, ACTION_RETRY, call_timed_out ? "one call took too long" : reply.Detail);
+                        continue;
                     }
 
                     if (!reply.IsOk)
@@ -142,7 +158,8 @@ namespace CinemaBooking.Agent
                             return Stop(session, ACTION_API_FAILED, "one call took too long", CALL_MESSAGE);
                         }
 
-                        return Stop(session, ACTION_API_FAILED, "the AI call failed", reply.ErrorMessage);
+                        string failed_details = reply.Detail == "" ? "the AI call failed" : "the AI call failed: " + reply.Detail;
+                        return Stop(session, ACTION_API_FAILED, failed_details, reply.ErrorMessage);
                     }
 
                     if (!reply.IsArmCall)
@@ -172,26 +189,54 @@ namespace CinemaBooking.Agent
         }
 
         // what the ai sees: the short prompt, the newest remembered messages, then the tool results of this request
-        private AgentMessage[] BuildChat(AgentMessage[] work_list, int work_count)
+        private AgentMessage[] BuildChat(AgentMessage[] work_list, int work_count, bool last_step)
         {
             AgentMessage[] remembered = _memory.ListAll();
             int first_remembered = remembered.Length > MAX_REMEMBERED_SENT ? remembered.Length - MAX_REMEMBERED_SENT : 0;
             int sent_count = remembered.Length - first_remembered;
-            AgentMessage[] chat = new AgentMessage[1 + sent_count + work_count];
+            AgentMessage[] chat = new AgentMessage[2 + sent_count + work_count];
 
             chat[0] = new AgentMessage(SYSTEM_ROLE, SYSTEM_PROMPT);
+            chat[1] = new AgentMessage(SYSTEM_ROLE, ContextLine(last_step));
 
             for (int index = 0; index < sent_count; index++)
             {
-                chat[1 + index] = remembered[first_remembered + index];
+                chat[2 + index] = remembered[first_remembered + index];
             }
 
             for (int index = 0; index < work_count; index++)
             {
-                chat[1 + sent_count + index] = work_list[index];
+                chat[2 + sent_count + index] = work_list[index];
             }
 
             return chat;
+        }
+
+        // a slow call, an empty answer or a tool call the api refused often works the second time (card 522)
+        private static bool IsWorthOneMoreTry(AiReply reply, bool call_timed_out)
+        {
+            if (call_timed_out || reply.Detail == AiClient.UNREADABLE_DETAIL)
+            {
+                return true;
+            }
+            string detail = reply.Detail.ToLowerInvariant();
+            return detail.Contains("tool call validation failed") || detail.Contains("tool choice is none");
+        }
+
+        // the second short system line (card 522): today's date so "tonight" and "this week" make sense,
+        // how to answer, and on the last step that no more arms can be used
+        private static string ContextLine(bool last_step)
+        {
+            string line = "Today is " + DateTime.Now.ToString("dddd yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+                + ". Answer in a few short lines of plain text, no markdown or stars, and ask at most one question. "
+                + "For what is on use whats_on, with days 7 for this week. Give seat_codes as text like D6,D7. "
+                + "Only when the person greets you, greet back in one friendly line, never start other answers with a greeting. "
+                + "Never offer anything the tools cannot do.";
+            if (last_step)
+            {
+                line += " This is the last step: answer now from the results you have, do not call a tool.";
+            }
+            return line;
         }
 
         // the inputs of a call as a json text, the form the api keeps them in

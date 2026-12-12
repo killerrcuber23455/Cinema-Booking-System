@@ -7,6 +7,7 @@ using System.Security.Claims;
 using CinemaBooking.Models;
 using CinemaBooking.Services;
 using CinemaBooking.UI;
+using CinemaBooking.Web.Chat;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
@@ -23,11 +24,13 @@ namespace CinemaBooking.Web.Controllers
 
         private readonly AuthService _auth_service;
         private readonly MemberService _member_service;
+        private readonly AgentMemoryStore _memory_store;
 
-        public AccountController(AuthService auth_service, MemberService member_service)
+        public AccountController(AuthService auth_service, MemberService member_service, AgentMemoryStore memory_store)
         {
             _auth_service = auth_service;
             _member_service = member_service;
+            _memory_store = memory_store;
         }
 
         // what the sign up page sends. the date of birth is saved with the member (card 507), as yyyy-MM-dd
@@ -136,6 +139,8 @@ namespace CinemaBooking.Web.Controllers
         public async Task<IActionResult> SignOutUser()
         {
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            // the chat of this visit is forgotten, so the next person on this browser starts clean (card 508)
+            _memory_store.Forget(HttpContext);
             return Ok(new { signedIn = false });
         }
 
@@ -230,6 +235,9 @@ namespace CinemaBooking.Web.Controllers
                     claims.Add(new Claim(BIRTH_CLAIM, member.DateOfBirth.Value.ToString(BIRTH_FORMAT, CultureInfo.InvariantCulture)));
                 }
             }
+
+            // a new person signing in never sees the chat of whoever used this browser before (card 508)
+            _memory_store.Forget(HttpContext);
 
             ClaimsIdentity identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
             await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));

@@ -518,3 +518,64 @@
 @media (prefers-reduced-motion: reduce) {
     .admin-body *, .admin-body *::before, .admin-body *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- the assistant panel (card 510) ---------- */
+.assistant-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; margin-bottom: 32px; }
+.assistant-card {
+    position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 18px 16px;
+    padding: 26px; border-radius: 18px; background: linear-gradient(160deg, var(--surface-raised), var(--surface));
+    border: 1px solid var(--line); overflow: hidden;
+}
+.assistant-top { display: flex; align-items: center; gap: 18px; }
+.assistant-orb {
+    flex: none; width: 54px; height: 54px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff 0 6%, var(--velvet) 30%, var(--velvet-deep) 75%);
+    box-shadow: 0 0 0 1px #6c57b8, 0 0 22px rgba(142, 114, 216, .55);
+    animation: orb-breathe 3.2s ease-in-out infinite;
+}
+.assistant-card[data-state="off"] .assistant-orb { filter: grayscale(1) brightness(.6); box-shadow: 0 0 0 1px var(--line); animation: none; }
+.assistant-card[data-state="nokey"] .assistant-orb { background: radial-gradient(circle at 35% 30%, #fff 0 6%, var(--warning) 32%, #5a3d08 78%); box-shadow: 0 0 18px rgba(242, 179, 61, .45); }
+@keyframes orb-breathe { 50% { box-shadow: 0 0 0 1px #6c57b8, 0 0 34px rgba(142, 114, 216, .8); transform: scale(1.04); } }
+.assistant-state { font-size: 30px; }
+.assistant-line { margin: 6px 0 0; color: var(--muted); font-size: 14px; max-width: 42ch; }
+.assistant-switch-label { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+.assistant-switch {
+    grid-row: 1; grid-column: 2; position: relative; width: 66px; height: 36px; padding: 0; border-radius: 999px; cursor: pointer;
+    background: var(--seat-taken); border: 1px solid var(--line); transition: background .25s ease-out, border-color .25s;
+}
+.assistant-switch[aria-checked="true"] { background: var(--marquee); border-color: var(--marquee-glow); box-shadow: 0 0 16px rgba(201, 54, 78, .45); }
+.assistant-knob {
+    position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: var(--ink);
+    transition: transform .3s cubic-bezier(.3, 1.4, .5, 1);
+}
+.assistant-switch[aria-checked="true"] .assistant-knob { transform: translateX(30px); }
+.assistant-switch:focus-visible { outline: 2px solid var(--velvet); outline-offset: 3px; }
+.assistant-switch:disabled { opacity: .6; cursor: progress; }
+.assistant-facts { margin: 0; display: grid; gap: 14px; padding: 22px 24px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); }
+.assistant-facts dt { font-size: 13px; color: var(--muted); }
+.assistant-facts dd { margin: 2px 0 0; font-weight: 500; }
+.assistant-heading { font-size: 26px; margin-bottom: 14px; }
+.assistant-activity { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.activity-row {
+    display: grid; grid-template-columns: 12px 130px minmax(0, 1fr) auto; align-items: center; gap: 14px;
+    padding: 12px 16px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line);
+    animation: row-in .35s ease-out both; animation-delay: calc(var(--row, 0) * 30ms);
+}
+@keyframes row-in { from { opacity: 0; transform: translateY(6px); } }
+.activity-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--success); box-shadow: 0 0 8px var(--success); }
+.activity-row[data-kind="agent_denied"] .activity-dot { background: var(--warning); box-shadow: 0 0 8px var(--warning); }
+.activity-row[data-kind="agent_api_failed"] .activity-dot,
+.activity-row[data-kind="agent_timeout"] .activity-dot,
+.activity-row[data-kind="agent_max_steps"] .activity-dot { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+.activity-what { font-weight: 600; }
+.activity-details { color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-when { color: #8f87ad; font-size: 13px; font-variant-numeric: tabular-nums; }
+@media (max-width: 860px) {
+    .assistant-grid { grid-template-columns: 1fr; }
+    .activity-row { grid-template-columns: 12px minmax(0, 1fr) auto; }
+    .activity-details { grid-column: 2 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .assistant-orb, .activity-row { animation: none; }
+    .assistant-knob { transition: none; }
+}

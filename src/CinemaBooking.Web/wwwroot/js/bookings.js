@@ -190,6 +190,18 @@ async function cancelBooking(row, booking, email, yes_button, keep_button) {
     const new_row = makeBookingRow(cancelled, email);
     new_row.classList.add("just-cancelled");
     row.replaceWith(new_row);
+
+    // the points in the menu change with the cancel, so the header is drawn again (BUG-15, card 367)
+    await refreshHeader();
+}
+
+async function refreshHeader() {
+    try {
+        const me = await (await fetch("/api/account/me")).json();
+        drawHeader("bookings", me.signedIn ? me : null);
+    } catch (error) {
+        // the old header stays, the next page shows the new points
+    }
 }
 
 // ---------- loading ----------
@@ -262,8 +274,8 @@ async function start() {
     }
     drawHeader("bookings", user);
 
-    // a member's bookings are all in their list, so the find box is only for visitors
-    if (user) {
+    // a member's bookings are all in their list, so the find box is for everyone else (BUG-16, card 367)
+    if (user && user.role === "Customer") {
         document.getElementById("find-box").hidden = true;
         loadMyBookings();
         return;

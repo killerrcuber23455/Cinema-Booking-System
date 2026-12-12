@@ -25,6 +25,14 @@ namespace CinemaBooking.Services
         private int _genre_build_count;
         private readonly object _sorted_lock = new object();
 
+        // a search with no match finds titles at most this many letter changes away (card 516, irwin)
+        private const int MAX_TYPO_DISTANCE = 2;
+
+        // shorter text and shorter title words are not checked for spelling mistakes, because almost every
+        // short word is within 2 changes of another short word (card 516, irwin)
+        private const int MIN_TYPO_LENGTH = 4;
+        private const int MIN_WORD_LENGTH = 3;
+
         //uses the table it is given so everyone shares the same films
         public FilmService(HashTable<int, Film> films)
         {
@@ -117,7 +125,81 @@ namespace CinemaBooking.Services
                     results.Add(all_films[film_index]);
                 }
             }
-            return results.ListAll();
+
+            Film[] found = results.ListAll();
+
+            // nothing contains the text, so look for titles with a small spelling mistake instead (card 516, irwin)
+            if (found.Length == 0)
+            {
+                return SearchClosestTitles(search_text);
+            }
+            return found;
+        }
+
+        // the titles that are at most MAX_TYPO_DISTANCE letter changes from the text, closest first (card 516, irwin)
+        // it only runs when the normal search found nothing, so an exact or partial match always comes first
+        public Film[] SearchClosestTitles(string search_text)
+        {
+            string text = (search_text ?? "").Trim().ToLower();
+
+            if (text.Length < MIN_TYPO_LENGTH)
+            {
+                return new Film[0];
+            }
+
+            Film[] all_films = _films.ListAll();
+            Film[] close_films = new Film[all_films.Length];
+            int[] distances = new int[all_films.Length];
+            int close_count = 0;
+
+            for (int film_index = 0; film_index < all_films.Length; film_index++)
+            {
+                Film film = all_films[film_index];
+                int distance = ClosestDistance(text, film.Title.ToLower());
+
+                if (distance > MAX_TYPO_DISTANCE)
+                {
+                    continue;
+                }
+
+                // insertion sort: move the films with a bigger distance (or the same distance and a later title) one place up
+                int place = close_count;
+                while (place > 0 && (distances[place - 1] > distance
+                    || (distances[place - 1] == distance && string.Compare(close_films[place - 1].Title, film.Title, StringComparison.OrdinalIgnoreCase) > 0)))
+                {
+                    close_films[place] = close_films[place - 1];
+                    distances[place] = distances[place - 1];
+                    place--;
+                }
+
+                close_films[place] = film;
+                distances[place] = distance;
+                close_count++;
+            }
+
+            Film[] result = new Film[close_count];
+            Array.Copy(close_films, result, close_count);
+            return result;
+        }
+
+        // the smallest edit distance between the text and the whole title or any word of 3 or more letters in it,
+        // so "avangers" is close to "Avengers: Endgame" through the word "avengers"
+        private static int ClosestDistance(string text, string title_lower)
+        {
+            int best = SearchHelper.EditDistance(text, title_lower);
+            string[] words = title_lower.Split(' ');
+
+            for (int word_index = 0; word_index < words.Length; word_index++)
+            {
+                string word = words[word_index].Trim(':', ',', '.', '!', '?', '-', '\'');
+
+                if (word.Length >= MIN_WORD_LENGTH)
+                {
+                    best = Math.Min(best, SearchHelper.EditDistance(text, word));
+                }
+            }
+
+            return best;
         }
 
         //searching by genre, partial and any case

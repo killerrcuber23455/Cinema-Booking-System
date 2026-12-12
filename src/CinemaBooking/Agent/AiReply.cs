@@ -13,6 +13,7 @@ namespace CinemaBooking.Agent
         private AgentInput[] _arm_inputs = new AgentInput[0];
         private string _arm_call_id = "";
         private AiFailureKind _kind = AiFailureKind.None;
+        private string _detail = "";
 
         private AiReply(bool is_ok, string text, string error_message)
         {
@@ -39,6 +40,20 @@ namespace CinemaBooking.Agent
             AiReply reply = new AiReply(false, "", error_message);
             reply._kind = kind;
             return reply;
+        }
+
+        // the same, with the reason the service gave, for the audit only and never shown on a screen (card 522)
+        public static AiReply Fail(string error_message, AiFailureKind kind, string detail)
+        {
+            AiReply reply = Fail(error_message, kind);
+            reply._detail = detail ?? "";
+            return reply;
+        }
+
+        // the reason the service gave for a failed call, empty when it gave none (card 522)
+        public string Detail
+        {
+            get { return _detail; }
         }
 
         // true when the ai asks us to run an arm instead of answering with text

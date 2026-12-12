@@ -28,6 +28,8 @@ namespace CinemaBooking.Models
         // a YouTube link for the trailer, empty when the film has none (card 485)
         // it has a start value and is not a constructor parameter, so every existing new Film(...) still works
         public string TrailerUrl { get; set; } = "";
+        // the TMDB id of the film, null for films that did not come from TMDB (card 485)
+        public int? TmdbId { get; set; }
 
         //constructor
         public Film(int id, string title, string genre, int year, int duration_minutes, int age_rating,

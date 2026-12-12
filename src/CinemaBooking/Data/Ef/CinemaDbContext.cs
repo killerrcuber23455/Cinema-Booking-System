@@ -48,6 +48,7 @@ namespace CinemaBooking.Data.Ef
                 entity.Property(row => row.Description).HasColumnName("description");
                 entity.Property(row => row.PosterFile).HasColumnName("poster_file");
                 entity.Property(row => row.TrailerUrl).HasColumnName("trailer_url");
+                entity.Property(row => row.TmdbId).HasColumnName("tmdb_id");
             });
         }
 

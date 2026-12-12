@@ -1,8 +1,10 @@
 // starts the web project: the same services and the same database as the desktop app, offered as an api (owner: divyesh)
+using CinemaBooking.Agent;
 using CinemaBooking.Data;
 using CinemaBooking.DataStructures;
 using CinemaBooking.Models;
 using CinemaBooking.Services;
+using CinemaBooking.Web.Chat;
 using Microsoft.AspNetCore.Authentication.Cookies;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
@@ -86,6 +88,17 @@ builder.Services.AddSingleton<AdminOverviewService>(provider =>
         provider.GetRequiredService<FilmService>(),
         provider.GetRequiredService<MemberService>(),
         () => DateTime.Now));
+
+// the chat assistant (card 508): one ai client for the site, the switch the admin controls, and the memory of each visit.
+// with no key in appsettings.json the assistant is simply off and the rest of the site works
+builder.Services.AddSingleton<IAiClient>(provider =>
+{
+    IConfiguration configuration = provider.GetRequiredService<IConfiguration>();
+    return new AiClient(configuration["Ai:Endpoint"] ?? "", configuration["Ai:Model"] ?? "",
+        configuration["Ai:ApiKey"] ?? "", new HttpClientHandler());
+});
+builder.Services.AddSingleton<AssistantSwitch>(provider => new AssistantSwitch());
+builder.Services.AddSingleton<AgentMemoryStore>(provider => new AgentMemoryStore());
 
 builder.Services.AddSingleton<ScreenService>(provider =>
     new ScreenService(provider.GetRequiredService<IDatabase>()));

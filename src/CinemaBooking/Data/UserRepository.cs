@@ -206,6 +206,45 @@ namespace CinemaBooking.Data
             return true;
         }
 
+        // the newest audit rows whose action starts with action_prefix, newest first (card 510, the assistant page)
+        public AuditEntry[] GetRecentAudit(string action_prefix, int count)
+        {
+            if (count <= 0)
+            {
+                return new AuditEntry[0];
+            }
+
+            AuditEntry[] rows = new AuditEntry[count];
+            int found = 0;
+
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "SELECT TOP (@count) created_at, action, details FROM audit_log WHERE action LIKE @prefix ORDER BY id DESC",
+                connection))
+            {
+                command.Parameters.AddWithValue("@count", count);
+                // the prefix is a fixed word from our own code, the % is added here and never comes from a page
+                command.Parameters.AddWithValue("@prefix", (action_prefix ?? "") + "%");
+
+                using (SqlDataReader reader = command.ExecuteReader())
+                {
+                    while (reader.Read() && found < count)
+                    {
+                        string details = reader.IsDBNull(2) ? "" : reader.GetString(2);
+                        rows[found] = new AuditEntry(reader.GetDateTime(0), reader.GetString(1), details);
+                        found++;
+                    }
+                }
+            }
+
+            AuditEntry[] result = new AuditEntry[found];
+            for (int i = 0; i < found; i++)
+            {
+                result[i] = rows[i];
+            }
+            return result;
+        }
+
         // counts the audit rows with one action name, used by the tests and the admin screen
         public int CountAuditRows(string action)
         {
@@ -234,6 +273,48 @@ namespace CinemaBooking.Data
             }
         }
 
+        // the newest audit rows first, at most count of them, for the recent activity arm (card 514). read only
+        public AuditLogEntry[] GetRecentAudit(int count)
+        {
+            AuditLogEntry[] rows = new AuditLogEntry[16];
+            int found = 0;
+
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "SELECT TOP (@count) user_id, action, details, created_at FROM audit_log ORDER BY created_at DESC, id DESC",
+                connection))
+            {
+                command.Parameters.AddWithValue("@count", count);
+
+                using (SqlDataReader reader = command.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        if (found == rows.Length)
+                        {
+                            AuditLogEntry[] bigger = new AuditLogEntry[rows.Length * 2];
+                            for (int copy = 0; copy < found; copy++)
+                            {
+                                bigger[copy] = rows[copy];
+                            }
+                            rows = bigger;
+                        }
+
+                        int? user_id = reader.IsDBNull(0) ? (int?)null : reader.GetInt32(0);
+                        string details = reader.IsDBNull(2) ? "" : reader.GetString(2);
+                        rows[found] = new AuditLogEntry(user_id, reader.GetString(1), details, reader.GetDateTime(3));
+                        found++;
+                    }
+                }
+            }
+
+            AuditLogEntry[] result = new AuditLogEntry[found];
+            for (int index = 0; index < found; index++)
+            {
+                result[index] = rows[index];
+            }
+            return result;
+        }
         // every staff and admin account, by email (card 453). the hash and salt are never read here
         public UserRecord[] GetStaffAccounts()
         {

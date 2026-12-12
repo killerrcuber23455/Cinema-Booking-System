@@ -72,9 +72,14 @@ function drawHeader(current, user) {
     const nav = makeElement("nav", "top-nav");
     nav.setAttribute("aria-label", "Main");
 
-    // a signed in member has a list of bookings, a guest can still find one with its reference (card 452)
+    // a member has a list of bookings, a guest can still find one with its reference (card 452)
+    // staff and admin check bookings on the admin desk, so they get neither (BUG-16, card 367)
     const links = [["films", "/films.html", "What's on"]];
-    links.push(["bookings", "/bookings.html", user ? "My bookings" : "Find a booking"]);
+    if (!user) {
+        links.push(["bookings", "/bookings.html", "Find a booking"]);
+    } else if (user.role === "Customer") {
+        links.push(["bookings", "/bookings.html", "My bookings"]);
+    }
     // staff and admin get the admin page, the api still checks the role on every call (card 453)
     if (user && (user.role === "Staff" || user.role === "Admin")) {
         links.push(["admin", "/admin.html", "Admin"]);
