@@ -1,7 +1,6 @@
 // week 8 sorting and searching on our own arrays (owner: kushal)
 using CinemaBooking.Models;
 using System;
-using System.Drawing.Text;
 
 namespace CinemaBooking.Algorithms
 {
