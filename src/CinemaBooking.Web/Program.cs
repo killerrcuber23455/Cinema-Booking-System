@@ -4,6 +4,7 @@ using CinemaBooking.Data;
 using CinemaBooking.DataStructures;
 using CinemaBooking.Models;
 using CinemaBooking.Services;
+using CinemaBooking.Web;
 using CinemaBooking.Web.Chat;
 using Microsoft.AspNetCore.Authentication.Cookies;
 
@@ -102,6 +103,17 @@ builder.Services.AddSingleton<AgentMemoryStore>(provider => new AgentMemoryStore
 
 builder.Services.AddSingleton<ScreenService>(provider =>
     new ScreenService(provider.GetRequiredService<IDatabase>()));
+
+// the admin button that adds the films now playing from TMDB (card 485),
+// with no Tmdb:ApiKey in appsettings.json the holder is empty and the button says the key is missing
+builder.Services.AddSingleton<TmdbRefreshHolder>(provider =>
+{
+    IConfiguration configuration = provider.GetRequiredService<IConfiguration>();
+    IWebHostEnvironment environment = provider.GetRequiredService<IWebHostEnvironment>();
+    string posters_folder = Path.Combine(environment.WebRootPath ?? AppContext.BaseDirectory, "posters");
+    return new TmdbRefreshHolder(TmdbSetup.Create(configuration["Tmdb:ApiKey"] ?? "",
+        provider.GetRequiredService<IDatabase>(), provider.GetRequiredService<FilmService>(), posters_folder));
+});
 
 WebApplication app = builder.Build();
 
