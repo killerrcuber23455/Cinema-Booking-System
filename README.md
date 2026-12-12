@@ -2,7 +2,7 @@
 
 [![build and test](https://github.com/killerrcuber23455/Cinema-Booking-System/actions/workflows/ci.yml/badge.svg)](https://github.com/killerrcuber23455/Cinema-Booking-System/actions/workflows/ci.yml)
 
-A cinema booking and membership system for CST2550 at Middlesex University Mauritius. It handles films, showings, seat booking for guests and members, member tiers and points, and an age rule on film ratings. It is written in C# on .NET 10 with SQL Server (ADO.NET) and tested with MSTest.
+A cinema booking and membership system for CST2550 at Middlesex University Mauritius. It handles films, showings, seat booking for guests and members, member tiers and points, and an age rule on film ratings. It is written in C# on .NET 10 with SQL Server (ADO.NET and EF Core) and tested with MSTest.
 
 There are two front ends. The website (`src/CinemaBooking.Web`) is the one we use now. The Windows Forms app (`src/CinemaBooking`) is kept as it is and is not extended any more.
 
@@ -111,7 +111,7 @@ The core data structures (hash table, seat grid, showing and member tables and s
 
 ## ADO.NET and EF Core
 
-The main data layer is ADO.NET (`Database.cs`), with parameterised SQL. A second data layer with EF Core is being added inside `src/CinemaBooking/Data/Ef`. `DatabaseFactory` chooses ADO.NET or EF Core from one setting. Both sit behind the same `IDatabase` interface, so the services do not change.
+The main data layer is ADO.NET (`Database.cs`), with parameterised SQL. A second data layer with EF Core is in `src/CinemaBooking/Data/Ef` (`EfDatabase`). The `DataAccess` setting in `appsettings.json` (`Ado` or `Ef`, `Ado` by default) lets `DatabaseFactory` choose one. Both sit behind the same `IDatabase` interface, so the services do not change. `EfDatabase` reads with EF Core and saves and cancels bookings in one transaction, and 15 methods (for example the film, member, showing and screen writes) still go through ADO.NET inside it. The details and the timings are in `docs/design/ado-vs-ef.md`.
 
 ## Branches
 

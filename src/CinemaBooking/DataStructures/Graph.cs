@@ -1,5 +1,5 @@
 // our own graph of films, a film is a vertex and a weighted edge means two films are related (owner: kushal, card 496)
-// it uses our own HashTable, ChainList and arrays, not List, Dictionary, HashSet, Queue, Stack or LinkedList from .NET.
+// it uses our own HashTable, ChainList and arrays, not List, Dictionary, HashSet, Queue, Stack or LinkedList from .NET
 // rules, so the design and the tests say the same thing (see docs/design/graph.md):
 // - an edge goes both ways: AddEdge(1, 2, 5) also means 2 to 1
 // - neighbours come back in the order the edges were added, BFS and DFS visit them in that order
@@ -200,7 +200,7 @@ namespace CinemaBooking.DataStructures
             return Trim(order, order_count);
         }
 
-        // the cheapest path from one film to another (Dijkstra with our own min-heap), both ends included.
+        // the cheapest path from one film to another (Dijkstra with our own min-heap), both ends included
         // empty if there is no path or a film is missing
         public int[] ShortestPath(int from_id, int to_id)
         {
@@ -237,7 +237,7 @@ namespace CinemaBooking.DataStructures
         }
 
         // Dijkstra from one film. previous gets the film before each film on its cheapest path, and settled gets the films
-        // in the order their cheapest cost became sure (the start is first). it stops early when it reaches stop_id.
+        // in the order their cheapest cost became sure (the start is first). it stops early when it reaches stop_id
         // returns how many films were settled
         private int Dijkstra(int start_id, bool has_stop, int stop_id, HashTable<int, int> previous, int[] settled, int[]? settled_costs = null)
         {

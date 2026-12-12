@@ -246,7 +246,9 @@ namespace CinemaBooking.Agent
                 + ". Answer in a few short lines of plain text, no markdown or stars, and ask at most one question. "
                 + "For what is on use whats_on, with days 7 for this week. Give seat_codes as text like D6,D7. "
                 + "Only when the person greets you, greet back in one friendly line, never start other answers with a greeting. "
-                + "Never offer anything the tools cannot do.";
+                + "Never offer anything the tools cannot do. "
+                + "If a booking request does not say the day, the number of people or the kind of film, "
+                + "ask one short question first and do not use prepare_booking until you have the answer.";
             if (role == Role.Admin)
             {
                 line += " The person is the cinema admin: adding a showing or changing a price is part of showings, so help with it. "

@@ -98,6 +98,32 @@ Three changes in `AgentLoop`, so a request costs fewer tokens and sometimes no m
 **Tests:** `AgentLoopEconomyTests` (11 tests, red first).
 
 **Limits:** after 6 messages the AI forgets the start of a long chat, and the prompt is text for the model, not a security control. The real protections are the role table, the checks inside every arm and the Confirm button.
+
+### End times and asking first (card 518)
+
+Two changes. The end time is code in `Tools.cs`, the question is one sentence in the second system line of `AgentLoop`.
+
+| Change | Where | What it does |
+|---|---|---|
+| End time | `list_showings`, `next_best_showing` (through `ShowingLine`) and `prepare_booking` | adds `ends HH:mm` at the end of the line. A showing that ends after midnight says `ends HH:mm the next day` |
+| Ask first | `ContextLine` in `AgentLoop`, for every role | when a booking request does not say the day, the number of people or the kind of film, the model asks one short question before it uses `prepare_booking` |
+
+```
+EndText(starts_at, duration_minutes)
+    if duration_minutes <= 0: return ""                 // unknown film length: say nothing, never guess
+    ends_at = starts_at + duration_minutes minutes
+    if ends_at's date == starts_at's date: return "ends " + HH:mm
+    return "ends " + HH:mm + " the next day"            // no date: the start time already shows the day
+```
+
+**How the rules work**
+- A showing has no end time in our data, so the end is the start plus the length of its film (`DurationMinutes`), the same rule as the clash warning of card 519. The sum is made in C#, never by the AI: a 128 minute film at 19:30 ends at 21:38.
+- The end is added at the end of the line, so the id, screen, start, price and title stay where they were. If the film is not found (length unknown), no end is shown.
+- The question rule is text for the model. The first system line and its 300 character limit did not change, and Divyesh's admin sentence is untouched.
+
+**Tests:** `ShowingEndTimeTests` (10 tests, red first) and `AgentAskFirstTests`.
+
+**Limits:** a test cannot prove that a real model always asks. The tests check that the sentence is in the line and that a scripted vague request ends in a question with no proposal. The safety of a booking does not depend on it, because only the Confirm button books.
  
 ## 3. Flow (this is the think, act, observe loop from Week 12)
  
