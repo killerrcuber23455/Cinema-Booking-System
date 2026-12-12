@@ -13,8 +13,8 @@ namespace CinemaBooking.Services
     {
         private const int PICTURE_TIMEOUT_SECONDS = 30;
 
-        // the refresh service for the button and the daily check, or null when there is no key or no config file
-        // the handler is a parameter so the tests can give a fake one and never use the network
+        // the refresh service for the desktop app, the key comes from its appsettings.json
+        // null when there is no key or no config file
         public static TmdbRefreshService? Create(AppConfig config, IDatabase database, FilmService film_service, string posters_folder, HttpMessageHandler? handler = null)
         {
             string key;
@@ -27,6 +27,14 @@ namespace CinemaBooking.Services
                 return null;
             }
 
+            return Create(key, database, film_service, posters_folder, handler);
+        }
+
+        // the same, from the key itself, for the website that reads its own settings (card 485)
+        // null when the key is empty. the handler is a parameter so the tests can give a fake one and never use the network
+        public static TmdbRefreshService? Create(string api_key, IDatabase database, FilmService film_service, string posters_folder, HttpMessageHandler? handler = null)
+        {
+            string key = (api_key ?? "").Trim();
             if (key == "")
             {
                 return null;
@@ -43,12 +51,6 @@ namespace CinemaBooking.Services
                 (max_films, cancel) => client.GetNowPlayingAsync(max_films, cancel),
                 (url, cancel) => DownloadPictureAsync(picture_client, url, cancel),
                 database, film_service, posters_folder);
-        }
-
-        // the same, from the key itself, for the website that reads its own settings (card 485)
-        public static TmdbRefreshService? Create(string api_key, IDatabase database, FilmService film_service, string posters_folder, HttpMessageHandler? handler = null)
-        {
-            throw new NotImplementedException();
         }
 
         // the bytes of one picture, or null when the download fails or takes too long

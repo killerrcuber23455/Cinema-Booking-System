@@ -26,7 +26,7 @@ namespace CinemaBooking.Services
     {
         public const int MAX_FILMS = 20;
         private const int MAX_PICTURE_BYTES = 5 * 1024 * 1024;
-        private const string REFUSED_TEXT = "only staff or an admin can refresh the films from TMDB";
+        private const string REFUSED_TEXT = "only an admin can refresh the films from TMDB";
 
         private readonly Func<int, CancellationToken, Task<TmdbResult>> _read_films;
         private readonly Func<string, CancellationToken, Task<byte[]?>> _download_poster;
@@ -45,11 +45,11 @@ namespace CinemaBooking.Services
             _posters_folder = posters_folder;
         }
 
-        // only staff and admin may refresh. any failure leaves every film as it was, and a film that is
+        // only the admin may refresh. any failure leaves every film as it was, and a film that is
         // saved to SQL is added to memory straight after, so the two always agree
         public async Task<TmdbRefreshResult> RefreshAsync(Role role, CancellationToken cancel)
         {
-            if (role != Role.Staff && role != Role.Admin)
+            if (role != Role.Admin)
             {
                 return new TmdbRefreshResult(false, REFUSED_TEXT, 0);
             }
