@@ -95,7 +95,7 @@ public class EfDatabaseReportTests
         FilmSales[] from_ef = _ef.GetFilmSales(from_time, to_time);
 
         Assert.IsTrue(from_ado.Length > 0);
-        Assert.Contains("Eqr Film", AsText(from_ado));
+        Assert.Contains("\"FilmId\":9201", AsText(from_ado));
         Assert.AreEqual(AsText(from_ado), AsText(from_ef));
     }
 

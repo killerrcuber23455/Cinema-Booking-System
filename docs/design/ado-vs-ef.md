@@ -29,7 +29,7 @@ We did not measure the parts, so this is what we think. EF Core builds a row obj
 
 `Database` stays the default. `DatabaseFactory` reads the `DataAccess` setting in `appsettings.json` (`Ado` or `Ef`) and gives one class or the other, and the rest of the program only knows `IDatabase`.
 
-`EfDatabase` reads with EF Core, and it saves and cancels bookings with EF Core too: `SaveBooking` saves the booking and its seats with two `SaveChanges` calls inside one transaction, so if a seat is already taken everything is undone, and `CancelBooking` also works in one transaction. 12 methods still go through ADO.NET (the `_ado` object inside `EfDatabase`): `SaveFilm`, `UpdateFilm`, `DeleteFilm`, `SaveMember`, `UpdateMemberPoints`, `UpdateMemberDateOfBirth`, `ReferenceExists`, `GetBookingsForMember`, `FindBooking`, `SaveShowing`, `DeleteShowing` and `SaveScreen`.
+`EfDatabase` reads with EF Core, and it saves and cancels bookings with EF Core too: `SaveBooking` saves the booking and its seats with two `SaveChanges` calls inside one transaction, so if a seat is already taken everything is undone, and `CancelBooking` also works in one transaction. 15 methods still go through ADO.NET (the `_ado` object inside `EfDatabase`): `SaveFilm`, `UpdateFilm`, `DeleteFilm`, `SaveMember`, `UpdateMemberPoints`, `UpdateMemberDateOfBirth`, `ReferenceExists`, `GetBookingsForMember`, `FindBooking`, `SaveShowing`, `DeleteShowing`, `SaveScreen`, `GetShowingOccupancy`, `GetFilmSales` and `GetCancelledCount`.
 
 The website's user repository (`IUserRepository`) stays on ADO.NET even when `DataAccess` is `Ef`.
 
