@@ -1174,6 +1174,16 @@ namespace CinemaBooking.Data
             return Trim(seats, count);
         }
 
+        // the highest showing id in the table, past showings included, 0 if there is none (BUG-18)
+        public int GetHighestShowingId()
+        {
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand("SELECT ISNULL(MAX(id), 0) FROM showings", connection))
+            {
+                return Convert.ToInt32(command.ExecuteScalar());
+            }
+        }
+
         // saves a showing. returns false if the id already exists or the screen is already
         // used at that time. the film and screen must exist.
         public bool SaveShowing(Showing showing)

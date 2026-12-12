@@ -100,6 +100,26 @@ namespace CinemaBooking.Data
         // a database that does not write its own version counts none
         int GetCancelledCount(DateTime from_time, DateTime to_time) => 0;
 
+        // the highest showing id in the database, past showings included, 0 if there is none (BUG-18).
+        // the site only loads future showings, so a new id must come from here or it can clash with an old showing.
+        // a database class that does not write its own version loads every showing to find it
+        int GetHighestShowingId()
+        {
+            ShowingTable all_showings = new ShowingTable();
+            LoadShowings(all_showings);
+
+            int highest = 0;
+            Showing[] showings = all_showings.ListAll();
+            for (int index = 0; index < showings.Length; index++)
+            {
+                if (showings[index].Id > highest)
+                {
+                    highest = showings[index].Id;
+                }
+            }
+            return highest;
+        }
+
         // async versions for the website (card 479). they give the same answer as the plain methods.
         // a database class that does not write its own version runs the plain method and hands back its answer
         Task<string[]> GetTakenSeatsAsync(int showing_id) => Task.FromResult(GetTakenSeats(showing_id));
