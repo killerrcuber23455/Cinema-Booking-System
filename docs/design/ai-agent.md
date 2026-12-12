@@ -124,6 +124,38 @@ EndText(starts_at, duration_minutes)
 **Tests:** `ShowingEndTimeTests` (10 tests, red first) and `AgentAskFirstTests`.
 
 **Limits:** a test cannot prove that a real model always asks. The tests check that the sentence is in the line and that a scripted vague request ends in a question with no proposal. The safety of a booking does not depend on it, because only the Confirm button books.
+
+### Language, kind refusals, price line and budget (card 512)
+
+What goes in code is guaranteed. Only the tone goes in the prompt (Divyesh).
+
+| Part | Where | How |
+|---|---|---|
+| Language | `ContextLine`, every role | reply in the language the person writes in (English, French or Kreol). Film names, times, seats and prices stay as the tools give them |
+| Kind refusal | `ContextLine`, every role | when a tool says it is not allowed for the role, say kindly that only cinema staff can see that, and never name the tool |
+| Price in plain words | `AgentLoop`, in C# | the loop stops at a proposal, so the model never writes after it. A line built from the proposal fields is added to the text next to the proposal |
+| Budget | `prepare_booking`, new optional input `max_total` | a total above `max_total` makes no proposal |
+
+```
+PriceLine(proposal)                                   // only the fields of the proposal, no new price is worked out
+    text = "you pay Rs " + total after discount
+    if proposal.discount > 0: text = text + " after a discount of Rs " + discount
+    else: text = text + " (no discount)"
+    text = text + ", and you earn " + points earned + " points"
+    return text
+
+PrepareBooking(inputs, session)                       // after the booking service has priced the seats
+    if inputs has max_total
+        if max_total is not a number above 0: return "bad input"
+        if proposal.total > max_total
+            LastProposal = nothing
+            return "the total is Rs X, above the budget of Rs Y, no proposal was made"
+    ... the proposal as before
+```
+
+**Tests:** `PrepareBookingBudgetTests` and `AgentLanguageAndPriceTests`.
+
+**Limits:** the price line is in English only, because following the language would need one more model call after every proposal. The model reads the budget from the person's words and may get it wrong, but a proposal above the `max_total` it passed can never be made.
  
 ## 3. Flow (this is the think, act, observe loop from Week 12)
  
