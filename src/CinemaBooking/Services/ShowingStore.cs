@@ -41,6 +41,19 @@ namespace CinemaBooking.Services
                 }
             }
 
+            try
+            {
+                int highest_saved = _database.GetHighestShowingId();
+                if (highest_saved > highest)
+                {
+                    highest = highest_saved;
+                }
+            }
+            catch (Exception)
+            {
+                // the database is down, the program's ids are all we have
+            }
+
             return highest + 1;
         }
 
