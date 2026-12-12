@@ -57,6 +57,11 @@ public class FakeDatabase : IDatabase
     public bool ThrowOnDeleteShowing { get; set; }
     public bool ThrowOnLoadBookings { get; set; }
     public bool ThrowOnCancelBooking { get; set; }
+    // card 479: the seat map must still work from the grid when the taken seats cannot be read
+    public bool ThrowOnTakenSeats { get; set; }
+    // BUG-18: when true, LoadFutureShowings leaves out past showings like the real database does.
+    // false by default, so the older tests that use past showings still see them
+    public bool LoadOnlyFutureShowings { get; set; }
     // counts the calls to GetAllMembers, so a test can see that one member is not found by loading all of them
     public int GetAllMembersCalls { get; private set; }
     // counts the calls to UpdateMemberPoints, so a test can see the booking path no longer uses it
@@ -377,6 +382,11 @@ public class FakeDatabase : IDatabase
     // honest limit: the real database sorts the seat codes, the fake does not, so tests must not check the order
     public string[] GetTakenSeats(int showing_id)
     {
+        if (ThrowOnTakenSeats)
+        {
+            throw new InvalidOperationException("database is down");
+        }
+
         Booking[] all_bookings = _bookings.ListAll();
         ChainList<string> seats = new ChainList<string>();
 
@@ -427,6 +437,29 @@ public class FakeDatabase : IDatabase
     }
 
     // puts every showing in the table with a new seat grid that has its taken seats marked
+    // like the real database when LoadOnlyFutureShowings is set, otherwise the same as LoadShowings
+    public int LoadFutureShowings(ShowingTable showing_table, DateTime from_time)
+    {
+        if (!LoadOnlyFutureShowings)
+        {
+            return LoadShowings(showing_table);
+        }
+
+        ShowingTable all_showings = new ShowingTable();
+        LoadShowings(all_showings);
+
+        Showing[] showings = all_showings.ListAll();
+        int added = 0;
+        for (int index = 0; index < showings.Length; index++)
+        {
+            if (showings[index].StartsAt > from_time && showing_table.AddShowing(showings[index]))
+            {
+                added++;
+            }
+        }
+        return added;
+    }
+
     public int LoadShowings(ShowingTable showing_table)
     {
         if (ThrowOnLoad)

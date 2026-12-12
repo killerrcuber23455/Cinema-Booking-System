@@ -25,6 +25,25 @@ namespace CinemaBooking.Services
             _showing_table = showing_table;
         }
 
+        // the id for a new showing: one after the highest id in the program or in the database (BUG-18).
+        // the program only holds future showings, so the database is asked too, or an old showing's id is given again.
+        // if the database cannot be reached the program's own ids are used, and SaveShowing still refuses a clash
+        public int NextShowingId()
+        {
+            int highest = 0;
+
+            Showing[] showings = _showing_table.ListAll();
+            for (int index = 0; index < showings.Length; index++)
+            {
+                if (showings[index].Id > highest)
+                {
+                    highest = showings[index].Id;
+                }
+            }
+
+            return highest + 1;
+        }
+
         // removes a showing (staff or admin) from the program and from the database.
         // if the database refuses (for example a cancelled booking still uses the showing, or the database is down)
         // the showing is put back, so the program and the database say the same
