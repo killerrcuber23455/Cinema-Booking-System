@@ -322,3 +322,24 @@ Average times in ms (Debug / Release):
 At 500 posters Parallel.ForEach took about half the time (2.1 times faster in Debug and 1.7 times in Release). Nevertheless, it was not 16 times faster with 16 cores, because most of the work is opening files, and the threads wait for the disk more than they use the processor. At 18 posters both ways took about 1.5 ms, which is the same within the noise.
 
 Honest result: at our size (about 18 posters, the number the card uses for our film list) parallel does not pay off, since both ways take under 2 ms and an admin would never notice. It only starts to help with hundreds of posters, so we keep it for a big import, and the answers are the same either way.
+
+## Insertion sort for small pieces (card 480)
+
+What was measured: the merge sort with one helper array (card 467) against the same merge sort with insertion sort for pieces under 16 films (card 480), sorting random films by title. Both sorts ran in the same test, on the same films, in the same session, in a Release build. Each time is the median of 7 runs after one warm up run. The test is `Benchmark_MergeSortWithAndWithoutInsertionSort` and runs only when `CINEMA_BENCHMARK=1`. I ran it twice.
+
+| Films | Run | Without insertion sort (ms) | With insertion sort (ms) |
+|---|---|---|---|
+| 1,000 | 1 | 0.344 | 0.338 |
+| 1,000 | 2 | 0.299 | 0.279 |
+| 10,000 | 1 | 3.717 | 3.712 |
+| 10,000 | 2 | 3.701 | 3.125 |
+| 100,000 | 1 | 45.276 | 40.436 |
+| 100,000 | 2 | 42.981 | 41.036 |
+
+Average of the two runs: at 1,000 films 0.32 ms before and 0.31 ms after (about 4 percent faster), at 10,000 films 3.71 ms before and 3.42 ms after (about 8 percent faster), at 100,000 films 44.13 ms before and 40.74 ms after (about 8 percent faster).
+
+Result: the sort with insertion sort was a little faster in every run, by about 4 to 8 percent on average. The gain is small, and the single run at 10,000 films in run 1 shows no difference, so a few percent is within the noise of one run. At 1,000 films a sort takes less than a millisecond, so the number is the least reliable. The time still grows like n log n, because insertion sort only runs on pieces of at most 15 films.
+
+Memory: an array under 16 films now asks for one array (the copy) and no helper array. This is checked by `MergeSort_UnderTheCutoff_MakesNoHelperArray`.
+
+Limit: the numbers come from one computer. Timings from other days or other computers are not comparable (Irwin's note on the 2x difference).

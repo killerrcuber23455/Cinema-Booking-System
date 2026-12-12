@@ -115,12 +115,11 @@ namespace CinemaBooking.Services
             {
                 search_text = "";
             }
-            string text_lower = search_text.ToLower();
             Film[] all_films = _films.ListAll();
 
             for (int film_index = 0; film_index < all_films.Length; film_index++)
             {
-                if (all_films[film_index].Title.ToLower().Contains(text_lower))
+                if (all_films[film_index].Title.IndexOf(search_text, StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     results.Add(all_films[film_index]);
                 }
@@ -211,12 +210,11 @@ namespace CinemaBooking.Services
             {
                 genre = "";
             }
-            string genre_lower = genre.ToLower();
             Film[] all_films = _films.ListAll();
 
             for (int film_index = 0; film_index < all_films.Length; film_index++)
             {
-                if (all_films[film_index].Genre.ToLower().Contains(genre_lower))
+                if (all_films[film_index].Genre.IndexOf(genre, StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     results.Add(all_films[film_index]);
                 }
