@@ -49,12 +49,23 @@ namespace CinemaBooking.Agent
                 Showing[] showings = _showing_service.GetShowingsForFilm(films[film_index].Id);
                 for (int showing_index = 0; showing_index < showings.Length; showing_index++)
                 {
-                    if (Matches(showings[showing_index], first_day.Date, end_day, now, max_price))
+                    if (fill_index < found.Length && Matches(showings[showing_index], first_day.Date, end_day, now, max_price))
                     {
                         found[fill_index] = showings[showing_index];
                         fill_index++;
                     }
                 }
+            }
+
+            // a showing taken away between the two passes leaves empty places at the end: cut them off
+            if (fill_index < found.Length)
+            {
+                Showing[] cut = new Showing[fill_index];
+                for (int index = 0; index < fill_index; index++)
+                {
+                    cut[index] = found[index];
+                }
+                found = cut;
             }
 
             SortByStartThenId(found);

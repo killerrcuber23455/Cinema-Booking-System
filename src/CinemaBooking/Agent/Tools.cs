@@ -5,7 +5,6 @@ using CinemaBooking.Models;
 using CinemaBooking.Services;
 using System;
 using System.Globalization;
-using System.Net.NetworkInformation;
 
 namespace CinemaBooking.Agent
 {
