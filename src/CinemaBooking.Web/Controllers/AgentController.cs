@@ -75,6 +75,21 @@ namespace CinemaBooking.Web.Controllers
             public int PointsEarned { get; set; }
         }
 
+        // card 510: the admin cards and the confirm forms, filled in after the red tests
+        public class ConfirmShowingForm
+        {
+            public int FilmId { get; set; }
+            public int ScreenId { get; set; }
+            public DateTime StartsAt { get; set; }
+            public decimal Price { get; set; }
+        }
+
+        public class ConfirmPriceForm
+        {
+            public int ShowingId { get; set; }
+            public decimal Price { get; set; }
+        }
+
         public class ChatAnswer
         {
             public bool Offline { get; set; }
@@ -133,6 +148,18 @@ namespace CinemaBooking.Web.Controllers
                 Proposal = ViewOf(result.Proposal),
                 Replies = ChatStarters.RepliesAfter(result, session.Role)
             });
+        }
+
+        [HttpPost("confirm-showing")]
+        public IActionResult ConfirmShowing(ConfirmShowingForm form)
+        {
+            return StatusCode(StatusCodes.Status501NotImplemented);
+        }
+
+        [HttpPost("confirm-price")]
+        public IActionResult ConfirmPrice(ConfirmPriceForm form)
+        {
+            return StatusCode(StatusCodes.Status501NotImplemented);
         }
 
         // the assistant answers only when the admin left it on and a key is set

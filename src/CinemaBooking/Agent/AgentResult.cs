@@ -8,10 +8,21 @@ namespace CinemaBooking.Agent
         // only set when there is a booking for the user to confirm
         public BookingProposal? Proposal { get; }
 
+        // only set in admin mode, when there is a new showing or a new price for the admin to confirm (card 510)
+        public ShowingProposal? ShowingProposal { get; }
+        public PriceProposal? PriceProposal { get; }
+
         public AgentResult(string text, BookingProposal? proposal)
         {
             Text = text;
             Proposal = proposal;
+        }
+
+        public AgentResult(string text, ShowingProposal? showing_proposal, PriceProposal? price_proposal)
+        {
+            Text = text;
+            ShowingProposal = showing_proposal;
+            PriceProposal = price_proposal;
         }
     }
 }

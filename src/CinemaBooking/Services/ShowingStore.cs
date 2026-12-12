@@ -9,6 +9,9 @@ namespace CinemaBooking.Services
     public class ShowingStore
     {
         public const string SAVE_FAILED_TEXT = "The showing could not be saved to the database (the id or the screen time may already be used), so it was not added.";
+        public const string PRICE_FAILED_TEXT = "The new price could not be saved to the database, so the old price was kept.";
+        public const string ONLY_ADMIN_PRICE_TEXT = "only an admin can change a price";
+        public const string PRICE_ABOVE_ZERO_TEXT = "the price must be above zero";
         public const string REMOVE_FAILED_TEXT = "The showing could not be removed from the database (it may have bookings, even cancelled ones), so it was kept.";
 
         private readonly IDatabase _database;
@@ -94,6 +97,13 @@ namespace CinemaBooking.Services
 
             error_message = "";
             return true;
+        }
+
+        // card 510: changes the price of a showing, filled in after the red tests
+        public bool ChangePrice(int showing_id, decimal new_price, Role role, out string error_message)
+        {
+            error_message = "not done yet";
+            return false;
         }
     }
 }
