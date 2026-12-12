@@ -86,8 +86,29 @@ public class FakeUserRepository : IUserRepository
 
     public bool WriteAudit(int? user_id, string action, string details)
     {
-        AuditRows.Add(new AuditRow(user_id, action, details));
+        lock (AuditRows)
+        {
+            AuditRows.Add(new AuditRow(user_id, action, details));
+        }
         return true;
+    }
+
+    // the newest audit rows whose action starts with the prefix, newest first, like the real query (card 510)
+    public AuditEntry[] GetRecentAudit(string action_prefix, int count)
+    {
+        List<AuditEntry> found = new List<AuditEntry>();
+        lock (AuditRows)
+        {
+            for (int index = AuditRows.Count - 1; index >= 0 && found.Count < count; index--)
+            {
+                AuditRow row = AuditRows[index];
+                if (row.Action.StartsWith(action_prefix ?? "", StringComparison.Ordinal))
+                {
+                    found.Add(new AuditEntry(DateTime.Now, row.Action, row.Details ?? ""));
+                }
+            }
+        }
+        return found.ToArray();
     }
 
     // a test sets this to true to act like the database refused the role change

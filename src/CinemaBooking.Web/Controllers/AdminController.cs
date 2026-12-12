@@ -2,6 +2,7 @@
 // every rule stays in C#: CatalogStore adds, edits, removes and loads films, ShowingStore adds and removes showings,
 // and the services decide which role may do what. this controller only lets staff and admin in, then passes the request on
 using System.Security.Claims;
+using CinemaBooking.Agent;
 using CinemaBooking.Data;
 using CinemaBooking.DataStructures;
 using CinemaBooking.Models;
@@ -18,6 +19,8 @@ namespace CinemaBooking.Web.Controllers
         private const string NOT_CSV_MESSAGE = "the film file must be a .csv file";
         private const string CSV_EXTENSION = ".csv";
         private const int SEARCH_RESULTS = 5;
+        private const string AGENT_AUDIT_PREFIX = "agent_";
+        private const int RECENT_ACTIVITY = 25;
 
         private readonly CatalogStore _catalog_store;
         private readonly ShowingStore _showing_store;
@@ -26,11 +29,18 @@ namespace CinemaBooking.Web.Controllers
         private readonly MemberService _member_service;
         private readonly AuthService _auth_service;
         private readonly AdminOverviewService _overview_service;
+        private readonly AssistantSwitch _assistant_switch;
+        private readonly IConfiguration _configuration;
+        private readonly IUserRepository _user_repository;
 
         public AdminController(CatalogStore catalog_store, ShowingStore showing_store,
             ShowingAdminService showing_admin_service, FilmService film_service,
-            MemberService member_service, AuthService auth_service, AdminOverviewService overview_service)
+            MemberService member_service, AuthService auth_service, AdminOverviewService overview_service,
+            AssistantSwitch assistant_switch, IConfiguration configuration, IUserRepository user_repository)
         {
+            _assistant_switch = assistant_switch;
+            _configuration = configuration;
+            _user_repository = user_repository;
             _overview_service = overview_service;
             _catalog_store = catalog_store;
             _showing_store = showing_store;
@@ -78,6 +88,56 @@ namespace CinemaBooking.Web.Controllers
                 return NotFound(new { message = error_message });
             }
             return Ok(booking);
+        }
+
+        // ---------- the chat assistant (card 510) ----------
+
+        // GET api/admin/assistant   is it on, is a key set, which model, and what it did lately. admin only
+        [HttpGet("assistant")]
+        public IActionResult AssistantStatus()
+        {
+            IActionResult? refused = RefuseIfNotStaff(out Role role);
+            if (refused != null)
+            {
+                return refused;
+            }
+            if (role != Role.Admin)
+            {
+                return BadRequest(new { message = AssistantSwitch.ADMIN_ONLY_MESSAGE });
+            }
+
+            AuditEntry[] recent = _user_repository.GetRecentAudit(AGENT_AUDIT_PREFIX, RECENT_ACTIVITY);
+            ActivityRow[] rows = new ActivityRow[recent.Length];
+            for (int index = 0; index < recent.Length; index++)
+            {
+                rows[index] = new ActivityRow { When = recent[index].When, Action = recent[index].Action, Details = recent[index].Details };
+            }
+
+            return Ok(new
+            {
+                isOn = _assistant_switch.IsOn,
+                hasKey = AssistantSwitch.HasKey(_configuration["Ai:ApiKey"]),
+                model = _configuration["Ai:Model"] ?? "",
+                recent = rows
+            });
+        }
+
+        // POST api/admin/assistant   { isOn }   AssistantSwitch lets only an admin change it
+        [HttpPost("assistant")]
+        public IActionResult SetAssistant(AssistantForm form)
+        {
+            IActionResult? refused = RefuseIfNotStaff(out Role role);
+            if (refused != null)
+            {
+                return refused;
+            }
+
+            string error_message;
+            if (!_assistant_switch.Set(role, form.IsOn, out error_message))
+            {
+                return BadRequest(new { message = error_message });
+            }
+            return Ok(new { isOn = _assistant_switch.IsOn });
         }
 
         // ---------- films ----------
@@ -167,7 +227,11 @@ namespace CinemaBooking.Web.Controllers
                 }
 
                 string message;
-                if (!_catalog_store.LoadFilmFile(temp_path, role, out message))
+                bool loaded = _catalog_store.LoadFilmFile(temp_path, role, out message);
+
+                // the message names the file the admin chose, not the server's copy (BUG-14, card 367)
+                message = message.Replace(Path.GetFileName(temp_path), Path.GetFileName(file.FileName));
+                if (!loaded)
                 {
                     return BadRequest(new { message });
                 }
@@ -547,6 +611,18 @@ namespace CinemaBooking.Web.Controllers
         {
             public string Email { get; set; } = "";
             public string Role { get; set; } = "";
+        }
+
+        public class AssistantForm
+        {
+            public bool IsOn { get; set; }
+        }
+
+        public class ActivityRow
+        {
+            public DateTime When { get; set; }
+            public string Action { get; set; } = "";
+            public string Details { get; set; } = "";
         }
 
         public class MemberMatch

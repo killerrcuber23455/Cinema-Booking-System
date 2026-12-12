@@ -75,6 +75,19 @@ namespace CinemaBooking.Agent
         private const decimal PRICE_CUT = 0.8m;
         private const int MAX_HINTS = 3;
 
+        private const string MEMBER_BENEFIT = "member_benefit";
+        private const string BAD_TOTAL = "bad input: total must be a price in rupees such as 250";
+        private const string BENEFIT_ALREADY_TOLD = "the guest was already told about membership in this conversation, do not mention it again";
+
+        // the biggest total member_benefit works out, so a silly number from the ai is refused (card 521)
+        private const decimal MAX_BENEFIT_TOTAL = 100000m;
+        private const string WHATS_ON = "whats_on";
+        private const string BAD_WHATS_ON_DATE = "bad input: date must look like 2026-12-31, today or later, at most 14 days ahead, and days a number from 1 to 7";
+        private const string NOTHING_ON = "no showings left on this day";
+        private const string NOTHING_ON_DAYS = "no showings left on these days";
+        private const int MAX_WHATS_ON_DAYS = 7;
+        private const int MAX_WHATS_ON_LINES = 20;
+
         // the shape every arm has, false means the input was bad
         private delegate bool ArmHandler(AgentInput[] inputs, AgentSession session, out string result, out string audit_note);
 
@@ -86,6 +99,10 @@ namespace CinemaBooking.Agent
         private readonly BookingService _booking_service;
         private readonly IDatabase _database;
         private readonly ShowingAdminService? _showing_admin_service;
+
+        // true once member_benefit has answered, so a guest hears about membership at most once
+        // one Tools is made for each conversation, the same as LastProposal (card 521, irwin)
+        private bool _is_benefit_told;
 
         public Tools(FilmService film_service, ShowingService showing_service, BookingService booking_service, IDatabase database, IUserRepository user_repository, ShowingAdminService? showing_admin_service = null)
         {
@@ -117,6 +134,8 @@ namespace CinemaBooking.Agent
             _arms.Add(RECENT_ACTIVITY, admin_only, RecentActivity);
             _arms.Add(PROBLEM_ALERTS, admin_only, ProblemAlerts);
             _arms.Add(SUGGEST_PRICE, admin_only, SuggestPrice);
+            _arms.Add(MEMBER_BENEFIT, new Role[] { Role.Guest }, MemberBenefit);
+            _arms.Add(WHATS_ON, everyone, WhatsOn);
         }
 
         // set by prepare_booking so the person can check it and confirm
@@ -463,15 +482,17 @@ namespace CinemaBooking.Agent
                 new ArmInfo(POINTS_TO_NEXT_TIER, "for a member: points needed for the next tier and the points a booking earns", new string[] { "showing_id", "seat_codes" }),
                 new ArmInfo(DOUBLE_FEATURE, "two films one after the other on one day: the second starts 15 to 45 minutes after the first ends", new string[] { "date" }),
                 new ArmInfo(MY_BOOKINGS, "for a member: own upcoming bookings with film, time, seats and reference", new string[0]),
+                new ArmInfo(MEMBER_BENEFIT, "for a guest only: the points and discounts they would get as a member on this total. say it once, never push, offer the sign up page", new string[] { "total" }),
+                new ArmInfo(WHATS_ON, "every showing still to start, all films, with time, screen, price and free seats. date is yyyy-MM-dd, empty for today. days is 1 to 7, empty for one day, 7 for this week", new string[] { "date", "days" }),
                 new ArmInfo(SHOWING_OCCUPANCY, "admin only: seats sold out of seats for each showing in a date range (yyyy-MM-dd, at most 31 days), the emptiest first", new string[] { "from", "to" }),
                 new ArmInfo(SALES_SUMMARY, "admin only: seats sold and money taken per film in a date range (yyyy-MM-dd, at most 31 days)", new string[] { "from", "to" }),
                 new ArmInfo(FIND_MEMBERS, "admin only: find members by tier (Standard, Silver or Gold) or by part of the name", new string[] { "tier", "name" }),
                 new ArmInfo(PREPARE_SHOWING, "admin only: propose a new showing, nothing is saved until the admin confirms it on the admin page", new string[] { "film_id", "screen_id", "starts_at", "price" }),
-            new ArmInfo(DAILY_BRIEF, "admin only: today in one look, the money taken, the sold out showings and the showings under 10% full", new string[0]),
-            new ArmInfo(SUGGEST_SHOWING, "admin only: from last week occupancy, propose one more showing of the busiest film, nothing is saved until the admin confirms it on the admin page", new string[0]),
-            new ArmInfo(RECENT_ACTIVITY, "admin only: the last 20 audit log entries, time, user and action only", new string[0]),
-            new ArmInfo(PROBLEM_ALERTS, "admin only: showings in the next two days with no bookings, and whether cancellations are up on last week", new string[0]),
-            new ArmInfo(SUGGEST_PRICE, "admin only: when a film was under 15% full over the last two weeks, propose a lower price for its next showing, nothing is changed until the admin confirms it", new string[0])
+                new ArmInfo(DAILY_BRIEF, "admin only: today in one look, the money taken, the sold out showings and the showings under 10% full", new string[0]),
+                new ArmInfo(SUGGEST_SHOWING, "admin only: from last week occupancy, propose one more showing of the busiest film, nothing is saved until the admin confirms it on the admin page", new string[0]),
+                new ArmInfo(RECENT_ACTIVITY, "admin only: the last 20 audit log entries, time, user and action only", new string[0]),
+                new ArmInfo(PROBLEM_ALERTS, "admin only: showings in the next two days with no bookings, and whether cancellations are up on last week", new string[0]),
+                new ArmInfo(SUGGEST_PRICE, "admin only: when a film was under 15% full over the last two weeks, propose a lower price for its next showing, nothing is changed until the admin confirms it", new string[0])
             };
         }
 
@@ -750,6 +771,55 @@ namespace CinemaBooking.Agent
 
             Audit(session, ACTION_DONE, arm.Name + ", " + audit_note);
             return result;
+        }
+
+        // what a guest would get as a member on this total, with the real numbers from LoyaltyService (card 521, irwin)
+        // only guests may call it (the role table), and it answers with the numbers only once per conversation
+        private bool MemberBenefit(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            result = "";
+            audit_note = "";
+
+            if (!decimal.TryParse(ReadInput(inputs, "total"), NumberStyles.Number, CultureInfo.InvariantCulture, out decimal total)
+                || total <= 0m || total > MAX_BENEFIT_TOTAL)
+            {
+                result = BAD_TOTAL;
+                return false;
+            }
+
+            if (_is_benefit_told)
+            {
+                result = BENEFIT_ALREADY_TOLD;
+                audit_note = "already told";
+                return true;
+            }
+
+            _is_benefit_told = true;
+
+            int standard_points = LoyaltyService.PointsEarned(total, Tier.Standard);
+            decimal silver_percent = LoyaltyService.TierDiscountPercent(Tier.Silver);
+            decimal gold_percent = LoyaltyService.TierDiscountPercent(Tier.Gold);
+            decimal silver_price = LoyaltyService.ApplyTierDiscount(total, Tier.Silver);
+            decimal gold_price = LoyaltyService.ApplyTierDiscount(total, Tier.Gold);
+
+            result = "on Rs " + Money(total) + " a Standard member earns " + standard_points + " points"
+                + " | Silver members get " + Percent(silver_percent) + "% off and pay Rs " + Money(silver_price)
+                + " | Gold members get " + Percent(gold_percent) + "% off and pay Rs " + Money(gold_price)
+                + " | joining is free on the sign up page";
+            audit_note = "told";
+            return true;
+        }
+
+        // a price with two decimals, the same way the other arms show prices
+        private static string Money(decimal amount)
+        {
+            return amount.ToString("0.00", CultureInfo.InvariantCulture);
+        }
+
+        // a percent without decimals that are not needed, for example 5 or 10
+        private static string Percent(decimal percent)
+        {
+            return percent.ToString("0.##", CultureInfo.InvariantCulture);
         }
 
         private void Audit(AgentSession session, string action, string details)
@@ -1583,6 +1653,116 @@ namespace CinemaBooking.Agent
             }
 
             return found;
+        }
+
+        // whats_on (card 522): one call answers what is on tonight, what today looks like and which showings are quiet
+        // days (1 to 7, default 1) covers a week in one call, so "quiet this week" is one step
+        private bool WhatsOn(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            audit_note = "";
+            string date_text = ReadInput(inputs, "date");
+            string days_text = ReadInput(inputs, "days");
+            DateTime first_day = DateTime.Today;
+            int day_count = 1;
+
+            if ((date_text != "" && (!TryReadDay(date_text, out first_day) || first_day < DateTime.Today
+                    || (first_day - DateTime.Today).TotalDays > MAX_RANGE_DAYS))
+                || (days_text != "" && (!int.TryParse(days_text, out day_count) || day_count < 1 || day_count > MAX_WHATS_ON_DAYS)))
+            {
+                result = BAD_WHATS_ON_DATE;
+                return false;
+            }
+
+            result = "";
+            int found_count = 0;
+            int shown_count = 0;
+
+            for (int offset = 0; offset < day_count; offset++)
+            {
+                DateTime day = first_day.AddDays(offset);
+                Showing[] showings = SortByStart(ShowingsOnDay(day));
+                found_count += showings.Length;
+                if (showings.Length == 0)
+                {
+                    continue;
+                }
+
+                result += (result == "" ? "" : "\n") + day.ToString("dddd " + DAY_FORMAT, CultureInfo.InvariantCulture);
+                for (int index = 0; index < showings.Length; index++)
+                {
+                    if (shown_count >= MAX_WHATS_ON_LINES)
+                    {
+                        break;
+                    }
+                    shown_count++;
+                    result += "\n" + DescribeOnLine(showings[index]);
+                }
+            }
+
+            audit_note = found_count + " showings from " + first_day.ToString(DAY_FORMAT, CultureInfo.InvariantCulture)
+                + (day_count > 1 ? " for " + day_count + " days" : "");
+            if (found_count == 0)
+            {
+                // say when the next showing is, so the answer is never a dead end (card 522)
+                result = (day_count > 1 ? NOTHING_ON_DAYS : NOTHING_ON) + NextShowingAfter(first_day.AddDays(day_count));
+                return true;
+            }
+            if (found_count > shown_count)
+            {
+                result += "\nand " + (found_count - shown_count) + " more";
+            }
+            return true;
+        }
+
+        // the first showing from this day on, as text for the end of an empty answer, or "" when there is none
+        private string NextShowingAfter(DateTime from_day)
+        {
+            Showing? next = null;
+            foreach (Film film in AllFilms())
+            {
+                Showing[] showings = _showing_service.GetShowingsForFilm(film.Id);
+                for (int index = 0; index < showings.Length; index++)
+                {
+                    if (showings[index].StartsAt >= from_day && (next == null || showings[index].StartsAt < next.StartsAt))
+                    {
+                        next = showings[index];
+                    }
+                }
+            }
+            if (next == null)
+            {
+                return ", and none are planned after that";
+            }
+            return ", the next showing is " + DescribeOnLine(next) + " on "
+                + next.StartsAt.ToString("dddd " + DAY_FORMAT, CultureInfo.InvariantCulture);
+        }
+
+        // one showing as a line: id, film, time, screen, price and how full it is
+        private string DescribeOnLine(Showing showing)
+        {
+            int total_seats = showing.SeatGrid.Rows * showing.SeatGrid.SeatsPerRow;
+            int free_seats = total_seats - showing.SeatGrid.ListTakenSeats().Length;
+            return showing.Id + " | " + TitleOf(showing.FilmId) + " | "
+                + showing.StartsAt.ToString("HH:mm", CultureInfo.InvariantCulture) + " | screen " + showing.ScreenId
+                + " | Rs " + showing.Price.ToString("0.00", CultureInfo.InvariantCulture)
+                + " | " + free_seats + " of " + total_seats + " seats free";
+        }
+
+        // insertion sort by start time, the list of one day is short
+        private static Showing[] SortByStart(Showing[] showings)
+        {
+            for (int index = 1; index < showings.Length; index++)
+            {
+                Showing current = showings[index];
+                int place = index - 1;
+                while (place >= 0 && showings[place].StartsAt > current.StartsAt)
+                {
+                    showings[place + 1] = showings[place];
+                    place--;
+                }
+                showings[place + 1] = current;
+            }
+            return showings;
         }
 
         private static bool IsUpcomingOn(Showing showing, DateTime day, DateTime now)

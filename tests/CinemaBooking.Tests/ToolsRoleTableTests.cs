@@ -20,12 +20,18 @@ namespace CinemaBooking.Tests
 
         private static readonly string[] ARMS =
             { "search_films", "list_showings", "check_free_seats", "prepare_booking", "find_booking", "suggest_seats",
-              "next_best_showing", "points_to_next_tier", "double_feature", "my_bookings" };
+              "next_best_showing", "points_to_next_tier", "double_feature", "my_bookings", "member_benefit", "whats_on" };
 
         // arms that only a signed in member may use (card 513)
         private static bool IsMembersOnly(string arm)
         {
             return arm == "points_to_next_tier" || arm == "my_bookings";
+        }
+
+        // arms that only a guest may use, a signed in member is never offered them (card 521, irwin)
+        private static bool IsGuestsOnly(string arm)
+        {
+            return arm == "member_benefit";
         }
 
         private static readonly Role[] ROLES = { Role.Guest, Role.Customer, Role.Staff, Role.Admin };
@@ -68,6 +74,8 @@ namespace CinemaBooking.Tests
                     return new AgentInput[] { new AgentInput("date", "2099-01-05") };
                 case "my_bookings":
                     return new AgentInput[0];
+                case "member_benefit":
+                    return new AgentInput[] { new AgentInput("total", "250") };
                 default:
                     return new AgentInput[] { new AgentInput("reference", "CB-ABC234"), new AgentInput("email", "ann@example.com") };
             }
@@ -107,6 +115,12 @@ namespace CinemaBooking.Tests
                 {
                     // a members only arm is checked in the next test
                     if (IsMembersOnly(ARMS[arm_index]) && ROLES[role_index] != Role.Customer)
+                    {
+                        continue;
+                    }
+
+                    // a guests only arm is checked in ToolsMemberBenefitTests (card 521)
+                    if (IsGuestsOnly(ARMS[arm_index]) && ROLES[role_index] != Role.Guest)
                     {
                         continue;
                     }
@@ -229,7 +243,9 @@ namespace CinemaBooking.Tests
 
             for (int index = 0; index < arms.Length; index++)
             {
-                tools.Run(arms[index].Name, InputsFor(arms[index].Name), SessionFor(Array.IndexOf(ADMIN_ARMS, arms[index].Name) >= 0 ? Role.Admin : Role.Customer));
+                // a guests only arm is run as a guest, an admin arm as an admin, every other arm as a customer
+                Role role = IsGuestsOnly(arms[index].Name) ? Role.Guest : (Array.IndexOf(ADMIN_ARMS, arms[index].Name) >= 0 ? Role.Admin : Role.Customer);
+                tools.Run(arms[index].Name, InputsFor(arms[index].Name), SessionFor(role));
 
                 Assert.AreNotEqual(DENIED, LastAction(), arms[index].Name);
             }

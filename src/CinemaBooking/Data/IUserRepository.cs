@@ -36,5 +36,9 @@ namespace CinemaBooking.Data
         // the newest audit rows first, at most count of them (card 514, the recent activity arm).
         // a repository that does not write its own version finds none
         AuditLogEntry[] GetRecentAudit(int count) => new AuditLogEntry[0];
+
+        // the newest audit rows whose action starts with action_prefix, newest first (card 510, the assistant page).
+        // a repository that does not write its own version finds none
+        AuditEntry[] GetRecentAudit(string action_prefix, int count) => new AuditEntry[0];
     }
 }
