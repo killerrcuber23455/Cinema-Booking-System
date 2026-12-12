@@ -174,7 +174,8 @@ namespace CinemaBooking.Agent
                     // a proposal goes to the window: only Confirm there books, so the loop stops here
                     if (_tools.LastProposal != null)
                     {
-                        return new AgentResult(result, _tools.LastProposal);
+                        return new AgentResult(result + "\n" + PriceLine(_tools.LastProposal.TotalPrice,
+                            _tools.LastProposal.DiscountAmount, _tools.LastProposal.PointsEarned), _tools.LastProposal);
                     }
 
                     // the same for the admin: a new showing or a new price waits for Confirm in the chat (card 510)
@@ -237,6 +238,22 @@ namespace CinemaBooking.Agent
             return detail.Contains("tool call validation failed") || detail.Contains("tool choice is none");
         }
 
+        // card 512: the price in plain words, only from the numbers of the proposal (English only, a known limit)
+        private static string PriceLine(decimal total_price, decimal discount_amount, int points_earned)
+        {
+            string line = "you pay Rs " + total_price.ToString("0.00", CultureInfo.InvariantCulture);
+            if (discount_amount > 0)
+            {
+                line += " after a discount of Rs " + discount_amount.ToString("0.00", CultureInfo.InvariantCulture);
+            }
+            else
+            {
+                line += " (no discount)";
+            }
+
+            return line + ", and you earn " + points_earned + " points";
+        }
+
         // the second short system line (card 522): today's date so "tonight" and "this week" make sense,
         // how to answer, and on the last step that no more arms can be used.
         // the admin also hears that planning showings and prices is part of the job (card 510), the first line stays the same
@@ -249,6 +266,9 @@ namespace CinemaBooking.Agent
                 + "Never offer anything the tools cannot do. "
                 + "If a booking request does not say the day, the number of people or the kind of film, "
                 + "ask one short question first and do not use prepare_booking until you have the answer.";
+            line += " Reply in the language the person writes in (English, French or Kreol); film names, times, seats and prices stay exactly as the tools give them."
+                + " When a tool says it is not allowed for the role, say kindly that only cinema staff can see that and never name the tool."
+                + " For a budget, use prepare_booking with max_total set to the budget and never offer a total above it.";
             if (role == Role.Admin)
             {
                 line += " The person is the cinema admin: adding a showing or changing a price is part of showings, so help with it. "
