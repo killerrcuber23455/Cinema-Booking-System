@@ -921,7 +921,7 @@ namespace CinemaBooking.Agent
         }
 
         // the service already sorts by start time, started showings are skipped
-        private static string DescribeShowings(Showing[] showings, out int upcoming_count)
+        private string DescribeShowings(Showing[] showings, out int upcoming_count)
         {
             upcoming_count = 0;
             string result = "";
@@ -945,8 +945,7 @@ namespace CinemaBooking.Agent
                 {
                     result += "\n";
                 }
-                result += showing.Id + " | screen " + showing.ScreenId + " | " + showing.StartsAt.ToString("yyyy-MM-dd HH:mm",
-                    CultureInfo.InvariantCulture) + " | Rs " + showing.Price.ToString("0.00", CultureInfo.InvariantCulture);
+                result += ShowingLine(showing, "");
             }
 
             if (upcoming_count == 0)
@@ -1033,6 +1032,13 @@ namespace CinemaBooking.Agent
                 + " | Rs " + priced.TotalPrice.ToString("0.00", CultureInfo.InvariantCulture)
                 + " | discount Rs " + priced.DiscountAmount.ToString("0.00", CultureInfo.InvariantCulture)
                 + " | points earned " + priced.PointsEarned;
+
+            string end_text = EndText(priced.StartTime, film == null ? 0 : film.DurationMinutes);
+            if (end_text != "")
+            {
+                result = result + " | " + end_text;
+            }
+
             audit_note = seat_codes.Length + " seats";
             result = result + ClashWarning(session, showing_id, priced.StartTime, film);
             result = result + CheaperOrQuieter(session, showing_id, seat_codes.Length);
@@ -1332,14 +1338,37 @@ namespace CinemaBooking.Agent
             return DateTime.TryParseExact(text, DAY_FORMAT, CultureInfo.InvariantCulture, DateTimeStyles.None, out day);
         }
 
-        // id | screen | time | price, and the title when there is one
-        private static string ShowingLine(Showing showing, string title)
+        // the end of a showing as text, from its start and the length of its film (card 518).
+        // empty when the length is unknown, so we never guess. no date after midnight: the start time already shows the day
+        private static string EndText(DateTime starts_at, int duration_minutes)
+        {
+            if (duration_minutes <= 0)
+            {
+                return "";
+            }
+
+            DateTime ends_at = starts_at.AddMinutes(duration_minutes);
+            string text = "ends " + ends_at.ToString("HH:mm", CultureInfo.InvariantCulture);
+
+            return ends_at.Date == starts_at.Date ? text : text + " the next day";
+        }
+
+        // id | screen | time | price, the title when there is one, and when it ends (card 518)
+        private string ShowingLine(Showing showing, string title)
         {
             string line = showing.Id + " | screen " + showing.ScreenId + " | "
                 + showing.StartsAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
                 + " | Rs " + showing.Price.ToString("0.00", CultureInfo.InvariantCulture);
 
-            return title == "" ? line : line + " | " + title;
+            if (title != "")
+            {
+                line = line + " | " + title;
+            }
+
+            Film? film = _film_service.FindById(showing.FilmId);
+            string end_text = EndText(showing.StartsAt, film == null ? 0 : film.DurationMinutes);
+
+            return end_text == "" ? line : line + " | " + end_text;
         }
 
         private string TitleOf(int film_id)

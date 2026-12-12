@@ -13,7 +13,7 @@ namespace CinemaBooking.Tests
     public class ToolsTests
     {
         private const string REFUSED_TEXT = "this is not allowed for your role";
-
+        
         private readonly HashTable<int, Film> _films = new HashTable<int, Film>();
         private readonly FakeUserRepository _user_repository = new FakeUserRepository();
         private readonly ShowingTable _showing_table = new ShowingTable();
@@ -217,7 +217,7 @@ namespace CinemaBooking.Tests
 
             string result = tools.Run("list_showings", inputs, new AgentSession(role, null));
 
-            Assert.AreEqual("2 | screen 1 | 2099-01-05 18:00 | Rs 200.00", result);
+            Assert.AreEqual("2 | screen 1 | 2099-01-05 18:00 | Rs 200.00 | ends 20:00", result);
         }
 
         [TestMethod]
@@ -230,7 +230,7 @@ namespace CinemaBooking.Tests
 
             string result = ListShowings(tools, "1");
 
-            Assert.AreEqual("6 | screen 1 | 2099-01-05 18:00 | Rs 200.00\n5 | screen 1 | 2099-01-06 18:00 | Rs 200.00", result);
+            Assert.AreEqual("6 | screen 1 | 2099-01-05 18:00 | Rs 200.00 | ends 20:00\n5 | screen 1 | 2099-01-06 18:00 | Rs 200.00 | ends 20:00", result);
         }
 
         [TestMethod]
@@ -242,7 +242,7 @@ namespace CinemaBooking.Tests
 
             string result = ListShowings(tools, "3");
 
-            Assert.AreEqual("2 | screen 1 | 2099-01-05 18:00 | Rs 200.00", result);
+            Assert.AreEqual("2 | screen 1 | 2099-01-05 18:00 | Rs 200.00 | ends 20:00", result);
         }
 
         [TestMethod]
@@ -534,8 +534,8 @@ namespace CinemaBooking.Tests
         public void Run_PrepareBooking_EveryRole_IsAllowed(Role role)
         {
             string result = Prepare(MakeBookingTools(), new AgentSession(role, null, null, ADULT_BIRTHDAY), "2", "A1,A2");
-            Assert.AreEqual("proposal, not booked yet: Jaws | 2099-01-05 18:00 | seats A1, A2"
-                + " | Rs 400.00 | discount Rs 0.00 | points earned 0", result);
+            Assert.AreEqual("proposal, not booked yet: Jaws | 2099-01-05 18:00 | seats A1, A2"+ " | Rs 400.00 | discount Rs 0.00 | points earned 0"
+                + " | ends 20:00", result);
         }
 
         [TestMethod]
@@ -565,7 +565,7 @@ namespace CinemaBooking.Tests
 
             string result = Prepare(tools, session, "2", "A1,A2");
 
-            Assert.IsTrue(result.EndsWith(price_text), result);
+            Assert.IsTrue(result.Contains(price_text), result);
         }
 
         [TestMethod]
