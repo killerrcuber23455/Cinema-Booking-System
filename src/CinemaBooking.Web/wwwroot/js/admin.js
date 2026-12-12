@@ -157,7 +157,7 @@ function cell(text, class_name) {
 
 // ---------- the panels ----------
 
-const PANELS = ["overview", "desk", "films", "showings", "members", "tiers", "staff"];
+const PANELS = ["overview", "desk", "films", "showings", "members", "tiers", "staff", "assistant"];
 const loaded_panels = {};
 
 // the parts this role may open: staff at the desk do not get the overview, films or staff accounts (card 453)
@@ -193,6 +193,7 @@ function openPanel(name, move_focus) {
     // the overview is read fresh each time, the other parts the first time they open
     if (name === "overview") { loadOverview(); }
     if (name === "desk") { loadDeskToday(); }
+    if (name === "assistant") { loadAssistant(); }
     if (!loaded_panels[name]) {
         loaded_panels[name] = true;
         if (name === "films") { loadFilms(); }
@@ -960,6 +961,87 @@ function makeFlipCard(front_content, back_content, class_name, tag) {
 
 // ---------- staff accounts ----------
 
+// ---------- the chat assistant (card 510) ----------
+
+// turns an audit action like agent_done into words the admin reads
+function activityWords(action) {
+    if (action === "agent_done") { return "Answered"; }
+    if (action === "agent_denied") { return "Refused"; }
+    if (action === "agent_bad_input") { return "Bad request"; }
+    if (action === "agent_api_failed" || action === "agent_timeout") { return "Could not answer"; }
+    if (action === "agent_cancelled") { return "Stopped"; }
+    if (action === "agent_retry") { return "Tried again"; }
+    if (action === "agent_max_steps") { return "Gave up"; }
+    return action.replace(/^agent_/, "").replace(/_/g, " ");
+}
+
+// the switch, the orb and the line under the title all follow the same on or off
+function drawAssistantState(is_on, has_key) {
+    const live = is_on && has_key;
+    const card = document.getElementById("assistant-card");
+    card.dataset.state = live ? "live" : is_on ? "nokey" : "off";
+    document.getElementById("assistant-state").textContent = live ? "Answering customers" : is_on ? "Waiting for a key" : "Turned off";
+    document.getElementById("assistant-line").textContent = live
+        ? "The chat button shows on every page except the welcome page."
+        : is_on
+            ? "Add the key to the server settings and the chat starts answering."
+            : "Customers see a short note that the assistant is resting.";
+    const toggle = document.getElementById("assistant-switch");
+    toggle.setAttribute("aria-checked", is_on ? "true" : "false");
+    document.getElementById("assistant-key").textContent = has_key ? "Key set on the server" : "No key set";
+}
+
+async function loadAssistant() {
+    const list = document.getElementById("assistant-activity");
+    if (!list.children.length) {
+        list.appendChild(listItem(makeLoader("Reading what the assistant did…"), "wide-item"));
+    }
+    const answer = await callApi("/api/admin/assistant");
+    list.textContent = "";
+    if (!answer.ok) {
+        showMessage(asSentence(answer.body.message || "the assistant could not be read"), false);
+        return;
+    }
+
+    const status = answer.body;
+    drawAssistantState(status.isOn, status.hasKey);
+    document.getElementById("assistant-model").textContent = status.model || "Not set";
+
+    const recent = Array.isArray(status.recent) ? status.recent : [];
+    if (recent.length === 0) {
+        list.appendChild(listItem(makeEmptyMoon("Nothing yet. Questions customers ask show up here."), "wide-item"));
+        return;
+    }
+    recent.forEach((row, index) => {
+        const item = makeElement("li", "activity-row");
+        item.style.setProperty("--row", index);
+        item.dataset.kind = row.action;
+        item.appendChild(makeElement("span", "activity-dot"));
+        item.appendChild(makeElement("span", "activity-what", activityWords(row.action)));
+        item.appendChild(makeElement("span", "activity-details", row.details || ""));
+        const when = new Date(row.when);
+        item.appendChild(makeElement("time", "activity-when",
+            when.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })));
+        list.appendChild(item);
+    });
+}
+
+function setUpAssistant() {
+    const toggle = document.getElementById("assistant-switch");
+    toggle.addEventListener("click", async () => {
+        const turn_on = toggle.getAttribute("aria-checked") !== "true";
+        toggle.disabled = true;
+        const answer = await sendJson("/api/admin/assistant", "POST", { isOn: turn_on });
+        toggle.disabled = false;
+        if (!answer.ok) {
+            showMessage(asSentence(answer.body.message || "the assistant could not be changed"), false);
+            return;
+        }
+        showMessage(turn_on ? "The assistant is on." : "The assistant is off. Customers see that it is resting.", true);
+        loadAssistant();
+    });
+}
+
 async function loadStaff() {
     const cards = document.getElementById("staff-cards");
     if (!cards.children.length) {
@@ -1277,6 +1359,7 @@ async function start() {
     setUpNav();
     setUpDrawer();
     setUpDropZone();
+    setUpAssistant();
 
     document.getElementById("desk-sign-out").addEventListener("click", signOut);
     document.getElementById("ref-form").addEventListener("submit", checkBooking);
