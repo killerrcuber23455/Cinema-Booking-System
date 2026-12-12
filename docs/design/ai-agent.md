@@ -156,6 +156,33 @@ PrepareBooking(inputs, session)                       // after the booking servi
 **Tests:** `PrepareBookingBudgetTests` and `AgentLanguageAndPriceTests`.
 
 **Limits:** the price line is in English only, because following the language would need one more model call after every proposal. The model reads the budget from the person's words and may get it wrong, but a proposal above the `max_total` it passed can never be made.
+
+### One search for genre, day and price (card 470)
+
+`find_options` answers "a thriller this weekend under Rs 300" in one step. It is read-only and open to every role.
+
+| Input | Meaning |
+|---|---|
+| genre | optional, any case, "" is every genre |
+| date | optional yyyy-MM-dd, empty is today, not in the past, at most 14 days ahead (the same rule as whats_on) |
+| days | optional 1 to 7, how many days from the date |
+| max_price | optional, a number above 0, a price equal to it is included |
+
+```
+FindOptions(genre, date, days, max_price)
+    if a date, days or max_price is not valid: return "bad input"
+    for each film whose genre matches (ignoring case)
+        for each showing of the film
+            keep it if it has not started, is inside the days and costs at most max_price
+    sort the kept showings by start time, then by id
+    if none: return "no showings found"
+    show the first 10 as "day | id | title | time | screen | price | free seats"
+    if more: add "and N more"
+```
+
+**Tests:** `FindOptionsToolTests`, with a fake handler. They check the films and showings returned, the sort order, the edges (price equal, 11 matches, the same start time), the bad input cases, and that nothing is written (no proposal, no seat taken).
+
+**Limits:** there is no age filter (prepare_booking checks age). Only the first 10 showings are listed. The search walks every film's showings, which is fine for a small cinema.
  
 ## 3. Flow (this is the think, act, observe loop from Week 12)
  

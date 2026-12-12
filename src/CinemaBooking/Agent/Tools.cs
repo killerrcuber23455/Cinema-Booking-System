@@ -5,6 +5,7 @@ using CinemaBooking.Models;
 using CinemaBooking.Services;
 using System;
 using System.Globalization;
+using System.Net.NetworkInformation;
 
 namespace CinemaBooking.Agent
 {
@@ -99,9 +100,15 @@ namespace CinemaBooking.Agent
         private const string PAGE_NOT_FOR_ROLE = "this page is not for your role, tell the person what they can do instead";
         private const string PAGE_SEATS_BAD = "bad input: seat_codes must be up to 6 seats of this showing such as C5,C6";
         private const string PAGE_NO_FILM = "bad input: no film with this film_id";
-        private const string PAGE_OPENED = "the page is opening now, tell the person in one short sentence. they still type their own details and press the buttons themselves";
+        private const string PAGE_OPENED = "the page is opening now, tell the person in one short sentence. they still " +
+            "type their own details and press the buttons themselves";
         private const int MAX_WHATS_ON_DAYS = 7;
         private const int MAX_WHATS_ON_LINES = 20;
+        private const string FIND_OPTIONS = "find_options";
+        private const int MAX_FIND_OPTIONS_LINES = 10;
+        private const string NO_OPTIONS = "no showings found, try another day, genre or price";
+        private const string BAD_FIND_OPTIONS = "bad input: date must look like 2026-12-31, today or later, at most 14 " +
+            "days ahead, days a number from 1 to 7 and max_price a number above 0";
 
         // the shape every arm has, false means the input was bad
         private delegate bool ArmHandler(AgentInput[] inputs, AgentSession session, out string result, out string audit_note);
@@ -153,6 +160,7 @@ namespace CinemaBooking.Agent
             _arms.Add(WHATS_ON, everyone, WhatsOn);
             _arms.Add(RECOMMEND_FILMS, everyone, RecommendFilms);
             _arms.Add(OPEN_PAGE, everyone, OpenPage);
+            _arms.Add(FIND_OPTIONS, everyone, FindOptions);
         }
 
         // set by prepare_booking so the person can check it and confirm
@@ -493,28 +501,54 @@ namespace CinemaBooking.Agent
             return new ArmInfo[]
             {
                 new ArmInfo(SEARCH_FILMS, "find films by title or genre", new string[] { "title", "genre" }),
-                new ArmInfo(LIST_SHOWINGS, "list the showings of a film that have not started, optionally only from and to a date (yyyy-MM-dd, at most 14 days)", new string[] { "film_id", "from", "to" }),
+                new ArmInfo(LIST_SHOWINGS, "list the showings of a film that have not started, " +
+                "optionally only from and to a date (yyyy-MM-dd, at most 14 days)", new string[] { "film_id", "from", "to" }),
                 new ArmInfo(CHECK_FREE_SEATS, "list the free seats of a showing", new string[] { "showing_id" }),
-                new ArmInfo(PREPARE_BOOKING, "price seats for a showing, nothing is saved until the person confirms", new string[] { "showing_id", "seat_codes", "max_total" }),
+                new ArmInfo(PREPARE_BOOKING, "price seats for a showing, nothing is saved until the person confirms", 
+                new string[] { "showing_id", "seat_codes", "max_total" }),
                 new ArmInfo(FIND_BOOKING, "find a booking by its reference", new string[] { "reference", "email" }),
-                new ArmInfo(SUGGEST_SEATS, "suggests up to three blocks of seats for a showing, nothing is saved", new string[] { "showing_id", "seat_count" }),
-                new ArmInfo(NEXT_BEST_SHOWING, "when a showing is full, find the nearest other showing of the same film or genre that has seats together", new string[] { "showing_id", "seat_count" }),
-                new ArmInfo(POINTS_TO_NEXT_TIER, "for a member: points needed for the next tier and the points a booking earns", new string[] { "showing_id", "seat_codes" }),
-                new ArmInfo(DOUBLE_FEATURE, "two films one after the other on one day: the second starts 15 to 45 minutes after the first ends", new string[] { "date" }),
-                new ArmInfo(MY_BOOKINGS, "for a member: own upcoming bookings with film, time, seats and reference", new string[0]),
-                new ArmInfo(MEMBER_BENEFIT, "for a guest only: the points and discounts they would get as a member on this total. say it once, never push, offer the sign up page", new string[] { "total" }),
-                new ArmInfo(WHATS_ON, "every showing still to start, all films, with time, screen, price and free seats. date is yyyy-MM-dd, empty for today. days is 1 to 7, empty for one day, 7 for this week", new string[] { "date", "days" }),
-                new ArmInfo(RECOMMEND_FILMS, "films like a film (give film_id or title), or for a signed in member with neither, films like the ones they booked. only films the person is old enough for", new string[] { "film_id", "title" }),
-                new ArmInfo(OPEN_PAGE, "take the person to a page of the site instead of only telling them. page is one of sign_in, create_account, whats_on (title to search), film (film_id), seat_map (showing_id, seat_codes to pick), my_bookings (members), front_desk (staff and admin), admin_overview, admin_films, admin_showings, admin_members, admin_tiers, admin_staff, admin_assistant (admin only). it never fills in or sends a form", new string[] { "page", "film_id", "showing_id", "seat_codes", "title" }),
-                new ArmInfo(SHOWING_OCCUPANCY, "admin only: seats sold out of seats for each showing in a date range (yyyy-MM-dd, at most 31 days), the emptiest first", new string[] { "from", "to" }),
-                new ArmInfo(SALES_SUMMARY, "admin only: seats sold and money taken per film in a date range (yyyy-MM-dd, at most 31 days)", new string[] { "from", "to" }),
-                new ArmInfo(FIND_MEMBERS, "admin only: find members by tier (Standard, Silver or Gold) or by part of the name", new string[] { "tier", "name" }),
-                new ArmInfo(PREPARE_SHOWING, "admin only: propose a new showing, nothing is saved until the admin confirms it on the card", new string[] { "film_id", "screen_id", "starts_at", "price" }),
-                new ArmInfo(DAILY_BRIEF, "admin only: today in one look, the money taken, the sold out showings and the showings under 10% full", new string[0]),
-                new ArmInfo(SUGGEST_SHOWING, "admin only: from last week occupancy, propose one more showing of the busiest film, nothing is saved until the admin confirms it on the card", new string[0]),
-                new ArmInfo(RECENT_ACTIVITY, "admin only: the last 20 audit log entries, time, user and action only", new string[0]),
-                new ArmInfo(PROBLEM_ALERTS, "admin only: showings in the next two days with no bookings, and whether cancellations are up on last week", new string[0]),
-                new ArmInfo(SUGGEST_PRICE, "admin only: when a film was under 15% full over the last two weeks, propose a lower price for its next showing, nothing is changed until the admin confirms it", new string[0])
+                new ArmInfo(SUGGEST_SEATS, "suggests up to three blocks of seats for a showing, nothing is saved", 
+                new string[] { "showing_id", "seat_count" }),
+                new ArmInfo(NEXT_BEST_SHOWING, "when a showing is full, find the nearest other showing of the same film or " +
+                "genre that has seats together", new string[] { "showing_id", "seat_count" }),
+                new ArmInfo(POINTS_TO_NEXT_TIER, "for a member: points needed for the next tier and the points a booking earns",
+                new string[] { "showing_id", "seat_codes" }),
+                new ArmInfo(DOUBLE_FEATURE, "two films one after the other on one day: the second starts 15 to 45 minutes after " +
+                "the first ends", new string[] { "date" }),
+                new ArmInfo(MY_BOOKINGS, "for a member: own upcoming bookings with film, time, seats and reference",
+                new string[0]),
+                new ArmInfo(MEMBER_BENEFIT, "for a guest only: the points and discounts they would get as a member on this total." +
+                " say it once, never push, offer the sign up page", new string[] { "total" }),
+                new ArmInfo(WHATS_ON, "every showing still to start, all films, with time, screen, price and free seats. " +
+                "date is yyyy-MM-dd, empty for today. days is 1 to 7, empty for one day, 7 for this week", new string[] { "date", "days" }),
+                new ArmInfo(RECOMMEND_FILMS, "films like a film (give film_id or title), or for a signed in member with neither, " +
+                "films like the ones they booked. only films the person is old enough for", new string[] { "film_id", "title" }),
+                new ArmInfo(OPEN_PAGE, "take the person to a page of the site instead of only telling them. " +
+                "page is one of sign_in, create_account, whats_on (title to search), film (film_id), seat_map (showing_id, " +
+                "seat_codes to pick), my_bookings (members), front_desk (staff and admin), admin_overview, admin_films, " +
+                "admin_showings, admin_members, admin_tiers, admin_staff, admin_assistant (admin only). it never fills in or " +
+                "sends a form", new string[] { "page", "film_id", "showing_id", "seat_codes", "title" }),
+                new ArmInfo(FIND_OPTIONS, "films and showings by genre, day and price in one call, nothing is saved. " +
+                "genre is optional and ignores case. date is yyyy-MM-dd, empty for today. days is 1 to 7. " +
+                "max_price is the most one ticket may cost in Rs", new string[] { "genre", "date", "days", "max_price" }),
+                new ArmInfo(SHOWING_OCCUPANCY, "admin only: seats sold out of seats for each showing in a date range (yyyy-MM-dd, " +
+                "at most 31 days), the emptiest first", new string[] { "from", "to" }),
+                new ArmInfo(SALES_SUMMARY, "admin only: seats sold and money taken per film in a date range (yyyy-MM-dd, " +
+                "at most 31 days)", new string[] { "from", "to" }),
+                new ArmInfo(FIND_MEMBERS, "admin only: find members by tier (Standard, Silver or Gold) or by part of the name", 
+                new string[] { "tier", "name" }),
+                new ArmInfo(PREPARE_SHOWING, "admin only: propose a new showing, nothing is saved until the admin confirms it on " +
+                "the card", new string[] { "film_id", "screen_id", "starts_at", "price" }),
+                new ArmInfo(DAILY_BRIEF, "admin only: today in one look, the money taken, the sold out showings and the showings " +
+                "under 10% full", new string[0]),
+                new ArmInfo(SUGGEST_SHOWING, "admin only: from last week occupancy, propose one more showing of the busiest film, " +
+                "nothing is saved until the admin confirms it on the card", new string[0]),
+                new ArmInfo(RECENT_ACTIVITY, "admin only: the last 20 audit log entries, time, user and action only", 
+                new string[0]),
+                new ArmInfo(PROBLEM_ALERTS, "admin only: showings in the next two days with no bookings, and whether " +
+                "cancellations are up on last week", new string[0]),
+                new ArmInfo(SUGGEST_PRICE, "admin only: when a film was under 15% full over the last two weeks, propose a " +
+                "lower price for its next showing, nothing is changed until the admin confirms it", new string[0])
             };
         }
 
@@ -1783,6 +1817,52 @@ namespace CinemaBooking.Agent
             if (found_count > shown_count)
             {
                 result += "\nand " + (found_count - shown_count) + " more";
+            }
+            return true;
+        }
+
+        // find_options (card 470): genre, day and price in one call, so one request is one step. it only reads
+        private bool FindOptions(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            audit_note = "";
+            string genre = ReadInput(inputs, "genre").Trim();
+            string date_text = ReadInput(inputs, "date");
+            string days_text = ReadInput(inputs, "days");
+            string price_text = ReadInput(inputs, "max_price");
+            DateTime first_day = DateTime.Today;
+            int day_count = 1;
+            decimal max_price = decimal.MaxValue;
+
+            // the same date and days rules as whats_on
+            if ((date_text != "" && (!TryReadDay(date_text, out first_day) || first_day < DateTime.Today
+                    || (first_day - DateTime.Today).TotalDays > MAX_RANGE_DAYS))
+                || (days_text != "" && (!int.TryParse(days_text, out day_count) || day_count < 1 || day_count > MAX_WHATS_ON_DAYS))
+                || (price_text != "" && (!decimal.TryParse(price_text, NumberStyles.Number, CultureInfo.InvariantCulture, out max_price)
+                    || max_price <= 0)))
+            {
+                result = BAD_FIND_OPTIONS;
+                return false;
+            }
+
+            FindOptionsTool finder = new FindOptionsTool(_showing_service);
+            Showing[] found = finder.Find(AllFilms(), genre, first_day, day_count, max_price);
+            audit_note = found.Length + " options";
+            if (found.Length == 0)
+            {
+                result = NO_OPTIONS;
+                return true;
+            }
+
+            int shown_count = found.Length < MAX_FIND_OPTIONS_LINES ? found.Length : MAX_FIND_OPTIONS_LINES;
+            result = "";
+            for (int index = 0; index < shown_count; index++)
+            {
+                result += (index == 0 ? "" : "\n") + found[index].StartsAt.ToString(DAY_FORMAT, CultureInfo.InvariantCulture)
+                    + " | " + DescribeOnLine(found[index]);
+            }
+            if (found.Length > shown_count)
+            {
+                result += "\nand " + (found.Length - shown_count) + " more";
             }
             return true;
         }
