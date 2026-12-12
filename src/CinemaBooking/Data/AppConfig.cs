@@ -171,6 +171,13 @@ namespace CinemaBooking.Data
                 throw new InvalidOperationException("DataAccess must be Ado or Ef in appsettings.json.");
             }
         }
+        // reads the Tmdb section: the api key for the film refresh (card 485, owner: kushal)
+        // a missing section or a missing or blank value gives "", so the refresh is simply off
+        // throws FileNotFoundException if the file is missing, the same as GetConnectionString
+        public string GetTmdbKey()
+        {
+            throw new NotImplementedException();
+        }
         // the text of one setting, trimmed, or "" if it is missing or is not text (owner: shankar)
         private static string ReadText(JsonElement section, string name)
         {
