@@ -20,7 +20,7 @@ namespace CinemaBooking.Tests
 
         private static readonly string[] ARMS =
             { "search_films", "list_showings", "check_free_seats", "prepare_booking", "find_booking", "suggest_seats",
-              "next_best_showing", "points_to_next_tier", "double_feature", "my_bookings", "member_benefit", "whats_on" };
+              "next_best_showing", "points_to_next_tier", "double_feature", "my_bookings", "member_benefit", "whats_on", "recommend_films" };
 
         // arms that only a signed in member may use (card 513)
         private static bool IsMembersOnly(string arm)

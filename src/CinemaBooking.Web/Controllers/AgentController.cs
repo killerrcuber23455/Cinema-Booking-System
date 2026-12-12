@@ -58,6 +58,7 @@ namespace CinemaBooking.Web.Controllers
             public string? Message { get; set; }
             public string? Page { get; set; }
             public string? Birth { get; set; }
+            public int? FilmId { get; set; }
         }
 
         public class ProposalView
@@ -117,6 +118,12 @@ namespace CinemaBooking.Web.Controllers
             AgentSession session = SessionFor(form.Birth);
             Tools tools = new Tools(_film_service, _showing_service, _booking_service, _database, _user_repository);
             AgentLoop loop = new AgentLoop(_ai_client, tools, _memory_store.MemoryFor(HttpContext), _user_repository);
+
+            // on a film page the agent is told which film, so "any film like this one" works (card 515)
+            if (form.FilmId.HasValue && form.FilmId.Value > 0 && (form.Page ?? "") == "film")
+            {
+                message = "(on the page of film_id " + form.FilmId.Value + ") " + message;
+            }
 
             AgentResult result = await loop.RunAsync(message, session, HttpContext.RequestAborted);
 

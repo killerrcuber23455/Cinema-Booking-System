@@ -82,6 +82,10 @@ namespace CinemaBooking.Agent
         // the biggest total member_benefit works out, so a silly number from the ai is refused (card 521)
         private const decimal MAX_BENEFIT_TOTAL = 100000m;
         private const string WHATS_ON = "whats_on";
+        private const string RECOMMEND_FILMS = "recommend_films";
+        private const string NO_FILM_TO_START = "bad input: give a film_id or a title, or sign in as a member to get films like the ones you booked";
+        private const string NO_RECOMMENDATION = "no other films to recommend for this";
+        private const int ADULT_RATING = 18;
         private const string BAD_WHATS_ON_DATE = "bad input: date must look like 2026-12-31, today or later, at most 14 days ahead, and days a number from 1 to 7";
         private const string NOTHING_ON = "no showings left on this day";
         private const string NOTHING_ON_DAYS = "no showings left on these days";
@@ -136,6 +140,7 @@ namespace CinemaBooking.Agent
             _arms.Add(SUGGEST_PRICE, admin_only, SuggestPrice);
             _arms.Add(MEMBER_BENEFIT, new Role[] { Role.Guest }, MemberBenefit);
             _arms.Add(WHATS_ON, everyone, WhatsOn);
+            _arms.Add(RECOMMEND_FILMS, everyone, RecommendFilms);
         }
 
         // set by prepare_booking so the person can check it and confirm
@@ -484,6 +489,7 @@ namespace CinemaBooking.Agent
                 new ArmInfo(MY_BOOKINGS, "for a member: own upcoming bookings with film, time, seats and reference", new string[0]),
                 new ArmInfo(MEMBER_BENEFIT, "for a guest only: the points and discounts they would get as a member on this total. say it once, never push, offer the sign up page", new string[] { "total" }),
                 new ArmInfo(WHATS_ON, "every showing still to start, all films, with time, screen, price and free seats. date is yyyy-MM-dd, empty for today. days is 1 to 7, empty for one day, 7 for this week", new string[] { "date", "days" }),
+                new ArmInfo(RECOMMEND_FILMS, "films like a film (give film_id or title), or for a signed in member with neither, films like the ones they booked. only films the person is old enough for", new string[] { "film_id", "title" }),
                 new ArmInfo(SHOWING_OCCUPANCY, "admin only: seats sold out of seats for each showing in a date range (yyyy-MM-dd, at most 31 days), the emptiest first", new string[] { "from", "to" }),
                 new ArmInfo(SALES_SUMMARY, "admin only: seats sold and money taken per film in a date range (yyyy-MM-dd, at most 31 days)", new string[] { "from", "to" }),
                 new ArmInfo(FIND_MEMBERS, "admin only: find members by tier (Standard, Silver or Gold) or by part of the name", new string[] { "tier", "name" }),
@@ -1796,6 +1802,140 @@ namespace CinemaBooking.Agent
             }
 
             return films;
+        }
+
+        // recommend_films (card 515): the recommender of card 486 on a graph built from the catalogue and every member's bookings.
+        // a film_id or title gives films like that film, a member with neither gets films like the ones they booked
+        private bool RecommendFilms(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            audit_note = "";
+            string film_id_text = ReadInput(inputs, "film_id");
+            string title = ReadInput(inputs, "title");
+            int max_rating = MaxRatingFor(session);
+            RecommendService recommender = new RecommendService(FilmGraph.Build(AllFilms(), BookedFilmsPerMember()), _film_service);
+            int[] film_ids;
+
+            if (film_id_text != "" || title != "")
+            {
+                Film? start_film = null;
+                if (int.TryParse(film_id_text, out int film_id))
+                {
+                    start_film = _film_service.FindById(film_id);
+                }
+                if (start_film == null && title != "")
+                {
+                    start_film = _film_service.FindByExactTitle(title);
+                    if (start_film == null)
+                    {
+                        Film[] close = _film_service.SearchByTitle(title);
+                        start_film = close.Length > 0 ? close[0] : null;
+                    }
+                }
+                if (start_film == null)
+                {
+                    result = "bad input: no film matches that film_id or title";
+                    return false;
+                }
+
+                film_ids = recommender.ForFilm(start_film.Id, max_rating);
+                audit_note = "like " + start_film.Id + ", " + film_ids.Length + " films";
+            }
+            else if (session.MemberId.HasValue)
+            {
+                film_ids = recommender.ForMember(BookedFilmsOf(session.MemberId.Value), max_rating);
+                audit_note = "for the member, " + film_ids.Length + " films";
+            }
+            else
+            {
+                result = NO_FILM_TO_START;
+                return false;
+            }
+
+            if (film_ids.Length == 0)
+            {
+                result = NO_RECOMMENDATION;
+                return true;
+            }
+
+            result = "";
+            for (int index = 0; index < film_ids.Length; index++)
+            {
+                Film? film = _film_service.FindById(film_ids[index]);
+                if (film != null)
+                {
+                    result += (result == "" ? "" : "\n") + film.Id + " | " + film.Title + " | " + film.Genre + " | rated " + film.AgeRating;
+                }
+            }
+            return true;
+        }
+
+        // the highest age rating the person may see: staff and admin see every film, a person with a date of birth
+        // sees films rated at or below their age, anyone else only all ages films (0)
+        private static int MaxRatingFor(AgentSession session)
+        {
+            if (session.Role == Role.Staff || session.Role == Role.Admin)
+            {
+                return ADULT_RATING;
+            }
+            if (!session.DateOfBirth.HasValue)
+            {
+                return 0;
+            }
+
+            DateTime born = session.DateOfBirth.Value;
+            int age = DateTime.Today.Year - born.Year;
+            if (born.Date > DateTime.Today.AddYears(-age))
+            {
+                age--;
+            }
+            return age;
+        }
+
+        // the films each member booked, read once from every booking, for the booked together edges of the graph
+        private int[][] BookedFilmsPerMember()
+        {
+            Booking[] bookings = _database.GetBookingsSince(DateTime.MinValue);
+            HashTable<int, ChainList<int>> by_member = new HashTable<int, ChainList<int>>();
+
+            for (int index = 0; index < bookings.Length; index++)
+            {
+                Booking booking = bookings[index];
+                if (!booking.MemberId.HasValue || booking.Status != BookingStatus.Confirmed)
+                {
+                    continue;
+                }
+
+                ChainList<int>? films = by_member.Find(booking.MemberId.Value);
+                if (films == null)
+                {
+                    films = new ChainList<int>();
+                    by_member.Add(booking.MemberId.Value, films);
+                }
+                films.Add(_showing_service.GetFilmId(booking.ShowingId));
+            }
+
+            ChainList<int>[] lists = by_member.ListAll();
+            int[][] per_member = new int[lists.Length][];
+            for (int index = 0; index < lists.Length; index++)
+            {
+                per_member[index] = lists[index].ListAll();
+            }
+            return per_member;
+        }
+
+        // the films one member booked and did not cancel
+        private int[] BookedFilmsOf(int member_id)
+        {
+            Booking[] bookings = _database.GetBookingsForMember(member_id);
+            ChainList<int> films = new ChainList<int>();
+            for (int index = 0; index < bookings.Length; index++)
+            {
+                if (bookings[index].Status == BookingStatus.Confirmed)
+                {
+                    films.Add(_showing_service.GetFilmId(bookings[index].ShowingId));
+                }
+            }
+            return films.ListAll();
         }
 
         private int MinutesOf(int film_id)

@@ -21,6 +21,15 @@ function chatPageName() {
     return file.replace(/\.html$/, "").toLowerCase();
 }
 
+// on a film page the film's id is sent too, so the chat knows which film "this one" is (card 515)
+function chatFilmId() {
+    if (chat.page !== "film") {
+        return null;
+    }
+    const id = Number(new URLSearchParams(window.location.search).get("id"));
+    return Number.isInteger(id) && id > 0 ? id : null;
+}
+
 function chatWelcome(mode) {
     if (mode === "admin") { return "Hi boss. Ask me about today, quiet showings or any film."; }
     if (mode === "staff") { return "Hi. I can find a showing, free seats or a booking for the customer in front of you."; }
@@ -347,7 +356,7 @@ async function askChat(raw_text) {
         const response = await fetch("/api/agent/chat", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message: text, page: chat.page, birth: birth })
+            body: JSON.stringify({ message: text, page: chat.page, birth: birth, filmId: chatFilmId() })
         });
         status = response.status;
         answer = await response.json();
