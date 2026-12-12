@@ -36,6 +36,7 @@ namespace CinemaBooking.Agent
         private const string ACTION_API_FAILED = "agent_api_failed";
         private const string ACTION_TIMEOUT = "agent_timeout";
         private const string ACTION_MAX_STEPS = "agent_max_steps";
+        private const string ACTION_RETRY = "agent_retry";
 
         // built from the constants, so the texts cannot go out of date
         private static readonly string STEPS_MESSAGE = "I could not finish in " + MAX_STEPS + " steps, please use the screens";
@@ -89,6 +90,9 @@ namespace CinemaBooking.Agent
             int work_count = 0;
             int steps = 0;
 
+            // one more try for a slow call, an empty answer or a refused tool call, at most once a request (card 522)
+            bool has_retried = false;
+
             using (CancellationTokenSource total_source = CancellationTokenSource.CreateLinkedTokenSource(cancel_token))
             {
                 total_source.CancelAfter(_total_timeout);
@@ -127,6 +131,14 @@ namespace CinemaBooking.Agent
 
                         // only the timer of this one call ran out: not the user, not the total time
                         call_timed_out = call_source.IsCancellationRequested && !total_source.IsCancellationRequested;
+                    }
+
+                    if (!reply.IsOk && !has_retried && !cancel_token.IsCancellationRequested
+                        && !total_source.IsCancellationRequested && IsWorthOneMoreTry(reply, call_timed_out))
+                    {
+                        has_retried = true;
+                        _user_repository.WriteAudit(session.UserId, ACTION_RETRY, call_timed_out ? "one call took too long" : reply.Detail);
+                        continue;
                     }
 
                     if (!reply.IsOk)
@@ -200,13 +212,25 @@ namespace CinemaBooking.Agent
             return chat;
         }
 
+        // a slow call, an empty answer or a tool call the api refused often works the second time (card 522)
+        private static bool IsWorthOneMoreTry(AiReply reply, bool call_timed_out)
+        {
+            if (call_timed_out || reply.Detail == AiClient.UNREADABLE_DETAIL)
+            {
+                return true;
+            }
+            string detail = reply.Detail.ToLowerInvariant();
+            return detail.Contains("tool call validation failed") || detail.Contains("tool choice is none");
+        }
+
         // the second short system line (card 522): today's date so "tonight" and "this week" make sense,
         // how to answer, and on the last step that no more arms can be used
         private static string ContextLine(bool last_step)
         {
             string line = "Today is " + DateTime.Now.ToString("dddd yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
                 + ". Answer in a few short lines of plain text, no markdown or stars, and ask at most one question. "
-                + "For what is on use whats_on, with days 7 for this week. Give seat_codes as text like D6,D7.";
+                + "For what is on use whats_on, with days 7 for this week. Give seat_codes as text like D6,D7. "
+                + "Answer a greeting in one friendly line. Never offer anything the tools cannot do.";
             if (last_step)
             {
                 line += " This is the last step: answer now from the results you have, do not call a tool.";

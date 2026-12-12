@@ -32,6 +32,13 @@ namespace CinemaBooking.Agent
         private const string FUNCTION_TYPE = "function";
         private const string OBJECT_TYPE = "object";
         private const string STRING_TYPE = "string";
+
+        // set as the detail of an empty or unreadable answer, so the loop knows one more try may work (card 522)
+        public const string UNREADABLE_DETAIL = "the answer was empty or could not be read";
+
+        // the gpt-oss models think before every answer, low effort keeps each step quick (card 522)
+        private const string THINKING_MODEL_START = "openai/gpt-oss";
+        private const string LOW_EFFORT = "low";
         private const string ARRAY_TYPE = "array";
         private const string SEAT_CODES_INPUT = "seat_codes";
         private const string TOOL_CHOICE_AUTO = "auto";
@@ -180,6 +187,11 @@ namespace CinemaBooking.Agent
             request_body["model"] = _model_name;
             request_body["messages"] = message_array;
 
+            if (_model_name.StartsWith(THINKING_MODEL_START, StringComparison.OrdinalIgnoreCase))
+            {
+                request_body["reasoning_effort"] = LOW_EFFORT;
+            }
+
             // an empty tools list is refused by the api, so with no arms both fields are left out
             if (arms.Length > 0)
             {
@@ -310,7 +322,7 @@ namespace CinemaBooking.Agent
         {
             if (string.IsNullOrWhiteSpace(body))
             {
-                return AiReply.Fail(BAD_JSON_MESSAGE);
+                return AiReply.Fail(BAD_JSON_MESSAGE, AiFailureKind.Other, UNREADABLE_DETAIL);
             }
 
             try
@@ -322,7 +334,7 @@ namespace CinemaBooking.Agent
             }
             catch (JsonException)
             {
-                return AiReply.Fail(BAD_JSON_MESSAGE);
+                return AiReply.Fail(BAD_JSON_MESSAGE, AiFailureKind.Other, UNREADABLE_DETAIL);
             }
         }
 
@@ -334,7 +346,7 @@ namespace CinemaBooking.Agent
                 || choices.ValueKind != JsonValueKind.Array
                 || choices.GetArrayLength() == 0)
             {
-                return AiReply.Fail(BAD_JSON_MESSAGE);
+                return AiReply.Fail(BAD_JSON_MESSAGE, AiFailureKind.Other, UNREADABLE_DETAIL);
             }
 
             JsonElement first_choice = choices[0];
@@ -343,7 +355,7 @@ namespace CinemaBooking.Agent
                 || !first_choice.TryGetProperty("message", out JsonElement message)
                 || message.ValueKind != JsonValueKind.Object)
             {
-                return AiReply.Fail(BAD_JSON_MESSAGE);
+                return AiReply.Fail(BAD_JSON_MESSAGE, AiFailureKind.Other, UNREADABLE_DETAIL);
             }
 
             // a tool call wins over text, and only the first call is used (card 529)
@@ -357,14 +369,14 @@ namespace CinemaBooking.Agent
             if (!message.TryGetProperty("content", out JsonElement content)
                 || content.ValueKind != JsonValueKind.String)
             {
-                return AiReply.Fail(BAD_JSON_MESSAGE);
+                return AiReply.Fail(BAD_JSON_MESSAGE, AiFailureKind.Other, UNREADABLE_DETAIL);
             }
 
             string? text = content.GetString();
 
             if (string.IsNullOrWhiteSpace(text))
             {
-                return AiReply.Fail(BAD_JSON_MESSAGE);
+                return AiReply.Fail(BAD_JSON_MESSAGE, AiFailureKind.Other, UNREADABLE_DETAIL);
             }
 
             return AiReply.Ok(text);
@@ -377,14 +389,14 @@ namespace CinemaBooking.Agent
                 || !call.TryGetProperty("function", out JsonElement function)
                 || function.ValueKind != JsonValueKind.Object)
             {
-                return AiReply.Fail(BAD_JSON_MESSAGE);
+                return AiReply.Fail(BAD_JSON_MESSAGE, AiFailureKind.Other, UNREADABLE_DETAIL);
             }
 
             string arm_name = ReadString(function, "name");
 
             if (string.IsNullOrWhiteSpace(arm_name))
             {
-                return AiReply.Fail(BAD_JSON_MESSAGE);
+                return AiReply.Fail(BAD_JSON_MESSAGE, AiFailureKind.Other, UNREADABLE_DETAIL);
             }
 
             string call_id = ReadString(call, "id");
