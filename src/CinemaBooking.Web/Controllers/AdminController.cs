@@ -227,7 +227,11 @@ namespace CinemaBooking.Web.Controllers
                 }
 
                 string message;
-                if (!_catalog_store.LoadFilmFile(temp_path, role, out message))
+                bool loaded = _catalog_store.LoadFilmFile(temp_path, role, out message);
+
+                // the message names the file the admin chose, not the server's copy (BUG-14, card 367)
+                message = message.Replace(Path.GetFileName(temp_path), Path.GetFileName(file.FileName));
+                if (!loaded)
                 {
                     return BadRequest(new { message });
                 }
