@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/css/effects.css?v=5">
   <link rel="stylesheet" href="/css/chat.css?v=2">
   <link rel="stylesheet" href="/css/seats.css?v=3">
-  <link rel="stylesheet" href="/css/booking.css?v=7">
+  <link rel="stylesheet" href="/css/booking.css?v=8">
 </head>
 <body>
   <header id="top-bar" class="top-bar"></header>
@@ -85,6 +85,8 @@
 
         <div class="summary-row"><span id="summary-seats"></span><span id="summary-ticket-total"></span></div>
         <div class="summary-row discount" id="summary-discount-row" hidden><span id="summary-discount-label"></span><span id="summary-discount"></span></div>
+        <div class="summary-row points-pick" id="summary-use-row" hidden><label for="points-to-use" id="points-to-use-label">Use points</label><select id="points-to-use"></select></div>
+        <div class="summary-row discount" id="summary-points-row" hidden><span id="summary-points-label"></span><span id="summary-points-discount"></span></div>
 
         <div class="summary-total"><span>Total</span><span class="seat-total" id="summary-total">Rs 0</span></div>
         <p class="summary-note" id="summary-points"></p>
@@ -97,6 +99,6 @@
 
   <script src="/js/site.js?v=9"></script>
   <script src="/js/chat.js?v=3"></script>
-  <script src="/js/details.js?v=5"></script>
+  <script src="/js/details.js?v=6"></script>
 </body>
 </html>

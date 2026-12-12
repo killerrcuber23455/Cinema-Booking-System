@@ -123,6 +123,7 @@ namespace CinemaBooking.Services
             bool is_guest = !member_id.HasValue;
             Tier tier = Tier.Standard;
             DateTime? date_of_birth = guest_date_of_birth;
+            int points_balance = 0;
             if (member_id.HasValue)
             {
                 Member? member = FindMember(member_id.Value);
@@ -133,6 +134,7 @@ namespace CinemaBooking.Services
                 }
                 tier = member.Tier;
                 date_of_birth = member.DateOfBirth;
+                points_balance = member.Points;
             }
 
             //card 507: nobody younger than the film's rating can book it, members and guests alike
@@ -146,8 +148,14 @@ namespace CinemaBooking.Services
                 }
             }
 
-            //money and points
-            decimal amount_paid = AmountPaid(showing.Price, seat_codes.Length, tier);
+            //money and points: the tier discount first, then the points discount (card 330, loyalty-rules.md steps 2 to 4)
+            //points are earned on what is left to pay
+            decimal amount_after_tier = AmountPaid(showing.Price, seat_codes.Length, tier);
+            if (!LoyaltyService.IsPointsUseValid(points_to_use, points_balance, amount_after_tier, out error_message))
+            {
+                return false;
+            }
+            decimal amount_paid = LoyaltyService.ApplyPointsDiscount(amount_after_tier, points_to_use);
             int points_earned = PointsForBooking(is_guest, amount_paid, tier);
 
             //the reference
@@ -159,7 +167,7 @@ namespace CinemaBooking.Services
 
             //build the booking, the id is 0 until the database gives us the real one
             Booking new_booking = new Booking(0, reference, showing_id, member_id, guest_name,
-                guest_email, guest_phone, seat_codes, amount_paid, points_earned, 0,
+                guest_email, guest_phone, seat_codes, amount_paid, points_earned, points_to_use,
                 BookingStatus.Confirmed, DateTime.Now);
             //book the seats in the grid, all or nothing
             //the lock is short: only the grid check and write are inside it, no database and no window
@@ -502,10 +510,10 @@ namespace CinemaBooking.Services
                 if (!IsSeatOnScreen(seat_codes[index], out error_message)) return false;
             }
 
-            //using points to pay is card 330, so for now only 0 is accepted
-            if (points_to_use != 0 )
+            //card 330: only a member has points to use, a guest always uses 0
+            if (!member_id.HasValue && points_to_use != 0)
             {
-                error_message = "Using points to pay is not available yet";
+                error_message = ONLY_MEMBERS_POINTS_TEXT;
                 return false;
             }
             error_message = "";

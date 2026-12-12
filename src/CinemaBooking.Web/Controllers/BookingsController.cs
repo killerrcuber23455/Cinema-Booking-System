@@ -42,10 +42,11 @@ namespace CinemaBooking.Web.Controllers
             _member_service = member_service;
         }
 
-        // GET api/bookings/quote?showing=10&seats=A1,A2&birth=yyyy-MM-dd
+        // GET api/bookings/quote?showing=10&seats=A1,A2&birth=yyyy-MM-dd&points=100
         // what the booking would cost this visitor, with their tier discount and points. saves nothing
+        // a member can ask how much a number of points takes off (card 330), the same rules as the booking
         [HttpGet("quote")]
-        public ActionResult<Quote> GetQuote(int showing, string? seats, string? birth)
+        public ActionResult<Quote> GetQuote(int showing, string? seats, string? birth, int points = 0)
         {
             Showing? found_showing = _showing_table.FindShowing(showing);
             Film? film = found_showing == null ? null : _film_service.FindById(found_showing.FilmId);
@@ -65,7 +66,17 @@ namespace CinemaBooking.Web.Controllers
             Member? member = SignedInMember();
             Tier tier = member == null ? Tier.Standard : member.Tier;
             decimal ticket_total = found_showing.Price * seat_codes.Length;
-            decimal total = LoyaltyService.ApplyTierDiscount(ticket_total, tier);
+            decimal after_tier = LoyaltyService.ApplyTierDiscount(ticket_total, tier);
+            int balance = member == null ? 0 : member.Points;
+            if (member == null && points != 0)
+            {
+                return BadRequest(new { message = BookingService.ONLY_MEMBERS_POINTS_TEXT });
+            }
+            if (!LoyaltyService.IsPointsUseValid(points, balance, after_tier, out error_message))
+            {
+                return BadRequest(new { message = error_message });
+            }
+            decimal total = LoyaltyService.ApplyPointsDiscount(after_tier, points);
 
             Quote quote = new Quote
             {
@@ -80,6 +91,11 @@ namespace CinemaBooking.Web.Controllers
                 SeatCount = seat_codes.Length,
                 TicketTotal = ticket_total,
                 DiscountPercent = member == null ? 0m : LoyaltyService.TierDiscountPercent(tier),
+                AfterTier = after_tier,
+                PointsToUse = points,
+                PointsDiscount = LoyaltyService.PointsDiscount(points),
+                PointsBalance = balance,
+                MaxPointsToUse = MaxPointsToUse(balance, after_tier),
                 Total = total,
                 PointsEarned = member == null ? 0 : LoyaltyService.PointsEarned(total, tier),
                 Viewer = Viewer.From(User, birth).Kind,
@@ -123,13 +139,14 @@ namespace CinemaBooking.Web.Controllers
             bool is_booked;
             try
             {
-                // paying with points is card 330, so 0 points until it is done
+                // card 330: a member may pay part with points, BookingService checks the balance and the total again
+                int points_to_use = member == null ? 0 : form.PointsToUse;
                 if (viewer.SeesEverything)
                 {
                     // staff and admin book for people at the counter and check the age there, so the core skips it
 #pragma warning disable CS0618
                     is_booked = _booking_service.BookSeats(RoleOfVisitor(), member_id, guest_name, guest_email, guest_phone,
-                        found_showing.Id, seat_codes, 0, out booking, out error_message);
+                        found_showing.Id, seat_codes, points_to_use, out booking, out error_message);
 #pragma warning restore CS0618
                 }
                 else
@@ -137,7 +154,7 @@ namespace CinemaBooking.Web.Controllers
                     // BookingService checks the age again (card 507): a member's from the account, a guest's from the form
                     DateTime? guest_date_of_birth = member == null ? ParseBirth(form.Birth) : null;
                     is_booked = _booking_service.BookSeats(RoleOfVisitor(), member_id, guest_name, guest_email, guest_phone,
-                        found_showing.Id, seat_codes, 0, guest_date_of_birth, out booking, out error_message);
+                        found_showing.Id, seat_codes, points_to_use, guest_date_of_birth, out booking, out error_message);
                 }
             }
             catch (Exception)
@@ -414,6 +431,17 @@ namespace CinemaBooking.Web.Controllers
             };
         }
 
+        // the most points this booking can take, in whole blocks of 100, never more than the balance or the amount to pay
+        private static int MaxPointsToUse(int balance, decimal amount_after_tier)
+        {
+            int points = (balance / LoyaltyService.POINTS_PER_BLOCK) * LoyaltyService.POINTS_PER_BLOCK;
+            while (points > 0 && LoyaltyService.PointsDiscount(points) > amount_after_tier)
+            {
+                points = points - LoyaltyService.POINTS_PER_BLOCK;
+            }
+            return points;
+        }
+
         // ---------- what goes in and out ----------
 
         public class BookingForm
@@ -424,6 +452,7 @@ namespace CinemaBooking.Web.Controllers
             public string? GuestEmail { get; set; }
             public string? GuestPhone { get; set; }
             public string? Birth { get; set; }
+            public int PointsToUse { get; set; }
         }
 
         public class CancelForm
@@ -457,6 +486,11 @@ namespace CinemaBooking.Web.Controllers
             public int SeatCount { get; set; }
             public decimal TicketTotal { get; set; }
             public decimal DiscountPercent { get; set; }
+            public decimal AfterTier { get; set; }
+            public int PointsToUse { get; set; }
+            public decimal PointsDiscount { get; set; }
+            public int PointsBalance { get; set; }
+            public int MaxPointsToUse { get; set; }
             public decimal Total { get; set; }
             public int PointsEarned { get; set; }
             public string Viewer { get; set; } = "guest";
