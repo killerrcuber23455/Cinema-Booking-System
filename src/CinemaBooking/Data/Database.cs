@@ -1205,5 +1205,18 @@ namespace CinemaBooking.Data
                 }
             }
         }
+
+        // changes the price of one showing, the booked seats keep the price they were sold at (card 510)
+        public bool UpdateShowingPrice(int showing_id, decimal price)
+        {
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "UPDATE showings SET price = @price WHERE id = @id", connection))
+            {
+                command.Parameters.AddWithValue("@id", showing_id);
+                command.Parameters.AddWithValue("@price", price);
+                return command.ExecuteNonQuery() > 0;
+            }
+        }
     }
 }

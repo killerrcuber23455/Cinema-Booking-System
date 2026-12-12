@@ -177,6 +177,12 @@ namespace CinemaBooking.Agent
                         return new AgentResult(result, _tools.LastProposal);
                     }
 
+                    // the same for the admin: a new showing or a new price waits for Confirm in the chat (card 510)
+                    if (_tools.LastShowingProposal != null || _tools.LastPriceProposal != null)
+                    {
+                        return new AgentResult(result, _tools.LastShowingProposal, _tools.LastPriceProposal);
+                    }
+
                     // the call and its result go back with the same id, the way the api wants them
                     work_list[work_count] = new AgentMessage(ASSISTANT_ROLE, "", reply.ArmCallId, reply.ArmName, ArgumentsAsJson(reply.ArmInputs));
                     work_count++;

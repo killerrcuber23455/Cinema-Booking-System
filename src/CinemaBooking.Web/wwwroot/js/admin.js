@@ -971,6 +971,7 @@ function activityWords(action) {
     if (action === "agent_api_failed" || action === "agent_timeout") { return "Could not answer"; }
     if (action === "agent_cancelled") { return "Stopped"; }
     if (action === "agent_retry") { return "Tried again"; }
+    if (action === "agent_confirmed") { return "Confirmed in chat"; }
     if (action === "agent_max_steps") { return "Gave up"; }
     return action.replace(/^agent_/, "").replace(/_/g, " ");
 }

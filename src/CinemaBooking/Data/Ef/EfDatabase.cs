@@ -228,6 +228,8 @@ namespace CinemaBooking.Data.Ef
 
         public bool DeleteShowing(int showing_id) => _ado.DeleteShowing(showing_id);
 
+        public bool UpdateShowingPrice(int showing_id, decimal price) => _ado.UpdateShowingPrice(showing_id, price);
+
         public bool SaveScreen(CinemaScreen screen) => _ado.SaveScreen(screen);
 
         // the row classes are only for talking to the database, the rest of the program gets the normal models back

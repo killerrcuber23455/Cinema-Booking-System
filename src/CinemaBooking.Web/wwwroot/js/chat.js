@@ -1,5 +1,6 @@
-// the chat helper on every page except the welcome page (cards 508 and 522) (owner: divyesh)
+// the chat helper on every page except the welcome page (cards 508, 510 and 522) (owner: divyesh)
 // it only shows what /api/agent sends back, the agent never books and the person confirms on the details page
+// in admin mode a new showing or a new price comes as a card, and only the admin's Confirm saves it (card 510)
 
 const CHAT_MAX_LETTERS = 500;
 const CHAT_DRAFT_KEY = "booking_draft";
@@ -305,6 +306,85 @@ function addProposal(proposal) {
     scrollChat();
 }
 
+// ---------- the admin cards (card 510) ----------
+
+function whenText(starts_at, screen_id) {
+    const starts = new Date(starts_at);
+    return starts.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) +
+        "  Screen " + screen_id;
+}
+
+// one card for both kinds: what changes, then Confirm or Not now. nothing is saved before Confirm
+function addAdminCard(kicker, title, when, lines, url, body) {
+    const card = makeElement("div", "chat-proposal admin");
+    card.appendChild(makeElement("p", "chat-proposal-kicker", kicker));
+    card.appendChild(makeElement("h3", "chat-proposal-film", title));
+    card.appendChild(makeElement("p", "chat-proposal-when", when));
+    lines.forEach((line) => {
+        const row = makeElement("div", "chat-proposal-total");
+        row.appendChild(makeElement("span", "", line[0]));
+        row.appendChild(makeElement("strong", "", line[1]));
+        card.appendChild(row);
+    });
+
+    const actions = makeElement("div", "chat-proposal-actions");
+    const confirm = makeElement("button", "button chat-book", "Confirm");
+    confirm.type = "button";
+    const cancel = makeElement("button", "button quiet", "Not now");
+    cancel.type = "button";
+    actions.appendChild(confirm);
+    actions.appendChild(cancel);
+    card.appendChild(actions);
+    const note = makeElement("p", "chat-proposal-small", "Nothing changes until you press Confirm.");
+    card.appendChild(note);
+
+    confirm.addEventListener("click", async () => {
+        confirm.disabled = true;
+        cancel.disabled = true;
+        let status = 0;
+        let answer = {};
+        try {
+            const response = await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body)
+            });
+            status = response.status;
+            answer = await response.json();
+        } catch (error) {
+            status = 0;
+        }
+        if (status === 200) {
+            card.classList.add("done");
+            note.textContent = answer.message || "Saved.";
+            return;
+        }
+        note.textContent = answer.message || "That could not be saved. Try again from the admin page.";
+        confirm.disabled = false;
+        cancel.disabled = false;
+    });
+    cancel.addEventListener("click", () => {
+        card.classList.add("dismissed");
+        confirm.disabled = true;
+        cancel.disabled = true;
+    });
+
+    chat.parts.log.appendChild(card);
+    scrollChat();
+}
+
+function addShowingCard(proposal) {
+    addAdminCard("New showing", proposal.filmTitle, whenText(proposal.startsAt, proposal.screenId),
+        [["Price", moneyText(proposal.price)]], "/api/agent/confirm-showing",
+        { filmId: proposal.filmId, screenId: proposal.screenId, startsAt: proposal.startsAt, price: proposal.price });
+}
+
+function addPriceCard(proposal) {
+    addAdminCard("New price", proposal.filmTitle, whenText(proposal.startsAt, proposal.screenId),
+        [["Now", moneyText(proposal.oldPrice)], ["New", moneyText(proposal.newPrice)]], "/api/agent/confirm-price",
+        { showingId: proposal.showingId, price: proposal.newPrice });
+}
+
 // ---------- talking to the api ----------
 
 async function startChat() {
@@ -384,6 +464,12 @@ async function askChat(raw_text) {
     addBubble("bot", answer.text);
     if (answer.proposal) {
         addProposal(answer.proposal);
+    }
+    if (answer.showingProposal) {
+        addShowingCard(answer.showingProposal);
+    }
+    if (answer.priceProposal) {
+        addPriceCard(answer.priceProposal);
     }
     showReplies(answer.replies);
     chat.parts.input.focus();

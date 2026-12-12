@@ -132,6 +132,14 @@
 .chat-proposal-actions .button { flex: 1; padding-left: 10px; padding-right: 10px; }
 .chat-proposal-small { margin: 8px 0 0; font-size: 12px; color: #7d749e; text-align: center; }
 
+/* the admin cards (card 510): no torn edge, and a green line once confirmed */
+.chat-proposal.admin::after { display: none; }
+.chat-proposal.admin .chat-proposal-total + .chat-proposal-total { margin-top: 6px; }
+.chat-proposal.admin .chat-proposal-actions { margin-top: 16px; }
+.chat-proposal.done { border-color: var(--success); }
+.chat-proposal.done .chat-proposal-actions { display: none; }
+.chat-proposal.done .chat-proposal-small { color: var(--success); font-size: 13px; }
+
 @media (max-width: 560px) {
     .chat-launcher { right: 16px; bottom: 16px; width: 56px; height: 56px; }
     .chat-panel { right: 0; left: 0; bottom: 0; width: 100%; height: min(88vh, 680px); border-radius: 22px 22px 0 0; transform-origin: bottom center; }
