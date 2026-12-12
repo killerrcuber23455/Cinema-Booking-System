@@ -36,6 +36,9 @@ namespace CinemaBooking.Tests
 
         private static readonly Role[] ROLES = { Role.Guest, Role.Customer, Role.Staff, Role.Admin };
 
+        // the admin only arms of card 509, they have their own tests in ToolsAdminArmsTests
+        private static readonly string[] ADMIN_ARMS = { "showing_occupancy", "sales_summary", "find_members", "prepare_showing", "daily_brief", "suggest_showing", "recent_activity", "problem_alerts", "suggest_price" };
+
         private readonly HashTable<int, Film> _films = new HashTable<int, Film>();
         private readonly ShowingTable _showing_table = new ShowingTable();
         private readonly FakeDatabase _database = new FakeDatabase();
@@ -219,7 +222,11 @@ namespace CinemaBooking.Tests
 
             ArmInfo[] arms = tools.ListArms();
 
-            Assert.AreEqual(ARMS.Length, arms.Length);
+            Assert.AreEqual(ARMS.Length + ADMIN_ARMS.Length, arms.Length);
+            for (int admin_index = 0; admin_index < ADMIN_ARMS.Length; admin_index++)
+            {
+                Assert.AreEqual(ADMIN_ARMS[admin_index], arms[ARMS.Length + admin_index].Name);
+            }
             for (int index = 0; index < ARMS.Length; index++)
             {
                 Assert.AreEqual(ARMS[index], arms[index].Name);
@@ -236,8 +243,8 @@ namespace CinemaBooking.Tests
 
             for (int index = 0; index < arms.Length; index++)
             {
-                // a guests only arm is run as a guest, every other arm as a customer
-                Role role = IsGuestsOnly(arms[index].Name) ? Role.Guest : Role.Customer;
+                // a guests only arm is run as a guest, an admin arm as an admin, every other arm as a customer
+                Role role = IsGuestsOnly(arms[index].Name) ? Role.Guest : (Array.IndexOf(ADMIN_ARMS, arms[index].Name) >= 0 ? Role.Admin : Role.Customer);
                 tools.Run(arms[index].Name, InputsFor(arms[index].Name), SessionFor(role));
 
                 Assert.AreNotEqual(DENIED, LastAction(), arms[index].Name);

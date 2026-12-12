@@ -129,6 +129,12 @@ namespace CinemaBooking.Data.Ef
 
         public bool DeleteFilm(int film_id) => _ado.DeleteFilm(film_id);
 
+        public ShowingOccupancy[] GetShowingOccupancy(DateTime from_time, DateTime to_time) => _ado.GetShowingOccupancy(from_time, to_time);
+
+        public FilmSales[] GetFilmSales(DateTime from_time, DateTime to_time) => _ado.GetFilmSales(from_time, to_time);
+
+        public int GetCancelledCount(DateTime from_time, DateTime to_time) => _ado.GetCancelledCount(from_time, to_time);
+
         public int SaveMember(Member member) => _ado.SaveMember(member);
 
         public bool UpdateMemberPoints(int member_id, int points, int lifetime_points, Tier tier) =>
