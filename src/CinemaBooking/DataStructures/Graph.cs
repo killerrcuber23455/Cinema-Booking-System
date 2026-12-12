@@ -239,7 +239,7 @@ namespace CinemaBooking.DataStructures
         // Dijkstra from one film. previous gets the film before each film on its cheapest path, and settled gets the films
         // in the order their cheapest cost became sure (the start is first). it stops early when it reaches stop_id.
         // returns how many films were settled
-        private int Dijkstra(int start_id, bool has_stop, int stop_id, HashTable<int, int> previous, int[] settled)
+        private int Dijkstra(int start_id, bool has_stop, int stop_id, HashTable<int, int> previous, int[] settled, int[]? settled_costs = null)
         {
             HashTable<int, int> best = new HashTable<int, int>();
             HashTable<int, bool> done = new HashTable<int, bool>();
@@ -255,6 +255,10 @@ namespace CinemaBooking.DataStructures
                 {
                     // an older, dearer entry of a film that is already settled
                     continue;
+                }
+                if (settled_costs != null)
+                {
+                    settled_costs[settled_count] = cost;
                 }
                 settled[settled_count++] = current;
                 if (has_stop && current == stop_id)
@@ -284,6 +288,23 @@ namespace CinemaBooking.DataStructures
             }
 
             return settled_count;
+        }
+
+        // how many films are in the graph, so a caller can make arrays big enough for CostsFrom (card 486)
+        public int VertexCount
+        {
+            get { return _vertices.Count; }
+        }
+
+        // every film this film can reach with its cheapest cost, in the order the costs became sure (the start first, cost 0)
+        // ids and costs must hold VertexCount items. returns how many were filled, 0 if the film is missing (card 486)
+        public int CostsFrom(int start_id, int[] ids, int[] costs)
+        {
+            if (_vertices.Find(start_id) == null)
+            {
+                return 0;
+            }
+            return Dijkstra(start_id, false, 0, new HashTable<int, int>(), ids, costs);
         }
 
         // up to count films closest to this film, the nearest first, not the film itself. empty if the film is missing

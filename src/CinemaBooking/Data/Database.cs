@@ -100,7 +100,7 @@ namespace CinemaBooking.Data
 
             using (SqlConnection connection = OpenConnection())
             using (SqlCommand command = new SqlCommand(
-                "SELECT id, title, genre, [year], duration_minutes, age_rating, description, poster_file, trailer_url FROM films",
+                "SELECT id, title, genre, [year], duration_minutes, age_rating, description, poster_file, trailer_url, tmdb_id FROM films",
                 connection))
             using (SqlDataReader reader = command.ExecuteReader())
             {
@@ -115,9 +115,11 @@ namespace CinemaBooking.Data
                     string description = reader.IsDBNull(6) ? "" : reader.GetString(6);
                     string poster_file = reader.IsDBNull(7) ? "" : reader.GetString(7);
                     string trailer_url = reader.IsDBNull(8) ? "" : reader.GetString(8);
+                    int? tmdb_id = reader.IsDBNull(9) ? (int?)null : reader.GetInt32(9);
 
                     Film film = new Film(id, title, genre, year, duration_minutes, age_rating, description, poster_file);
                     film.TrailerUrl = trailer_url;
+                    film.TmdbId = tmdb_id;
 
                     if (film_table.Add(id, film))
                     {
@@ -135,8 +137,8 @@ namespace CinemaBooking.Data
         {
             using (SqlConnection connection = OpenConnection())
             using (SqlCommand command = new SqlCommand(
-                "INSERT INTO films (id, title, genre, [year], duration_minutes, age_rating, description, poster_file, trailer_url) " +
-                "VALUES (@id, @title, @genre, @year, @duration_minutes, @age_rating, @description, @poster_file, @trailer_url)",
+                "INSERT INTO films (id, title, genre, [year], duration_minutes, age_rating, description, poster_file, trailer_url, tmdb_id) " +
+                "VALUES (@id, @title, @genre, @year, @duration_minutes, @age_rating, @description, @poster_file, @trailer_url, @tmdb_id)",
                 connection))
             {
                 command.Parameters.AddWithValue("@id", film.Id);
@@ -148,6 +150,7 @@ namespace CinemaBooking.Data
                 command.Parameters.AddWithValue("@description", film.Description ?? "");
                 command.Parameters.AddWithValue("@poster_file", film.PosterFile ?? "");
                 command.Parameters.AddWithValue("@trailer_url", film.TrailerUrl ?? "");
+                command.Parameters.AddWithValue("@tmdb_id", (object?)film.TmdbId ?? DBNull.Value);
 
                 try
                 {
@@ -175,7 +178,7 @@ namespace CinemaBooking.Data
             using (SqlCommand command = new SqlCommand(
                 "UPDATE films SET title = @title, genre = @genre, [year] = @year, " +
                 "duration_minutes = @duration_minutes, age_rating = @age_rating, " +
-                "description = @description, poster_file = @poster_file, trailer_url = @trailer_url WHERE id = @id",
+                "description = @description, poster_file = @poster_file, trailer_url = @trailer_url, tmdb_id = @tmdb_id WHERE id = @id",
                 connection))
             {
                 command.Parameters.AddWithValue("@id", film.Id);
@@ -187,6 +190,7 @@ namespace CinemaBooking.Data
                 command.Parameters.AddWithValue("@description", film.Description ?? "");
                 command.Parameters.AddWithValue("@poster_file", film.PosterFile ?? "");
                 command.Parameters.AddWithValue("@trailer_url", film.TrailerUrl ?? "");
+                command.Parameters.AddWithValue("@tmdb_id", (object?)film.TmdbId ?? DBNull.Value);
 
                 try
                 {

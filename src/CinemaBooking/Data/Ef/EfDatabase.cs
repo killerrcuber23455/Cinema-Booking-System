@@ -229,6 +229,7 @@ namespace CinemaBooking.Data.Ef
         {
             Film film = new Film(row.Id, row.Title, row.Genre, row.Year, row.DurationMinutes, row.AgeRating, row.Description ?? "", row.PosterFile ?? "");
             film.TrailerUrl = row.TrailerUrl ?? "";
+            film.TmdbId = row.TmdbId;
             return film;
         }
 

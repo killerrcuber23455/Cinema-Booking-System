@@ -22,11 +22,15 @@ CREATE TABLE films (
     description NVARCHAR(500) NULL,
     poster_file NVARCHAR(100) NULL,
     trailer_url NVARCHAR(200) NULL,
+    tmdb_id INT NULL,
     CONSTRAINT pk_films PRIMARY KEY (id),
     CONSTRAINT ck_films_id CHECK (id > 0),
     CONSTRAINT ck_films_duration CHECK (duration_minutes BETWEEN 1 AND 300),
     CONSTRAINT ck_films_age_rating CHECK (age_rating IN (0, 12, 15, 18))
 );
+GO
+SET QUOTED_IDENTIFIER ON;
+CREATE UNIQUE INDEX ux_films_tmdb_id ON films (tmdb_id) WHERE tmdb_id IS NOT NULL;
 GO
 
 -- stores the two screens, each 8 rows by 12 seats
