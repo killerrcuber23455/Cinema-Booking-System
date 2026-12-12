@@ -1013,7 +1013,8 @@ namespace CinemaBooking.Agent
                 + (day_count > 1 ? " for " + day_count + " days" : "");
             if (found_count == 0)
             {
-                result = day_count > 1 ? NOTHING_ON_DAYS : NOTHING_ON;
+                // say when the next showing is, so the answer is never a dead end (card 522)
+                result = (day_count > 1 ? NOTHING_ON_DAYS : NOTHING_ON) + NextShowingAfter(first_day.AddDays(day_count));
                 return true;
             }
             if (found_count > shown_count)
@@ -1021,6 +1022,29 @@ namespace CinemaBooking.Agent
                 result += "\nand " + (found_count - shown_count) + " more";
             }
             return true;
+        }
+
+        // the first showing from this day on, as text for the end of an empty answer, or "" when there is none
+        private string NextShowingAfter(DateTime from_day)
+        {
+            Showing? next = null;
+            foreach (Film film in AllFilms())
+            {
+                Showing[] showings = _showing_service.GetShowingsForFilm(film.Id);
+                for (int index = 0; index < showings.Length; index++)
+                {
+                    if (showings[index].StartsAt >= from_day && (next == null || showings[index].StartsAt < next.StartsAt))
+                    {
+                        next = showings[index];
+                    }
+                }
+            }
+            if (next == null)
+            {
+                return ", and none are planned after that";
+            }
+            return ", the next showing is " + DescribeOnLine(next) + " on "
+                + next.StartsAt.ToString("dddd " + DAY_FORMAT, CultureInfo.InvariantCulture);
         }
 
         // one showing as a line: id, film, time, screen, price and how full it is

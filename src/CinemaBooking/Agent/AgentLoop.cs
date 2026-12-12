@@ -230,7 +230,8 @@ namespace CinemaBooking.Agent
             string line = "Today is " + DateTime.Now.ToString("dddd yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
                 + ". Answer in a few short lines of plain text, no markdown or stars, and ask at most one question. "
                 + "For what is on use whats_on, with days 7 for this week. Give seat_codes as text like D6,D7. "
-                + "Answer a greeting in one friendly line. Never offer anything the tools cannot do.";
+                + "Only when the person greets you, greet back in one friendly line, never start other answers with a greeting. "
+                + "Never offer anything the tools cannot do.";
             if (last_step)
             {
                 line += " This is the last step: answer now from the results you have, do not call a tool.";
