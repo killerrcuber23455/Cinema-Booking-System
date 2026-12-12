@@ -230,12 +230,12 @@ public class BookingLoyaltyTests
     }
 
     [TestMethod]
-    public void BookSeats_UsingPoints_IsRefusedForNow()
+    public void BookSeats_GuestUsingPoints_IsRefused()
     {
-        // card 330 is in Sprint 4, until then only 0 points can be used
-        bool result = Try(1, "", "", "", 1, _good_seats, 100, out string error_message);
+        // card 330: only a member has points to use
+        bool result = Try(null, "Kevin", "kevin@mail.com", "5712 3456", 1, _good_seats, 100, out string error_message);
 
         Assert.IsFalse(result);
-        Assert.AreEqual("Using points to pay is not available yet", error_message);
+        Assert.AreEqual("only members can use points", error_message);
     }
 }

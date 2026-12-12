@@ -51,6 +51,8 @@ public class FakeDatabase : IDatabase
     public bool FilmDeleteFails { get; set; }
     public bool ThrowOnDeleteFilm { get; set; }
     public bool ShowingSaveFails { get; set; }
+    // makes UpdateShowingPrice say no, like a database that lost the row (card 510)
+    public bool PriceSaveFails { get; set; }
     public bool ThrowOnSaveShowing { get; set; }
     public bool ThrowOnDeleteShowing { get; set; }
     public bool ThrowOnLoadBookings { get; set; }
@@ -454,6 +456,18 @@ public class FakeDatabase : IDatabase
         }
 
         return added;
+    }
+
+    // the real Database.UpdateShowingPrice: false if the id is not found
+    public bool UpdateShowingPrice(int showing_id, decimal price)
+    {
+        Showing? showing = _showings.Find(showing_id);
+        if (PriceSaveFails || showing == null)
+        {
+            return false;
+        }
+        showing.Price = price;
+        return true;
     }
 
     // the real Database.DeleteShowing: false if the id is not found or a booking (even a cancelled one) uses the showing

@@ -1,4 +1,4 @@
-// adds a showing from the admin page and saves it to the database (owner: divyesh)
+// adds a showing from the admin page and saves it to the database, and changes a price from the chat (card 510) (owner: divyesh)
 // ShowingAdminService keeps the rules and the in-memory table, this class also saves to IDatabase
 using CinemaBooking.Data;
 using CinemaBooking.DataStructures;
@@ -9,6 +9,9 @@ namespace CinemaBooking.Services
     public class ShowingStore
     {
         public const string SAVE_FAILED_TEXT = "The showing could not be saved to the database (the id or the screen time may already be used), so it was not added.";
+        public const string PRICE_FAILED_TEXT = "The new price could not be saved to the database, so the old price was kept.";
+        public const string ONLY_ADMIN_PRICE_TEXT = "only an admin can change a price";
+        public const string PRICE_ABOVE_ZERO_TEXT = "the price must be above zero";
         public const string REMOVE_FAILED_TEXT = "The showing could not be removed from the database (it may have bookings, even cancelled ones), so it was kept.";
 
         private readonly IDatabase _database;
@@ -92,6 +95,50 @@ namespace CinemaBooking.Services
                 return false;
             }
 
+            error_message = "";
+            return true;
+        }
+
+        // changes the price of a showing (admin only), the database first and then the program,
+        // so if the database says no the old price stays everywhere (card 510, Confirm in the chat)
+        public bool ChangePrice(int showing_id, decimal new_price, Role role, out string error_message)
+        {
+            if (role != Role.Admin)
+            {
+                error_message = ONLY_ADMIN_PRICE_TEXT;
+                return false;
+            }
+
+            Showing? showing = _showing_table.FindShowing(showing_id);
+            if (showing == null)
+            {
+                error_message = "showing " + showing_id + " does not exist";
+                return false;
+            }
+
+            if (new_price <= 0)
+            {
+                error_message = PRICE_ABOVE_ZERO_TEXT;
+                return false;
+            }
+
+            bool is_saved;
+            try
+            {
+                is_saved = _database.UpdateShowingPrice(showing_id, new_price);
+            }
+            catch (Exception)
+            {
+                is_saved = false;
+            }
+
+            if (!is_saved)
+            {
+                error_message = PRICE_FAILED_TEXT;
+                return false;
+            }
+
+            showing.Price = new_price;
             error_message = "";
             return true;
         }

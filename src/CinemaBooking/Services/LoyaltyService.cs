@@ -32,7 +32,7 @@ namespace CinemaBooking.Services
         }
 
         //100 points are worth Rs 50, and points are only used in whole blocks of 100
-        private const int POINTS_PER_BLOCK = 100;
+        public const int POINTS_PER_BLOCK = 100;
         private const decimal RUPEES_PER_BLOCK = 50m;
 
         //percent taken off the final ticket according to tier

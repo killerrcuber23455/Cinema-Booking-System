@@ -78,6 +78,9 @@ namespace CinemaBooking.Data
         // deletes a showing by id, false if it is not found or the showing has bookings
         bool DeleteShowing(int showing_id);
 
+        // changes the price of one showing, false if it is not found (card 510, the admin confirms a price in the chat)
+        bool UpdateShowingPrice(int showing_id, decimal price) => false;
+
         // saves a screen with the id it already has, false if the id or the name already exists
         bool SaveScreen(CinemaScreen screen);
 
