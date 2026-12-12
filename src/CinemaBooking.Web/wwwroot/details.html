@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your details · Île Cinema</title>
+  <link rel="stylesheet" href="/css/site.css?v=7">
+  <link rel="stylesheet" href="/css/effects.css?v=5">
+  <link rel="stylesheet" href="/css/chat.css?v=1">
+  <link rel="stylesheet" href="/css/seats.css?v=3">
+  <link rel="stylesheet" href="/css/booking.css?v=7">
+</head>
+<body>
+  <header id="top-bar" class="top-bar"></header>
+
+  <div class="seats-top">
+    <a class="back-button" id="details-back" href="/films.html"><span class="arrow" aria-hidden="true"></span><span>Back to seats</span></a>
+    <ol class="steps" aria-label="Booking steps">
+      <li class="step done"><span class="step-dot" aria-hidden="true">✓</span>Seats</li>
+      <li class="step-line done" aria-hidden="true"></li>
+      <li class="step now" aria-current="step"><span class="step-dot">2</span>Details</li>
+      <li class="step-line" aria-hidden="true"></li>
+      <li class="step"><span class="step-dot">3</span>Confirm</li>
+    </ol>
+  </div>
+
+  <main class="details-layout">
+    <section class="details-main" aria-labelledby="details-title">
+      <h1 id="details-title">Your details</h1>
+      <p class="muted details-lead" id="details-lead">Keep your booking reference, you need it to find or cancel the booking.</p>
+
+      <!-- shown to staff and admins instead of the switch: they book for a guest at the counter -->
+      <p class="counter-note" id="counter-note" hidden></p>
+
+      <div class="booking-as" id="booking-as" role="radiogroup" aria-label="Booking as">
+        <button type="button" role="radio" class="booking-as-option" id="as-member" aria-checked="false">Member</button>
+        <button type="button" role="radio" class="booking-as-option" id="as-guest" aria-checked="true">Guest</button>
+      </div>
+
+      <!-- shown to a visitor who picks Member: sign in, then come straight back here with the same seats -->
+      <div class="member-sign-in" id="member-sign-in" hidden>
+        <p>Sign in to book as a member. Your seats stay chosen while you do.</p>
+        <a class="button" id="member-sign-in-link" href="/">Sign in</a>
+      </div>
+
+      <!-- shown to a signed in member: the booking uses the account, there is nothing to type -->
+      <div class="member-card" id="member-card" hidden>
+        <div class="member-card-name" id="member-name"></div>
+        <div class="muted" id="member-email"></div>
+        <div class="member-card-tier" id="member-tier"></div>
+      </div>
+
+      <form class="details-form" id="details-form" novalidate>
+        <div id="guest-boxes">
+          <label class="field">Full name
+            <input id="guest-name" name="name" autocomplete="name" required>
+          </label>
+          <label class="field">Email
+            <input id="guest-email" name="email" type="email" autocomplete="email" required>
+          </label>
+          <label class="field">Phone
+            <input id="guest-phone" name="phone" type="tel" autocomplete="tel" required>
+            <span class="hint">The cinema calls this number if a showing changes.</span>
+          </label>
+          <label class="field birth-field">Date of birth
+            <input id="guest-birth" name="birth" type="date">
+            <span class="hint" id="birth-hint"></span>
+          </label>
+        </div>
+
+        <div class="message refused" id="details-error" role="alert" hidden>
+          <span class="message-badge" id="details-error-badge" aria-hidden="true">!</span>
+          <div>
+            <div class="message-title" id="details-error-text"></div>
+            <a class="message-link" id="details-error-link" href="/films.html" hidden>See films for your age</a>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <aside class="seat-summary details-summary" aria-labelledby="summary-film">
+      <div class="summary-body">
+        <h2 id="summary-film">Loading…</h2>
+        <p class="summary-when" id="summary-when"></p>
+
+        <div class="summary-row"><span id="summary-seats"></span><span id="summary-ticket-total"></span></div>
+        <div class="summary-row discount" id="summary-discount-row" hidden><span id="summary-discount-label"></span><span id="summary-discount"></span></div>
+
+        <div class="summary-total"><span>Total</span><span class="seat-total" id="summary-total">Rs 0</span></div>
+        <p class="summary-note" id="summary-points"></p>
+
+        <button type="submit" form="details-form" class="button confirm-button" id="confirm-booking" disabled>Confirm booking</button>
+        <p class="pay-note">Pay at the cinema desk.</p>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/js/site.js?v=9"></script>
+  <script src="/js/chat.js?v=2"></script>
+  <script src="/js/details.js?v=5"></script>
+</body>
+</html>

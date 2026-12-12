@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My bookings · Île Cinema</title>
+  <link rel="stylesheet" href="/css/site.css?v=7">
+  <link rel="stylesheet" href="/css/effects.css?v=5">
+  <link rel="stylesheet" href="/css/chat.css?v=1">
+  <link rel="stylesheet" href="/css/booking.css?v=7">
+  <link rel="stylesheet" href="/css/account.css?v=2">
+</head>
+<body>
+  <header id="top-bar" class="top-bar"></header>
+
+  <main class="account-page">
+    <h1 id="bookings-title">My bookings</h1>
+    <p class="muted account-lead" id="bookings-lead">Your bookings, newest first. You can cancel any booking whose showing has not started.</p>
+
+    <div class="message" id="bookings-message" role="alert" hidden>
+      <span class="message-badge" id="bookings-message-badge" aria-hidden="true">!</span>
+      <div class="message-title" id="bookings-message-text"></div>
+    </div>
+
+    <!-- a signed in member's bookings, drawn by bookings.js -->
+    <ul class="booking-list" id="my-bookings" aria-labelledby="bookings-title" hidden></ul>
+    <p class="muted empty-note" id="no-bookings" hidden>You have no bookings yet. <a href="/films.html">See what's on</a></p>
+
+    <!-- anyone can find a booking with its reference and the email it was booked with -->
+    <section class="find-box" id="find-box" aria-labelledby="find-title">
+      <h2 id="find-title">Find a booking</h2>
+      <p class="muted">Booked as a guest? Type the reference from your ticket and the email you booked with.</p>
+      <form class="find-form" id="find-form" novalidate>
+        <label class="field">Booking reference
+          <input id="find-reference" name="reference" autocomplete="off" spellcheck="false" placeholder="CB-XXXXXX" required>
+        </label>
+        <label class="field">Email
+          <input id="find-email" name="email" type="email" autocomplete="email" required>
+        </label>
+        <button type="submit" class="button" id="find-button">Find booking</button>
+      </form>
+      <ul class="booking-list" id="found-booking" aria-live="polite" hidden></ul>
+    </section>
+  </main>
+
+  <script src="/js/site.js?v=9"></script>
+  <script src="/js/chat.js?v=2"></script>
+  <script src="/js/bookings.js?v=5"></script>
+</body>
+</html>

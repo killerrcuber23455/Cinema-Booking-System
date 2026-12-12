@@ -1,0 +1,522 @@
+/* shared style for every page of the cinema website (owner: divyesh)
+   colours, fonts, top bar, buttons, boxes and the avatar neon ring from the approved design */
+
+/* fonts are kept on our own server so the demo works without internet */
+@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("/fonts/inter-400.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-display: swap; src: url("/fonts/inter-500.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("/fonts/inter-600.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-display: swap; src: url("/fonts/inter-700.woff2") format("woff2"); }
+@font-face { font-family: "Big Shoulders"; font-weight: 700; font-display: swap; src: url("/fonts/big-shoulders-700.woff2") format("woff2"); }
+@font-face { font-family: "Big Shoulders"; font-weight: 800; font-display: swap; src: url("/fonts/big-shoulders-800.woff2") format("woff2"); }
+
+/* scroll bars in the site's colours, on every page (card 453) */
+html { scrollbar-color: #4a3d7a #0f0b24; scrollbar-width: thin; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: #0f0b24; }
+::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #5b45a8, #3a2c6e); border-radius: 10px; border: 2px solid #0f0b24; }
+::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, #C9364E, #9E1B32); }
+::-webkit-scrollbar-corner { background: #0f0b24; }
+
+:root {
+    /* backgrounds, darkest first */
+    --night: #0B0818;
+    --surface: #151030;
+    --surface-raised: #211A45;
+    --line: #372C5E;
+
+    /* text */
+    --ink: #F4F1F6;
+    --muted: #AFA6CC;
+
+    /* wine red: anything that books or acts */
+    --marquee: #9E1B32;
+    --marquee-glow: #C9364E;
+
+    /* purple: membership only (points, tier) */
+    --velvet: #8E72D8;
+    --velvet-deep: #22114A;
+
+    /* seats and messages */
+    --seat-free: #463D6B;
+    --seat-taken: #1E1838;
+    --success: #3FC98F;
+    --warning: #F2B33D;
+    --danger: #FF6B6B;
+
+    --font-body: "Inter", system-ui, sans-serif;
+    --font-title: "Big Shoulders", "Inter", sans-serif;
+    --page-side: clamp(20px, 5vw, 72px);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+    margin: 0;
+    background: var(--night);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+h1, h2, h3 {
+    margin: 0;
+    font-family: var(--font-title);
+    font-weight: 800;
+    line-height: 1;
+}
+
+h1 { font-size: clamp(40px, 5vw, 56px); }
+h2 { font-size: 36px; }
+h3 { font-size: 24px; }
+
+a { color: var(--ink); }
+
+/* one clear focus ring for every control, keyboard users must see where they are */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+    outline: 2px solid var(--marquee-glow);
+    outline-offset: 3px;
+}
+
+.page { padding: 32px var(--page-side) 72px; }
+.muted { color: var(--muted); }
+
+/* hides text on screen but keeps it for screen readers */
+.screen-reader-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* ---------- top bar ---------- */
+
+.top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+    padding: 20px var(--page-side);
+    border-bottom: 1px solid #1e1838;
+}
+
+.logo {
+    font-family: var(--font-title);
+    font-weight: 800;
+    font-size: 34px;
+    color: #CFC8E0;
+    text-decoration: none;
+    letter-spacing: .5px;
+}
+
+.top-nav {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    font-size: 15px;
+}
+
+.top-nav a {
+    color: var(--muted);
+    text-decoration: none;
+    /* same space above and below, so the text lines up with the middle of the button */
+    padding: 4px 0;
+    border-top: 2px solid transparent;
+    border-bottom: 2px solid transparent;
+    line-height: 20px;
+    transition: color .2s;
+}
+
+.top-nav a:hover { color: #fff; }
+
+/* a button in the top bar keeps its own white text, not the grey link colour */
+.top-nav a.button {
+    color: #fff;
+    padding: 0 18px;
+    border: 0;
+}
+
+.top-nav a.button:hover { color: #fff; }
+
+.top-nav a[aria-current="page"] {
+    color: var(--ink);
+    font-weight: 600;
+    border-bottom-color: var(--marquee);
+}
+
+.points-chip {
+    font-size: 13px;
+    color: #B8A8E6;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--velvet-deep);
+}
+
+/* ---------- avatar with the slow neon ring ---------- */
+
+.avatar {
+    position: relative;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    padding: 0;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font: 700 15px var(--font-body);
+    text-decoration: none;
+    cursor: pointer;
+    background: linear-gradient(160deg, #3b2468, var(--surface));
+    transition: transform .2s;
+}
+
+.avatar:hover { transform: scale(1.06); }
+
+/* staff and admin use wine red, members use purple */
+.avatar.staff { background: linear-gradient(160deg, #5a1426, var(--surface)); }
+
+.avatar-ring {
+    position: absolute;
+    inset: -3px;
+    width: calc(100% + 6px);
+    height: calc(100% + 6px);
+    overflow: visible;
+    pointer-events: none;
+}
+
+.avatar-ring .base { fill: none; stroke: #2a2252; stroke-width: 2; }
+
+.avatar-ring .light {
+    fill: none;
+    stroke: var(--velvet);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-dasharray: 140 860;
+    filter: drop-shadow(0 0 4px var(--velvet));
+    animation: ring-run 2.5s linear infinite;
+}
+
+.avatar.staff .avatar-ring .light {
+    stroke: var(--marquee-glow);
+    filter: drop-shadow(0 0 4px var(--marquee-glow));
+}
+
+.avatar-text { position: relative; }
+
+@keyframes ring-run {
+    from { stroke-dashoffset: 0; }
+    to { stroke-dashoffset: -1000; }
+}
+
+/* ---------- buttons ---------- */
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 48px;
+    padding: 0 24px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--marquee);
+    color: #fff;
+    font: 600 15px var(--font-body);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background .2s, opacity .2s;
+}
+
+.button:hover { background: #B02039; }
+
+.button.quiet {
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--ink);
+}
+
+.button.quiet:hover { background: var(--surface); }
+
+.button:disabled,
+.button[aria-disabled="true"] {
+    background: var(--line);
+    opacity: .6;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.back-button {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    width: max-content;
+    height: 46px;
+    padding: 0 20px 0 5px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: #E6E0F5;
+    font: 500 15px var(--font-body);
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    transition: border-color .25s, box-shadow .25s, color .2s;
+}
+
+/* the round part with the arrow, drawn with two borders so it needs no image */
+.back-button .arrow {
+    position: relative;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--surface-raised);
+    transition: transform .3s cubic-bezier(.2, .8, .2, 1), background .25s;
+}
+
+.back-button .arrow::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 9px;
+    height: 9px;
+    border-left: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: translate(-30%, -50%) rotate(45deg);
+}
+
+.back-button:hover,
+.back-button:focus-visible {
+    color: #fff;
+    border-color: var(--marquee-glow);
+    box-shadow: 0 0 0 1px rgba(201, 54, 78, .25), 0 0 18px rgba(201, 54, 78, .35);
+}
+
+.back-button:hover .arrow,
+.back-button:focus-visible .arrow {
+    transform: translateX(-3px);
+    background: var(--marquee);
+}
+
+/* ---------- form boxes ---------- */
+
+/* ---------- drop down lists (made by enhanceSelect in site.js) ---------- */
+
+/* the real select keeps the value but is not seen */
+.pick-source {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.pick { position: relative; }
+
+.pick-button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    height: 50px;
+    padding: 0 16px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font: 16px var(--font-body);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .2s, box-shadow .2s;
+}
+
+.pick-button:hover { border-color: #4d3f80; }
+
+.pick.open .pick-button {
+    border-color: var(--marquee-glow);
+    box-shadow: 0 0 14px rgba(201, 54, 78, .3);
+}
+
+.pick-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* a small chevron that turns over when the list opens */
+.pick-chevron {
+    flex: 0 0 auto;
+    width: 9px;
+    height: 9px;
+    margin-top: -4px;
+    border-right: 2px solid var(--muted);
+    border-bottom: 2px solid var(--muted);
+    transform: rotate(45deg);
+    transition: transform .25s, margin .25s;
+}
+
+.pick.open .pick-chevron { transform: rotate(225deg); margin-top: 4px; border-color: #fff; }
+
+.pick-list {
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    max-height: 280px;
+    overflow-y: auto;
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--surface-raised);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .5);
+    animation: pick-open .18s ease-out;
+}
+
+.pick-list[hidden] { display: none; }
+
+.pick-option {
+    position: relative;
+    padding: 10px 12px 10px 30px;
+    border-radius: 9px;
+    color: #DCD3F5;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.pick-option.active { background: #30275c; color: #fff; }
+
+/* the one that is picked now gets a small wine red dot */
+.pick-option[aria-selected="true"] { color: #fff; font-weight: 600; }
+.pick-option[aria-selected="true"]::before {
+    content: "";
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    margin-top: -3.5px;
+    border-radius: 50%;
+    background: var(--marquee-glow);
+    box-shadow: 0 0 8px var(--marquee-glow);
+}
+
+@keyframes pick-open { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font: 500 14px var(--font-body);
+    color: #D6CDF2;
+}
+
+.field input,
+.field select {
+    height: 50px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    font: 16px var(--font-body);
+    padding: 0 14px;
+    color-scheme: dark;
+}
+
+.field .hint { font: 400 13px var(--font-body); color: #8f87ad; }
+.field .error { font: 400 13px var(--font-body); color: var(--danger); }
+.field.has-error input { border-color: var(--danger); }
+
+/* ---------- messages ---------- */
+
+.message {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 16px 18px;
+    border-radius: 14px;
+}
+
+.message.refused {
+    background: #2a0f1a;
+    border: 1px solid var(--marquee);
+    animation: drop-in .3s ease-out, shake .45s .3s ease-in-out;
+}
+
+.message.good {
+    background: #0f2a20;
+    border: 1px solid var(--success);
+    animation: drop-in .3s ease-out;
+}
+
+@keyframes drop-in {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: none; }
+}
+
+@keyframes shake {
+    0%, 100% { transform: none; }
+    20%, 60% { transform: translateX(-6px); }
+    40%, 80% { transform: translateX(6px); }
+}
+
+/* people who ask their computer for less motion get no animation at all */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+/* ---------- the starfield behind the page (drawn by addStarfield in site.js) ---------- */
+
+/* the body lets the starfield show through, the page colour stays on html */
+body.starry { background: transparent; }
+
+.starfield {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    /* a purple glow from the bottom and a dim wine red glow from the top right, like stage lights */
+    background:
+        radial-gradient(ellipse 55% 45% at 92% -5%, rgba(158, 27, 50, .28) 0%, rgba(158, 27, 50, 0) 70%),
+        radial-gradient(ellipse 40% 35% at 0% 60%, rgba(158, 27, 50, .12) 0%, rgba(158, 27, 50, 0) 70%),
+        radial-gradient(ellipse at 50% 110%, rgba(34, 17, 74, .85) 0%, rgba(11, 8, 24, 0) 70%),
+        var(--night);
+    opacity: .75;
+}
+
+/* each layer is a tiny square whose shadows are the stars. the copy under it (::after) is the same stars
+   2000px lower, so when the layer has moved up 2000px the loop starts again with no gap */
+.star-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    background: transparent;
+    border-radius: 50%;
+    box-shadow: var(--stars);
+    animation: star-drift 120s linear infinite;
+}
+
+.star-layer::after {
+    content: "";
+    position: absolute;
+    top: 2000px;
+    left: 0;
+    width: inherit;
+    height: inherit;
+    border-radius: 50%;
+    box-shadow: var(--stars);
+}
+
+@keyframes star-drift { to { transform: translateY(-2000px); } }

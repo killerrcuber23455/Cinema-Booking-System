@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>What's on · Île Cinema</title>
+  <link rel="stylesheet" href="/css/site.css?v=7">
+  <link rel="stylesheet" href="/css/effects.css?v=5">
+  <link rel="stylesheet" href="/css/chat.css?v=1">
+  <link rel="stylesheet" href="/css/films.css?v=2">
+</head>
+<body class="starry">
+  <header id="top-bar" class="top-bar"></header>
+
+  <main class="page films-page">
+    <div class="films-head">
+      <h1>What's on</h1>
+      <p class="muted films-count" id="film-count" aria-live="polite"></p>
+    </div>
+
+    <form class="film-filters" id="film-filters" role="search">
+      <div class="field search-field">
+        <label for="film-search">Search by title</label>
+        <div class="glow-field"><input id="film-search" type="search" autocomplete="off" placeholder="Type a title"></div>
+      </div>
+      <div class="field">
+        <label for="film-genre">Genre</label>
+        <select id="film-genre">
+          <option value="">All genres</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="film-sort">Sort by</label>
+        <select id="film-sort">
+          <option value="title">Title</option>
+          <option value="year">Year</option>
+          <option value="rating">Age rating</option>
+        </select>
+      </div>
+    </form>
+
+    <p class="age-note" id="age-note" hidden></p>
+
+    <div class="film-grid" id="film-grid" aria-live="polite"></div>
+  </main>
+
+  <script src="/js/site.js?v=9"></script>
+  <script src="/js/chat.js?v=2"></script>
+  <script src="/js/films.js?v=3"></script>
+</body>
+</html>

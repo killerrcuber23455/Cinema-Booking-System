@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pick your seats · Île Cinema</title>
+  <link rel="stylesheet" href="/css/site.css?v=7">
+  <link rel="stylesheet" href="/css/effects.css?v=5">
+  <link rel="stylesheet" href="/css/chat.css?v=1">
+  <link rel="stylesheet" href="/css/seats.css?v=3">
+</head>
+<body>
+  <header id="top-bar" class="top-bar"></header>
+
+  <div class="seats-top">
+    <a class="back-button" id="seat-back" href="/films.html"><span class="arrow" aria-hidden="true"></span><span id="seat-back-text">Back to the film</span></a>
+    <ol class="steps" aria-label="Booking steps">
+      <li class="step now" aria-current="step"><span class="step-dot">1</span>Seats</li>
+      <li class="step-line" aria-hidden="true"></li>
+      <li class="step"><span class="step-dot">2</span>Details</li>
+      <li class="step-line" aria-hidden="true"></li>
+      <li class="step"><span class="step-dot">3</span>Confirm</li>
+    </ol>
+  </div>
+
+  <p class="seat-lock" id="seat-lock" role="status" hidden></p>
+
+  <main class="seats-layout" id="seats-layout">
+    <section class="seat-hall" aria-labelledby="hall-title">
+      <h1 id="hall-title">Pick your seats</h1>
+      <p class="hall-when" id="hall-when"></p>
+
+      <div class="hall-floor" id="hall-floor">
+        <div class="screen-edge" aria-hidden="true">
+          <div class="screen-frame"><div class="screen-scene"><span class="scene-sun"></span><span class="scene-hill"></span><span class="scene-jet"></span><span class="scene-shade"></span></div></div>
+          <div class="screen-light"></div>
+        </div>
+        <div class="screen-word" aria-hidden="true">SCREEN</div>
+        <div class="seat-grid" id="seat-grid" role="group" aria-label="Seats, the screen is at the top"></div>
+        <svg class="row-lights" id="row-lights" aria-hidden="true"></svg>
+      </div>
+
+      <ul class="seat-key" aria-label="What the colours mean">
+        <li><i class="key free"></i>Free</li>
+        <li><i class="key yours"></i>Yours</li>
+        <li><i class="key taken"></i>Taken</li>
+      </ul>
+    </section>
+
+    <aside class="seat-summary" aria-labelledby="showing-title">
+      <div class="summary-art" id="summary-art" aria-hidden="true"></div>
+      <div class="summary-body">
+        <h2 id="showing-title">Loading…</h2>
+        <p class="summary-when" id="showing-when"></p>
+
+        <div class="summary-label">Your seats</div>
+        <div class="seat-chosen" id="seat-chosen" aria-live="polite"><span class="chosen-empty">Tap a seat on the map</span></div>
+
+        <div class="summary-total"><span>Total</span><span class="seat-total" id="seat-total">Rs 0</span></div>
+        <p class="summary-note">Members earn points on every booking. Any tier discount and points you use are shown at the confirm step.</p>
+
+        <div class="continue-wrap" id="continue-wrap">
+          <button type="button" class="button continue-button" id="seat-continue" disabled>Pick a seat</button>
+          <svg class="continue-snake" viewBox="0 0 300 62" preserveAspectRatio="none" aria-hidden="true"><rect x="1" y="1" width="298" height="60" rx="30" pathLength="1000"></rect></svg>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/js/site.js?v=9"></script>
+  <script src="/js/chat.js?v=2"></script>
+  <script src="/js/seats.js?v=3"></script>
+</body>
+</html>

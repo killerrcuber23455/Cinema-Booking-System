@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Île Cinema</title>
+  <link rel="stylesheet" href="/css/site.css?v=7">
+  <link rel="stylesheet" href="/css/effects.css?v=5">
+  <link rel="stylesheet" href="/css/landing.css?v=3">
+</head>
+<body class="landing starry">
+  <header class="top-bar landing-bar">
+    <a class="logo" href="/">Île Cinema</a>
+    <nav class="top-nav" aria-label="Main">
+      <button type="button" class="text-button" data-open="signin">Sign in</button>
+      <button type="button" class="button small" data-open="signup">Create account</button>
+    </nav>
+  </header>
+  <div class="neon-rail" aria-hidden="true"><i></i></div>
+
+  <main class="hero">
+    <h1 class="hero-title" aria-label="Every film. Every seat.">
+      <svg viewBox="0 0 760 290" aria-hidden="true">
+        <text x="0" y="125" class="letters">Every film.</text>
+        <text x="0" y="270" class="letters">Every seat.</text>
+        <g class="snake red"><text x="0" y="125">Every film.</text><text x="0" y="270">Every seat.</text></g>
+        <g class="snake purple"><text x="0" y="125">Every film.</text><text x="0" y="270">Every seat.</text></g>
+      </svg>
+    </h1>
+    <div class="hero-side">
+      <p class="muted hero-text">Choose a showing, pick your seats on the map, and members collect points on every booking.</p>
+      <div class="hero-actions">
+        <button type="button" class="button" data-open="signup" data-hero>Book a seat</button>
+        <button type="button" class="text-button underline" data-open="guest">Continue as guest</button>
+      </div>
+    </div>
+  </main>
+
+  <div class="strips" aria-hidden="true">
+    <div class="strip"><div class="run left" id="strip-one"></div></div>
+    <div class="strip"><div class="run right" id="strip-two"></div></div>
+  </div>
+
+  <div class="sheet-layer" id="sheet" hidden>
+    <button type="button" class="sheet-backdrop" aria-label="Close" data-close></button>
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <button type="button" class="back-button sheet-close" data-close><span class="arrow" aria-hidden="true"></span>Back</button>
+
+      <form class="panel" id="panel-signin" data-panel="signin" novalidate>
+        <h2 id="sheet-title">Sign in</h2>
+        <p class="form-message" id="signin-message" role="alert"></p>
+        <div class="field">
+          <label for="signin-email">Email</label>
+          <input id="signin-email" name="email" type="email" autocomplete="email">
+          <span class="error" id="signin-email-message"></span>
+        </div>
+        <div class="field">
+          <label for="signin-password">Password</label>
+          <input id="signin-password" name="password" type="password" autocomplete="current-password">
+          <span class="error" id="signin-password-message"></span>
+        </div>
+        <button type="submit" class="button wide">Sign in</button>
+        <p class="muted small-text">No account yet? <button type="button" class="text-button underline" data-open="signup">Create one</button></p>
+      </form>
+
+      <form class="panel" id="panel-signup" data-panel="signup" novalidate hidden>
+        <h2>Create account</h2>
+        <p class="muted small-text">Members collect <span class="velvet-text">points</span> on every booking.</p>
+        <p class="form-message" id="signup-message" role="alert"></p>
+        <div class="field">
+          <label for="signup-name">Full name</label>
+          <input id="signup-name" name="name" autocomplete="name">
+          <span class="error" id="signup-name-message"></span>
+        </div>
+        <div class="field">
+          <label for="signup-email">Email</label>
+          <input id="signup-email" name="email" type="email" autocomplete="email">
+          <span class="error" id="signup-email-message"></span>
+        </div>
+        <div class="field">
+          <label for="signup-phone">Phone</label>
+          <input id="signup-phone" name="phone" type="tel" autocomplete="tel" placeholder="+230 5712 3456">
+          <span class="error" id="signup-phone-message"></span>
+        </div>
+        <div class="field">
+          <label for="signup-dob">Date of birth</label>
+          <input id="signup-dob" name="dateOfBirth" type="date" autocomplete="bday">
+          <span class="hint">We use it to show the films rated for your age.</span>
+          <span class="error" id="signup-dob-message"></span>
+        </div>
+        <div class="field">
+          <label for="signup-password">Password, at least 8 characters</label>
+          <input id="signup-password" name="password" type="password" autocomplete="new-password">
+          <span class="error" id="signup-password-message"></span>
+        </div>
+        <div class="field">
+          <label for="signup-confirm">Confirm password</label>
+          <input id="signup-confirm" name="confirmPassword" type="password" autocomplete="new-password">
+          <span class="error" id="signup-confirm-message"></span>
+        </div>
+        <button type="submit" class="button wide">Create account</button>
+        <p class="muted small-text">Already a member? <button type="button" class="text-button underline" data-open="signin">Sign in</button></p>
+      </form>
+
+      <form class="panel" id="panel-guest" data-panel="guest" novalidate hidden>
+        <h2>Continue as guest</h2>
+        <p class="muted small-text">No account needed. We only ask your date of birth so we show the films rated for your age.</p>
+        <div class="field">
+          <label for="guest-dob">Date of birth</label>
+          <input id="guest-dob" name="dateOfBirth" type="date" autocomplete="bday">
+          <span class="error" id="guest-dob-message"></span>
+        </div>
+        <button type="submit" class="button wide">See what's on</button>
+        <p class="muted small-text">Want points on every booking? <button type="button" class="text-button underline" data-open="signup">Create an account</button></p>
+      </form>
+    </section>
+  </div>
+
+  <script src="/js/site.js?v=9"></script>
+  <script src="/js/landing.js?v=6"></script>
+</body>
+</html>
