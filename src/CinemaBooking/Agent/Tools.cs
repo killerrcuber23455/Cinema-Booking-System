@@ -432,7 +432,7 @@ namespace CinemaBooking.Agent
                 {
                     LastShowingProposal = new ShowingProposal(busiest.FilmId, busiest.ScreenId, candidate, price);
                     result = "proposal: " + film.Title + " on screen " + busiest.ScreenId + " at " + candidate.ToString(START_FORMAT, CultureInfo.InvariantCulture)
-                        + " for Rs " + price.ToString("0.00", CultureInfo.InvariantCulture) + ", nothing is saved until the admin confirms it on the admin page";
+                        + " for Rs " + price.ToString("0.00", CultureInfo.InvariantCulture) + ", nothing is saved until the admin confirms it on the card";
                     audit_note = "film " + busiest.FilmId + ", screen " + busiest.ScreenId;
                     return true;
                 }
@@ -493,9 +493,9 @@ namespace CinemaBooking.Agent
                 new ArmInfo(SHOWING_OCCUPANCY, "admin only: seats sold out of seats for each showing in a date range (yyyy-MM-dd, at most 31 days), the emptiest first", new string[] { "from", "to" }),
                 new ArmInfo(SALES_SUMMARY, "admin only: seats sold and money taken per film in a date range (yyyy-MM-dd, at most 31 days)", new string[] { "from", "to" }),
                 new ArmInfo(FIND_MEMBERS, "admin only: find members by tier (Standard, Silver or Gold) or by part of the name", new string[] { "tier", "name" }),
-                new ArmInfo(PREPARE_SHOWING, "admin only: propose a new showing, nothing is saved until the admin confirms it on the admin page", new string[] { "film_id", "screen_id", "starts_at", "price" }),
+                new ArmInfo(PREPARE_SHOWING, "admin only: propose a new showing, nothing is saved until the admin confirms it on the card", new string[] { "film_id", "screen_id", "starts_at", "price" }),
                 new ArmInfo(DAILY_BRIEF, "admin only: today in one look, the money taken, the sold out showings and the showings under 10% full", new string[0]),
-                new ArmInfo(SUGGEST_SHOWING, "admin only: from last week occupancy, propose one more showing of the busiest film, nothing is saved until the admin confirms it on the admin page", new string[0]),
+                new ArmInfo(SUGGEST_SHOWING, "admin only: from last week occupancy, propose one more showing of the busiest film, nothing is saved until the admin confirms it on the card", new string[0]),
                 new ArmInfo(RECENT_ACTIVITY, "admin only: the last 20 audit log entries, time, user and action only", new string[0]),
                 new ArmInfo(PROBLEM_ALERTS, "admin only: showings in the next two days with no bookings, and whether cancellations are up on last week", new string[0]),
                 new ArmInfo(SUGGEST_PRICE, "admin only: when a film was under 15% full over the last two weeks, propose a lower price for its next showing, nothing is changed until the admin confirms it", new string[0])
@@ -736,7 +736,7 @@ namespace CinemaBooking.Agent
 
             LastShowingProposal = new ShowingProposal(film_id, screen_id, starts_at, price);
             result = "proposal: " + film.Title + " on screen " + screen_id + " at " + starts_at.ToString(START_FORMAT, CultureInfo.InvariantCulture)
-                + " for Rs " + price.ToString("0.00", CultureInfo.InvariantCulture) + ", nothing is saved until the admin confirms it on the admin page";
+                + " for Rs " + price.ToString("0.00", CultureInfo.InvariantCulture) + ", nothing is saved until the admin confirms it on the card";
             audit_note = "film " + film_id + ", screen " + screen_id;
             return true;
         }
