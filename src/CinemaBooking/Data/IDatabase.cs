@@ -100,12 +100,13 @@ namespace CinemaBooking.Data
         // a database that does not write its own version counts none
         int GetCancelledCount(DateTime from_time, DateTime to_time) => 0;
 
-        // async versions for the website (card 479), not written yet
-        Task<string[]> GetTakenSeatsAsync(int showing_id) => throw new NotImplementedException();
+        // async versions for the website (card 479). they give the same answer as the plain methods.
+        // a database class that does not write its own version runs the plain method and hands back its answer
+        Task<string[]> GetTakenSeatsAsync(int showing_id) => Task.FromResult(GetTakenSeats(showing_id));
 
-        Task<int> SaveBookingAsync(Booking booking) => throw new NotImplementedException();
+        Task<int> SaveBookingAsync(Booking booking) => Task.FromResult(SaveBooking(booking));
 
-        Task<Booking[]> GetBookingsForMemberAsync(int member_id) => throw new NotImplementedException();
+        Task<Booking[]> GetBookingsForMemberAsync(int member_id) => Task.FromResult(GetBookingsForMember(member_id));
 
     }
 }

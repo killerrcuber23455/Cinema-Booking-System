@@ -13,6 +13,35 @@ namespace CinemaBooking.Data
         // the name of the unique rule that stops a seat being booked twice
         private const string SEAT_RULE_NAME = "uq_booked_seats_showing_seat";
 
+        // what the person sees when sql server cannot be reached
+        private const string DATABASE_DOWN_TEXT =
+            "The database could not be reached. Check that SQL Server is running and appsettings.json is correct.";
+
+        // the sql that both the plain and the async versions run (card 479), so they cannot drift apart
+        private const string INSERT_BOOKING_SQL =
+            "INSERT INTO bookings (reference, showing_id, member_id, guest_name, guest_email, guest_phone, " +
+            "total, points_earned, points_used, status, created_at) " +
+            "OUTPUT INSERTED.id " +
+            "VALUES (@reference, @showing_id, @member_id, @guest_name, @guest_email, @guest_phone, " +
+            "@total, @points_earned, @points_used, @status, @created_at)";
+        private const string INSERT_SEAT_SQL =
+            "INSERT INTO booked_seats (booking_id, showing_id, seat_code) VALUES (@booking_id, @showing_id, @seat_code)";
+        private const string CHANGE_POINTS_SQL =
+            "UPDATE members SET " +
+            "points = CASE WHEN points + @points_change < 0 THEN 0 ELSE points + @points_change END, " +
+            "lifetime_points = CASE WHEN lifetime_points + @lifetime_change < 0 THEN 0 ELSE lifetime_points + @lifetime_change END " +
+            "OUTPUT INSERTED.lifetime_points WHERE id = @member_id";
+        private const string CHANGE_TIER_SQL = "UPDATE members SET tier = @tier WHERE id = @member_id";
+        private const string TAKEN_SEATS_SQL =
+            "SELECT bs.seat_code FROM booked_seats bs " +
+            "INNER JOIN bookings b ON b.id = bs.booking_id " +
+            "WHERE bs.showing_id = @showing_id AND b.status = 'Confirmed' " +
+            "ORDER BY bs.seat_code";
+        private const string MEMBER_SEATS_SQL =
+            "SELECT bs.booking_id, bs.seat_code FROM booked_seats bs " +
+            "JOIN bookings b ON b.id = bs.booking_id " +
+            "WHERE b.member_id = @member_id ORDER BY bs.booking_id, bs.seat_code";
+
         // the connection string read from appsettings.json
         private readonly string _connection_string;
 
@@ -40,8 +69,7 @@ namespace CinemaBooking.Data
             catch (SqlException)
             {
                 connection.Dispose();
-                throw new InvalidOperationException(
-                    "The database could not be reached. Check that SQL Server is running and appsettings.json is correct.");
+                throw new InvalidOperationException(DATABASE_DOWN_TEXT);
             }
 
             return connection;
@@ -507,12 +535,7 @@ namespace CinemaBooking.Data
         {
             int new_lifetime_points;
 
-            using (SqlCommand command = new SqlCommand(
-                "UPDATE members SET " +
-                "points = CASE WHEN points + @points_change < 0 THEN 0 ELSE points + @points_change END, " +
-                "lifetime_points = CASE WHEN lifetime_points + @lifetime_change < 0 THEN 0 ELSE lifetime_points + @lifetime_change END " +
-                "OUTPUT INSERTED.lifetime_points WHERE id = @member_id",
-                connection, transaction))
+            using (SqlCommand command = new SqlCommand(CHANGE_POINTS_SQL, connection, transaction))
             {
                 command.Parameters.AddWithValue("@points_change", points_change);
                 command.Parameters.AddWithValue("@lifetime_change", lifetime_change);
@@ -529,8 +552,7 @@ namespace CinemaBooking.Data
 
             Tier new_tier = CinemaBooking.Services.LoyaltyService.TierForLifetimePoints(new_lifetime_points);
 
-            using (SqlCommand tier_command = new SqlCommand(
-                "UPDATE members SET tier = @tier WHERE id = @member_id", connection, transaction))
+            using (SqlCommand tier_command = new SqlCommand(CHANGE_TIER_SQL, connection, transaction))
             {
                 tier_command.Parameters.AddWithValue("@tier", new_tier.ToString());
                 tier_command.Parameters.AddWithValue("@member_id", member_id);
@@ -550,34 +572,16 @@ namespace CinemaBooking.Data
                 {
                     int new_id;
 
-                    using (SqlCommand command = new SqlCommand(
-                        "INSERT INTO bookings (reference, showing_id, member_id, guest_name, guest_email, guest_phone, " +
-                        "total, points_earned, points_used, status, created_at) " +
-                        "OUTPUT INSERTED.id " +
-                        "VALUES (@reference, @showing_id, @member_id, @guest_name, @guest_email, @guest_phone, " +
-                        "@total, @points_earned, @points_used, @status, @created_at)",
-                        connection, transaction))
+                    using (SqlCommand command = new SqlCommand(INSERT_BOOKING_SQL, connection, transaction))
                     {
-                        command.Parameters.AddWithValue("@reference", booking.Reference);
-                        command.Parameters.AddWithValue("@showing_id", booking.ShowingId);
-                        command.Parameters.AddWithValue("@member_id", booking.MemberId.HasValue ? booking.MemberId.Value : DBNull.Value);
-                        command.Parameters.AddWithValue("@guest_name", booking.MemberId.HasValue ? DBNull.Value : booking.GuestName);
-                        command.Parameters.AddWithValue("@guest_email", booking.MemberId.HasValue ? DBNull.Value : booking.GuestEmail);
-                        command.Parameters.AddWithValue("@guest_phone", booking.MemberId.HasValue ? DBNull.Value : booking.GuestPhone);
-                        command.Parameters.AddWithValue("@total", booking.Total);
-                        command.Parameters.AddWithValue("@points_earned", booking.PointsEarned);
-                        command.Parameters.AddWithValue("@points_used", booking.PointsUsed);
-                        command.Parameters.AddWithValue("@status", booking.Status.ToString());
-                        command.Parameters.AddWithValue("@created_at", booking.CreatedAt);
+                        AddBookingParameters(command, booking);
 
                         new_id = Convert.ToInt32(command.ExecuteScalar());
                     }
 
                     for (int i = 0; i < booking.Seats.Length; i++)
                     {
-                        using (SqlCommand seat_command = new SqlCommand(
-                            "INSERT INTO booked_seats (booking_id, showing_id, seat_code) VALUES (@booking_id, @showing_id, @seat_code)",
-                            connection, transaction))
+                        using (SqlCommand seat_command = new SqlCommand(INSERT_SEAT_SQL, connection, transaction))
                         {
                             seat_command.Parameters.AddWithValue("@booking_id", new_id);
                             seat_command.Parameters.AddWithValue("@showing_id", booking.ShowingId);
@@ -659,10 +663,7 @@ namespace CinemaBooking.Data
         {
             HashTable<int, ChainList<string>> seats_by_booking = HashTable<int, ChainList<string>>.ForItemCount(booking_count);
 
-            using (SqlCommand command = new SqlCommand(
-                "SELECT bs.booking_id, bs.seat_code FROM booked_seats bs " +
-                "JOIN bookings b ON b.id = bs.booking_id " +
-                "WHERE b.member_id = @member_id ORDER BY bs.booking_id, bs.seat_code", connection))
+            using (SqlCommand command = new SqlCommand(MEMBER_SEATS_SQL, connection))
             {
                 command.Parameters.AddWithValue("@member_id", member_id);
 
@@ -670,21 +671,252 @@ namespace CinemaBooking.Data
                 {
                     while (reader.Read())
                     {
-                        int booking_id = reader.GetInt32(0);
-                        ChainList<string>? seats = seats_by_booking.Find(booking_id);
-
-                        if (seats == null)
-                        {
-                            seats = new ChainList<string>();
-                            seats_by_booking.Add(booking_id, seats);
-                        }
-
-                        seats.Add(reader.GetString(1));
+                        AddSeatOfBooking(seats_by_booking, reader.GetInt32(0), reader.GetString(1));
                     }
                 }
             }
 
             return seats_by_booking;
+        }
+
+        // gives each booking the seats found for it, in the order of the query
+        private static void AttachSeats(Booking[] bookings, int count, HashTable<int, ChainList<string>> seats_by_booking)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                ChainList<string>? seats = seats_by_booking.Find(bookings[i].Id);
+                if (seats == null)
+                {
+                    bookings[i].Seats = new string[0];
+                }
+                else
+                {
+                    // ListAll gives the newest seat first, so they are turned back into the order of the query
+                    string[] listed = seats.ListAll();
+                    string[] in_order = new string[listed.Length];
+
+                    for (int j = 0; j < listed.Length; j++)
+                    {
+                        in_order[j] = listed[listed.Length - 1 - j];
+                    }
+
+                    bookings[i].Seats = in_order;
+                }
+            }
+        }
+
+        // puts one seat code under its booking id
+        private static void AddSeatOfBooking(HashTable<int, ChainList<string>> seats_by_booking, int booking_id, string seat_code)
+        {
+            ChainList<string>? seats = seats_by_booking.Find(booking_id);
+
+            if (seats == null)
+            {
+                seats = new ChainList<string>();
+                seats_by_booking.Add(booking_id, seats);
+            }
+
+            seats.Add(seat_code);
+        }
+
+        // fills in the parameters of INSERT_BOOKING_SQL. a member booking keeps no guest details
+        private static void AddBookingParameters(SqlCommand command, Booking booking)
+        {
+            command.Parameters.AddWithValue("@reference", booking.Reference);
+            command.Parameters.AddWithValue("@showing_id", booking.ShowingId);
+            command.Parameters.AddWithValue("@member_id", booking.MemberId.HasValue ? booking.MemberId.Value : DBNull.Value);
+            command.Parameters.AddWithValue("@guest_name", booking.MemberId.HasValue ? DBNull.Value : booking.GuestName);
+            command.Parameters.AddWithValue("@guest_email", booking.MemberId.HasValue ? DBNull.Value : booking.GuestEmail);
+            command.Parameters.AddWithValue("@guest_phone", booking.MemberId.HasValue ? DBNull.Value : booking.GuestPhone);
+            command.Parameters.AddWithValue("@total", booking.Total);
+            command.Parameters.AddWithValue("@points_earned", booking.PointsEarned);
+            command.Parameters.AddWithValue("@points_used", booking.PointsUsed);
+            command.Parameters.AddWithValue("@status", booking.Status.ToString());
+            command.Parameters.AddWithValue("@created_at", booking.CreatedAt);
+        }
+
+        // ---------- async versions (card 479) (owner: divyesh) ----------
+        // the website awaits these, so a request does not hold a thread while sql server works.
+        // they run the same sql as the plain methods, which stay for the console app
+
+        // opens a connection without blocking, or throws the same clear message as OpenConnection
+        private async Task<SqlConnection> OpenConnectionAsync()
+        {
+            SqlConnection connection = new SqlConnection(_connection_string);
+
+            try
+            {
+                await connection.OpenAsync();
+            }
+            catch (SqlException)
+            {
+                await connection.DisposeAsync();
+                throw new InvalidOperationException(DATABASE_DOWN_TEXT);
+            }
+
+            return connection;
+        }
+
+        // the async version of GetTakenSeats, for the seat map
+        public async Task<string[]> GetTakenSeatsAsync(int showing_id)
+        {
+            string[] seats = new string[16];
+            int count = 0;
+
+            using (SqlConnection connection = await OpenConnectionAsync())
+            using (SqlCommand command = new SqlCommand(TAKEN_SEATS_SQL, connection))
+            {
+                command.Parameters.AddWithValue("@showing_id", showing_id);
+
+                using (SqlDataReader reader = await command.ExecuteReaderAsync())
+                {
+                    while (await reader.ReadAsync())
+                    {
+                        if (count == seats.Length)
+                        {
+                            seats = Grow(seats);
+                        }
+
+                        seats[count] = reader.GetString(0);
+                        count++;
+                    }
+                }
+            }
+
+            return Trim(seats, count);
+        }
+
+        // the async version of SaveBooking: the booking, its seats and the member points in one transaction.
+        // a taken seat saves nothing and gives -1, any other error is passed on
+        public async Task<int> SaveBookingAsync(Booking booking)
+        {
+            using (SqlConnection connection = await OpenConnectionAsync())
+            using (SqlTransaction transaction = connection.BeginTransaction())
+            {
+                try
+                {
+                    int new_id;
+
+                    using (SqlCommand command = new SqlCommand(INSERT_BOOKING_SQL, connection, transaction))
+                    {
+                        AddBookingParameters(command, booking);
+                        new_id = Convert.ToInt32(await command.ExecuteScalarAsync());
+                    }
+
+                    for (int i = 0; i < booking.Seats.Length; i++)
+                    {
+                        using (SqlCommand seat_command = new SqlCommand(INSERT_SEAT_SQL, connection, transaction))
+                        {
+                            seat_command.Parameters.AddWithValue("@booking_id", new_id);
+                            seat_command.Parameters.AddWithValue("@showing_id", booking.ShowingId);
+                            seat_command.Parameters.AddWithValue("@seat_code", booking.Seats[i]);
+                            await seat_command.ExecuteNonQueryAsync();
+                        }
+                    }
+
+                    if (booking.MemberId.HasValue)
+                    {
+                        await ChangeMemberPointsAsync(connection, transaction, booking.MemberId.Value,
+                            booking.PointsEarned - booking.PointsUsed, booking.PointsEarned);
+                    }
+
+                    await transaction.CommitAsync();
+                    return new_id;
+                }
+                catch (SqlException error)
+                {
+                    await transaction.RollbackAsync();
+
+                    if (IsUniqueError(error) && error.Message.Contains(SEAT_RULE_NAME))
+                    {
+                        return -1;
+                    }
+
+                    throw;
+                }
+            }
+        }
+
+        // the async version of ChangeMemberPoints, inside the booking transaction
+        private static async Task ChangeMemberPointsAsync(SqlConnection connection, SqlTransaction transaction,
+            int member_id, int points_change, int lifetime_change)
+        {
+            int new_lifetime_points;
+
+            using (SqlCommand command = new SqlCommand(CHANGE_POINTS_SQL, connection, transaction))
+            {
+                command.Parameters.AddWithValue("@points_change", points_change);
+                command.Parameters.AddWithValue("@lifetime_change", lifetime_change);
+                command.Parameters.AddWithValue("@member_id", member_id);
+
+                object? result = await command.ExecuteScalarAsync();
+                if (result == null)
+                {
+                    // no member row, so the whole transaction is undone
+                    throw new InvalidOperationException("member not found, the points were not changed");
+                }
+                new_lifetime_points = Convert.ToInt32(result);
+            }
+
+            Tier new_tier = CinemaBooking.Services.LoyaltyService.TierForLifetimePoints(new_lifetime_points);
+
+            using (SqlCommand tier_command = new SqlCommand(CHANGE_TIER_SQL, connection, transaction))
+            {
+                tier_command.Parameters.AddWithValue("@tier", new_tier.ToString());
+                tier_command.Parameters.AddWithValue("@member_id", member_id);
+                await tier_command.ExecuteNonQueryAsync();
+            }
+        }
+
+        // the async version of GetBookingsForMember, for My bookings. newest first, each with its seats
+        public async Task<Booking[]> GetBookingsForMemberAsync(int member_id)
+        {
+            Booking[] bookings = new Booking[8];
+            int count = 0;
+
+            using (SqlConnection connection = await OpenConnectionAsync())
+            {
+                using (SqlCommand command = new SqlCommand(
+                    "SELECT " + BOOKING_COLUMNS + " FROM bookings WHERE member_id = @member_id ORDER BY created_at DESC",
+                    connection))
+                {
+                    command.Parameters.AddWithValue("@member_id", member_id);
+
+                    using (SqlDataReader reader = await command.ExecuteReaderAsync())
+                    {
+                        while (await reader.ReadAsync())
+                        {
+                            if (count == bookings.Length)
+                            {
+                                bookings = Grow(bookings);
+                            }
+
+                            bookings[count] = ReadBooking(reader);
+                            count++;
+                        }
+                    }
+                }
+
+                // the reader is closed now, so the seats of all the bookings are read in one query
+                HashTable<int, ChainList<string>> seats_by_booking = HashTable<int, ChainList<string>>.ForItemCount(count);
+
+                using (SqlCommand seat_command = new SqlCommand(MEMBER_SEATS_SQL, connection))
+                {
+                    seat_command.Parameters.AddWithValue("@member_id", member_id);
+
+                    using (SqlDataReader reader = await seat_command.ExecuteReaderAsync())
+                    {
+                        while (await reader.ReadAsync())
+                        {
+                            AddSeatOfBooking(seats_by_booking, reader.GetInt32(0), reader.GetString(1));
+                        }
+                    }
+                }
+
+                AttachSeats(bookings, count, seats_by_booking);
+            }
+
+            return Trim(bookings, count);
         }
 
         // the columns that every booking query reads, in this order
@@ -754,27 +986,7 @@ namespace CinemaBooking.Data
 
                 // the reader is closed now, so the seats of all the bookings are read in one query
                 HashTable<int, ChainList<string>> seats_by_booking = GetSeatsOfMember(connection, member_id, count);
-                for (int i = 0; i < count; i++)
-                {
-                    ChainList<string>? seats = seats_by_booking.Find(bookings[i].Id);
-                    if (seats == null)
-                    {
-                        bookings[i].Seats = new string[0];
-                    }
-                    else
-                    {
-                        // ListAll gives the newest seat first, so they are turned back into the order of the query
-                        string[] listed = seats.ListAll();
-                        string[] in_order = new string[listed.Length];
-
-                        for (int j = 0; j < listed.Length; j++)
-                        {
-                            in_order[j] = listed[listed.Length - 1 - j];
-                        }
-
-                        bookings[i].Seats = in_order;
-                    }
-                }
+                AttachSeats(bookings, count, seats_by_booking);
             }
 
             return Trim(bookings, count);
@@ -940,12 +1152,7 @@ namespace CinemaBooking.Data
             string[] seats = new string[16];
             int count = 0;
 
-            using (SqlCommand command = new SqlCommand(
-                "SELECT bs.seat_code FROM booked_seats bs " +
-                "INNER JOIN bookings b ON b.id = bs.booking_id " +
-                "WHERE bs.showing_id = @showing_id AND b.status = 'Confirmed' " +
-                "ORDER BY bs.seat_code",
-                connection))
+            using (SqlCommand command = new SqlCommand(TAKEN_SEATS_SQL, connection))
             {
                 command.Parameters.AddWithValue("@showing_id", showing_id);
 
