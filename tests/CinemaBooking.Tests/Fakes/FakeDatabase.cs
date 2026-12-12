@@ -57,6 +57,8 @@ public class FakeDatabase : IDatabase
     public bool ThrowOnDeleteShowing { get; set; }
     public bool ThrowOnLoadBookings { get; set; }
     public bool ThrowOnCancelBooking { get; set; }
+    // card 479: the seat map must still work from the grid when the taken seats cannot be read
+    public bool ThrowOnTakenSeats { get; set; }
     // counts the calls to GetAllMembers, so a test can see that one member is not found by loading all of them
     public int GetAllMembersCalls { get; private set; }
     // counts the calls to UpdateMemberPoints, so a test can see the booking path no longer uses it
@@ -377,6 +379,11 @@ public class FakeDatabase : IDatabase
     // honest limit: the real database sorts the seat codes, the fake does not, so tests must not check the order
     public string[] GetTakenSeats(int showing_id)
     {
+        if (ThrowOnTakenSeats)
+        {
+            throw new InvalidOperationException("database is down");
+        }
+
         Booking[] all_bookings = _bookings.ListAll();
         ChainList<string> seats = new ChainList<string>();
 
