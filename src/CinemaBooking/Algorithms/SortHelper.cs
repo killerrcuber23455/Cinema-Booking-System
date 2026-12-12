@@ -1,11 +1,15 @@
 // week 8 sorting and searching on our own arrays (owner: kushal)
 using CinemaBooking.Models;
 using System;
+using System.Drawing.Text;
 
 namespace CinemaBooking.Algorithms
 {
     public static class SortHelper
     {
+        // pieces with fewer films than this are sorted by insertion sort (card 480)
+        private const int INSERTION_SORT_LIMIT = 16;
+
         // merge sort: O(n log n) in every case and stable, so films with equal keys keep their order
         // one copy of the films and one helper array are made once, not a new array at every split (card 467)
         // returns a new sorted array and leaves the original alone
@@ -19,10 +23,15 @@ namespace CinemaBooking.Algorithms
                 result[index] = films[index];
             }
 
-            if (result.Length >= 2)
+            if (result.Length >= INSERTION_SORT_LIMIT)
             {
                 Film[] helper = new Film[result.Length];
                 SortRange(result, helper, 0, result.Length, sort_by);
+            }
+            else
+            {
+                // a small array needs no helper array at all
+                InsertionSort(result, 0, result.Length, sort_by);
             }
 
             return result;
@@ -31,8 +40,9 @@ namespace CinemaBooking.Algorithms
         // sorts items from low up to (not including) high
         private static void SortRange(Film[] items, Film[] helper, int low, int high, string sort_by)
         {
-            if (high - low < 2)
+            if (high - low < INSERTION_SORT_LIMIT)
             {
+                InsertionSort(items, low, high, sort_by);
                 return;
             }
 
@@ -40,6 +50,25 @@ namespace CinemaBooking.Algorithms
             SortRange(items, helper, low, middle, sort_by);
             SortRange(items, helper, middle, high, sort_by);
             MergeRanges(items, helper, low, middle, high, sort_by);
+        }
+
+        // insertion sort on items from low up to (not including) high. it moves a film back only while the film before it
+        // is strictly bigger, so equal films never pass each other and the sort stays stable
+        private static void InsertionSort(Film[] items, int low, int high, string sort_by)
+        {
+            for (int index = low + 1; index < high; index++)
+            {
+                Film current = items[index];
+                int back = index - 1;
+
+                while (back >= low && Compare(items[back], current, sort_by) > 0)
+                {
+                    items[back + 1] = items[back];
+                    back--;
+                }
+
+                items[back + 1] = current;
+            }
         }
 
         // joins the sorted ranges low..middle and middle..high, using the helper array
