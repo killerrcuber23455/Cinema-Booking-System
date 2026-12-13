@@ -325,7 +325,7 @@ namespace CinemaBooking.Web.Controllers
                 return refused;
             }
 
-            int new_id = NextShowingId();
+            int new_id = _showing_store.NextShowingId();
             string error_message;
             if (!_showing_store.AddShowing(new_id, form.FilmId, form.ScreenId, form.StartsAt, form.Price, role, out error_message))
             {
@@ -584,19 +584,6 @@ namespace CinemaBooking.Web.Controllers
             return taken;
         }
 
-        private int NextShowingId()
-        {
-            Showing[] showings = _showing_admin_service.ListShowings();
-            int next_id = 1;
-            for (int index = 0; index < showings.Length; index++)
-            {
-                if (showings[index].Id >= next_id)
-                {
-                    next_id = showings[index].Id + 1;
-                }
-            }
-            return next_id;
-        }
 
         // ---------- what goes in and out ----------
 

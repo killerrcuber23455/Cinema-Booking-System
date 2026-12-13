@@ -308,6 +308,31 @@ namespace CinemaBooking.Tests
             }
         }
 
+        // BUG-18: the site loads only future showings, so with only a past showing in the database
+        // the new id must still come after it, or the save fails with the id already used
+        [TestMethod]
+        public async Task AddShowing_OnlyAPastShowingInTheDatabase_GetsTheNextFreeId()
+        {
+            FakeDatabase database = new FakeDatabase();
+            database.LoadOnlyFutureShowings = true;
+            database.SaveFilm(new Film(1, "Cane Fields", "Drama", 2025, 100, 0, "a harvest story", "cane.jpg"));
+            database.SaveShowing(new Showing(1, 1, 1, DateTime.Now.AddHours(-3), 200m, new SeatGrid(8, 12)));
+
+            using (WebApplicationFactory<WebProgram> app = StartWebApp(database))
+            using (HttpClient client = app.CreateClient())
+            {
+                await SignIn(client, ADMIN_EMAIL);
+                object form = new { filmId = 1, screenId = 1, startsAt = DateTime.Today.AddDays(1).AddHours(19), price = 250m };
+
+                HttpResponseMessage response = await client.PostAsJsonAsync("/api/admin/showings", form);
+
+                Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, await response.Content.ReadAsStringAsync());
+                Assert.AreEqual(2, (await ReadJson(response)).GetProperty("id").GetInt32());
+                JsonElement list = await ReadJson(await client.GetAsync("/api/admin/showings"));
+                Assert.AreEqual(1, list.GetArrayLength(), "the new showing is listed, the past one is not loaded");
+            }
+        }
+
         [TestMethod]
         public async Task AddShowing_FilmMissing_GivesTheServiceMessage()
         {

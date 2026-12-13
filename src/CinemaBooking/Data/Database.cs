@@ -490,6 +490,57 @@ namespace CinemaBooking.Data
             }
         }
 
+        // card 501: one fact the agent remembers about a member
+        public void SaveAgentFact(int member_id, string fact, DateTime created_at)
+        {
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "INSERT INTO agent_memory (member_id, fact, created_at) VALUES (@member_id, @fact, @created_at)",
+                connection))
+            {
+                command.Parameters.AddWithValue("@member_id", member_id);
+                command.Parameters.AddWithValue("@fact", fact);
+                command.Parameters.AddWithValue("@created_at", created_at);
+                command.ExecuteNonQuery();
+            }
+        }
+
+        // the newest facts of a member first, at most count
+        public string[] GetLastAgentFacts(int member_id, int count)
+        {
+            if (count <= 0)
+            {
+                return new string[0];
+            }
+
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand(
+                "SELECT TOP (@count) fact FROM agent_memory WHERE member_id = @member_id ORDER BY created_at DESC, id DESC",
+                connection))
+            {
+                command.Parameters.AddWithValue("@count", count);
+                command.Parameters.AddWithValue("@member_id", member_id);
+
+                string[] found = new string[count];
+                int found_count = 0;
+                using (SqlDataReader reader = command.ExecuteReader())
+                {
+                    while (found_count < found.Length && reader.Read())
+                    {
+                        found[found_count] = reader.GetString(0);
+                        found_count++;
+                    }
+                }
+
+                string[] facts = new string[found_count];
+                for (int index = 0; index < found_count; index++)
+                {
+                    facts[index] = found[index];
+                }
+                return facts;
+            }
+        }
+
         // the age rating of a film, -1 if there is no such film
         public int GetFilmAgeRating(int film_id)
         {
@@ -1172,6 +1223,16 @@ namespace CinemaBooking.Data
             }
 
             return Trim(seats, count);
+        }
+
+        // the highest showing id in the table, past showings included, 0 if there is none (BUG-18)
+        public int GetHighestShowingId()
+        {
+            using (SqlConnection connection = OpenConnection())
+            using (SqlCommand command = new SqlCommand("SELECT ISNULL(MAX(id), 0) FROM showings", connection))
+            {
+                return Convert.ToInt32(command.ExecuteScalar());
+            }
         }
 
         // saves a showing. returns false if the id already exists or the screen is already

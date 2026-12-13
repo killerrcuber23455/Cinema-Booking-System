@@ -5,6 +5,7 @@ IF OBJECT_ID('audit_log', 'U') IS NOT NULL DROP TABLE audit_log;
 IF OBJECT_ID('users', 'U') IS NOT NULL DROP TABLE users;
 IF OBJECT_ID('booked_seats', 'U') IS NOT NULL DROP TABLE booked_seats;
 IF OBJECT_ID('bookings', 'U') IS NOT NULL DROP TABLE bookings;
+IF OBJECT_ID('agent_memory', 'U') IS NOT NULL DROP TABLE agent_memory;
 IF OBJECT_ID('members', 'U') IS NOT NULL DROP TABLE members;
 IF OBJECT_ID('showings', 'U') IS NOT NULL DROP TABLE showings;
 IF OBJECT_ID('screens', 'U') IS NOT NULL DROP TABLE screens;
@@ -165,6 +166,18 @@ CREATE TABLE users (
     CONSTRAINT ck_users_role CHECK (role IN ('Customer', 'Staff', 'Admin')),
     CONSTRAINT ck_users_failed CHECK (failed_attempts >= 0)
 );
+GO
+
+-- stores what the ai agent remembers about a member: a liking built by the code, never free text (card 501)
+CREATE TABLE agent_memory (
+    id INT IDENTITY(1, 1) NOT NULL,
+    member_id INT NOT NULL,
+    fact NVARCHAR(80) NOT NULL,
+    created_at DATETIME2 NOT NULL CONSTRAINT df_agent_memory_created DEFAULT SYSDATETIME(),
+    CONSTRAINT pk_agent_memory PRIMARY KEY (id),
+    CONSTRAINT fk_agent_memory_member FOREIGN KEY (member_id) REFERENCES members (id)
+);
+CREATE INDEX ix_agent_memory_member ON agent_memory (member_id, created_at);
 GO
 
 -- stores who did what and when

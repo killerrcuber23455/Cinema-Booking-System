@@ -25,6 +25,7 @@ namespace CinemaBooking.Agent
         private const string BAD_SHOWING_ID = "bad input: showing_id must be a number";
         private const string PREPARE_BOOKING = "prepare_booking";
         private const string BAD_SEATS = "bad input: seat_codes must list seats such as A1,A2";
+        private const string BAD_MAX_TOTAL = "bad input: max_total must be a number above 0";
         private const string FIND_BOOKING = "find_booking";
         private const string BAD_REFERENCE = "bad input: reference must look like CB-ABC234";
         private const string NO_BOOKING_TEXT = "no booking found with this reference";
@@ -98,9 +99,21 @@ namespace CinemaBooking.Agent
         private const string PAGE_NOT_FOR_ROLE = "this page is not for your role, tell the person what they can do instead";
         private const string PAGE_SEATS_BAD = "bad input: seat_codes must be up to 6 seats of this showing such as C5,C6";
         private const string PAGE_NO_FILM = "bad input: no film with this film_id";
-        private const string PAGE_OPENED = "the page is opening now, tell the person in one short sentence. they still type their own details and press the buttons themselves";
+        private const string PAGE_OPENED = "the page is opening now, tell the person in one short sentence. they still " +
+            "type their own details and press the buttons themselves";
         private const int MAX_WHATS_ON_DAYS = 7;
         private const int MAX_WHATS_ON_LINES = 20;
+        private const string FIND_OPTIONS = "find_options";
+        private const int MAX_FIND_OPTIONS_LINES = 10;
+        private const string REMEMBER_FACT = "remember_fact";
+        private const int MEMORY_FACTS = 5;
+        private const int MAX_FACT_LENGTH = 80;
+        private const int MAX_REMEMBER_SCREEN = 2;
+        private const string BAD_REMEMBER = "bad input: kind must be genre (a genre of our films) or screen (1 or 2), and value must fit the kind";
+        private const string BAD_REMEMBER_MEMBER = "bad input: only a signed in member can have notes remembered";
+        private const string NO_OPTIONS = "no showings found, try another day, genre or price";
+        private const string BAD_FIND_OPTIONS = "bad input: date must look like 2026-12-31, today or later, at most 14 " +
+            "days ahead, days a number from 1 to 7 and max_price a number above 0";
 
         // the shape every arm has, false means the input was bad
         private delegate bool ArmHandler(AgentInput[] inputs, AgentSession session, out string result, out string audit_note);
@@ -152,6 +165,8 @@ namespace CinemaBooking.Agent
             _arms.Add(WHATS_ON, everyone, WhatsOn);
             _arms.Add(RECOMMEND_FILMS, everyone, RecommendFilms);
             _arms.Add(OPEN_PAGE, everyone, OpenPage);
+            _arms.Add(FIND_OPTIONS, everyone, FindOptions);
+            _arms.Add(REMEMBER_FACT, new Role[] { Role.Customer }, RememberFact);
         }
 
         // set by prepare_booking so the person can check it and confirm
@@ -492,28 +507,57 @@ namespace CinemaBooking.Agent
             return new ArmInfo[]
             {
                 new ArmInfo(SEARCH_FILMS, "find films by title or genre", new string[] { "title", "genre" }),
-                new ArmInfo(LIST_SHOWINGS, "list the showings of a film that have not started, optionally only from and to a date (yyyy-MM-dd, at most 14 days)", new string[] { "film_id", "from", "to" }),
+                new ArmInfo(LIST_SHOWINGS, "list the showings of a film that have not started, " +
+                "optionally only from and to a date (yyyy-MM-dd, at most 14 days)", new string[] { "film_id", "from", "to" }),
                 new ArmInfo(CHECK_FREE_SEATS, "list the free seats of a showing", new string[] { "showing_id" }),
-                new ArmInfo(PREPARE_BOOKING, "price seats for a showing, nothing is saved until the person confirms", new string[] { "showing_id", "seat_codes" }),
+                new ArmInfo(PREPARE_BOOKING, "price seats for a showing, nothing is saved until the person confirms", 
+                new string[] { "showing_id", "seat_codes", "max_total" }),
                 new ArmInfo(FIND_BOOKING, "find a booking by its reference", new string[] { "reference", "email" }),
-                new ArmInfo(SUGGEST_SEATS, "suggests up to three blocks of seats for a showing, nothing is saved", new string[] { "showing_id", "seat_count" }),
-                new ArmInfo(NEXT_BEST_SHOWING, "when a showing is full, find the nearest other showing of the same film or genre that has seats together", new string[] { "showing_id", "seat_count" }),
-                new ArmInfo(POINTS_TO_NEXT_TIER, "for a member: points needed for the next tier and the points a booking earns", new string[] { "showing_id", "seat_codes" }),
-                new ArmInfo(DOUBLE_FEATURE, "two films one after the other on one day: the second starts 15 to 45 minutes after the first ends", new string[] { "date" }),
-                new ArmInfo(MY_BOOKINGS, "for a member: own upcoming bookings with film, time, seats and reference", new string[0]),
-                new ArmInfo(MEMBER_BENEFIT, "for a guest only: the points and discounts they would get as a member on this total. say it once, never push, offer the sign up page", new string[] { "total" }),
-                new ArmInfo(WHATS_ON, "every showing still to start, all films, with time, screen, price and free seats. date is yyyy-MM-dd, empty for today. days is 1 to 7, empty for one day, 7 for this week", new string[] { "date", "days" }),
-                new ArmInfo(RECOMMEND_FILMS, "films like a film (give film_id or title), or for a signed in member with neither, films like the ones they booked. only films the person is old enough for", new string[] { "film_id", "title" }),
-                new ArmInfo(OPEN_PAGE, "take the person to a page of the site instead of only telling them. page is one of sign_in, create_account, whats_on (title to search), film (film_id), seat_map (showing_id, seat_codes to pick), my_bookings (members), front_desk (staff and admin), admin_overview, admin_films, admin_showings, admin_members, admin_tiers, admin_staff, admin_assistant (admin only). it never fills in or sends a form", new string[] { "page", "film_id", "showing_id", "seat_codes", "title" }),
-                new ArmInfo(SHOWING_OCCUPANCY, "admin only: seats sold out of seats for each showing in a date range (yyyy-MM-dd, at most 31 days), the emptiest first", new string[] { "from", "to" }),
-                new ArmInfo(SALES_SUMMARY, "admin only: seats sold and money taken per film in a date range (yyyy-MM-dd, at most 31 days)", new string[] { "from", "to" }),
-                new ArmInfo(FIND_MEMBERS, "admin only: find members by tier (Standard, Silver or Gold) or by part of the name", new string[] { "tier", "name" }),
-                new ArmInfo(PREPARE_SHOWING, "admin only: propose a new showing, nothing is saved until the admin confirms it on the card", new string[] { "film_id", "screen_id", "starts_at", "price" }),
-                new ArmInfo(DAILY_BRIEF, "admin only: today in one look, the money taken, the sold out showings and the showings under 10% full", new string[0]),
-                new ArmInfo(SUGGEST_SHOWING, "admin only: from last week occupancy, propose one more showing of the busiest film, nothing is saved until the admin confirms it on the card", new string[0]),
-                new ArmInfo(RECENT_ACTIVITY, "admin only: the last 20 audit log entries, time, user and action only", new string[0]),
-                new ArmInfo(PROBLEM_ALERTS, "admin only: showings in the next two days with no bookings, and whether cancellations are up on last week", new string[0]),
-                new ArmInfo(SUGGEST_PRICE, "admin only: when a film was under 15% full over the last two weeks, propose a lower price for its next showing, nothing is changed until the admin confirms it", new string[0])
+                new ArmInfo(SUGGEST_SEATS, "suggests up to three blocks of seats for a showing, nothing is saved", 
+                new string[] { "showing_id", "seat_count" }),
+                new ArmInfo(NEXT_BEST_SHOWING, "when a showing is full, find the nearest other showing of the same film or " +
+                "genre that has seats together", new string[] { "showing_id", "seat_count" }),
+                new ArmInfo(POINTS_TO_NEXT_TIER, "for a member: points needed for the next tier and the points a booking earns",
+                new string[] { "showing_id", "seat_codes" }),
+                new ArmInfo(DOUBLE_FEATURE, "two films one after the other on one day: the second starts 15 to 45 minutes after " +
+                "the first ends", new string[] { "date" }),
+                new ArmInfo(MY_BOOKINGS, "for a member: own upcoming bookings with film, time, seats and reference",
+                new string[0]),
+                new ArmInfo(MEMBER_BENEFIT, "for a guest only: the points and discounts they would get as a member on this total." +
+                " say it once, never push, offer the sign up page", new string[] { "total" }),
+                new ArmInfo(WHATS_ON, "every showing still to start, all films, with time, screen, price and free seats. " +
+                "date is yyyy-MM-dd, empty for today. days is 1 to 7, empty for one day, 7 for this week", new string[] { "date", "days" }),
+                new ArmInfo(RECOMMEND_FILMS, "films like a film (give film_id or title), or for a signed in member with neither, " +
+                "films like the ones they booked. only films the person is old enough for", new string[] { "film_id", "title" }),
+                new ArmInfo(OPEN_PAGE, "take the person to a page of the site instead of only telling them. " +
+                "page is one of sign_in, create_account, whats_on (title to search), film (film_id), seat_map (showing_id, " +
+                "seat_codes to pick), my_bookings (members), front_desk (staff and admin), admin_overview, admin_films, " +
+                "admin_showings, admin_members, admin_tiers, admin_staff, admin_assistant (admin only). it never fills in or " +
+                "sends a form", new string[] { "page", "film_id", "showing_id", "seat_codes", "title" }),
+                new ArmInfo(FIND_OPTIONS, "films and showings by genre, day and price in one call, nothing is saved. " +
+                "genre is optional and ignores case. date is yyyy-MM-dd, empty for today. days is 1 to 7. " +
+                "max_price is the most one ticket may cost in Rs", new string[] { "genre", "date", "days", "max_price" }),
+                new ArmInfo(REMEMBER_FACT, "for a member: remember one liking for next time, only when the member says it. " +
+                "kind is genre (a genre of our films) or screen (1 or 2), value is that genre or screen number", 
+                new string[] { "kind", "value" }),
+                new ArmInfo(SHOWING_OCCUPANCY, "admin only: seats sold out of seats for each showing in a date range (yyyy-MM-dd, " +
+                "at most 31 days), the emptiest first", new string[] { "from", "to" }),
+                new ArmInfo(SALES_SUMMARY, "admin only: seats sold and money taken per film in a date range (yyyy-MM-dd, " +
+                "at most 31 days)", new string[] { "from", "to" }),
+                new ArmInfo(FIND_MEMBERS, "admin only: find members by tier (Standard, Silver or Gold) or by part of the name", 
+                new string[] { "tier", "name" }),
+                new ArmInfo(PREPARE_SHOWING, "admin only: propose a new showing, nothing is saved until the admin confirms it on " +
+                "the card", new string[] { "film_id", "screen_id", "starts_at", "price" }),
+                new ArmInfo(DAILY_BRIEF, "admin only: today in one look, the money taken, the sold out showings and the showings " +
+                "under 10% full", new string[0]),
+                new ArmInfo(SUGGEST_SHOWING, "admin only: from last week occupancy, propose one more showing of the busiest film, " +
+                "nothing is saved until the admin confirms it on the card", new string[0]),
+                new ArmInfo(RECENT_ACTIVITY, "admin only: the last 20 audit log entries, time, user and action only", 
+                new string[0]),
+                new ArmInfo(PROBLEM_ALERTS, "admin only: showings in the next two days with no bookings, and whether " +
+                "cancellations are up on last week", new string[0]),
+                new ArmInfo(SUGGEST_PRICE, "admin only: when a film was under 15% full over the last two weeks, propose a " +
+                "lower price for its next showing, nothing is changed until the admin confirms it", new string[0])
             };
         }
 
@@ -1024,6 +1068,18 @@ namespace CinemaBooking.Agent
                 return false;
             }
 
+
+            // card 512: an optional budget, a total above it never becomes a proposal
+            string max_total_text = ReadInput(inputs, "max_total");
+            bool has_budget = max_total_text != "";
+            decimal max_total = 0m;
+            if (has_budget && (!decimal.TryParse(max_total_text, NumberStyles.Number, CultureInfo.InvariantCulture, out max_total)
+                || max_total <= 0))
+            {
+                result = BAD_MAX_TOTAL;
+                return false;
+            }
+
             // the member id comes from the sign in, never from the ai
             BookingProposal? priced;
             string error_message;
@@ -1038,6 +1094,15 @@ namespace CinemaBooking.Agent
             string film_title = "";
             Film? film = _film_service.FindById(_showing_service.GetFilmId(showing_id));
             if (film != null) film_title = film.Title;
+
+            if (has_budget && priced.TotalPrice > max_total)
+            {
+                result = "the total is Rs " + priced.TotalPrice.ToString("0.00", CultureInfo.InvariantCulture)
+                    + ", above the budget of Rs " + max_total.ToString("0.00", CultureInfo.InvariantCulture)
+                    + ", no proposal was made. Suggest fewer seats or another showing";
+                audit_note = "over budget";
+                return true;
+            }
 
             LastProposal = new BookingProposal(showing_id, film_title, priced.StartTime, priced.SeatCodes,
                 priced.TotalPrice, priced.DiscountAmount, priced.PointsEarned, priced.PointsToUse);
@@ -1761,6 +1826,174 @@ namespace CinemaBooking.Agent
             if (found_count > shown_count)
             {
                 result += "\nand " + (found_count - shown_count) + " more";
+            }
+            return true;
+        }
+
+        // remember_fact (card 501): a liking for next time. the text is built here from a kind and a value, so free text
+        // from the person can never be saved: no name, no phone number, no password
+        private bool RememberFact(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            audit_note = "";
+            if (!session.MemberId.HasValue)
+            {
+                result = BAD_REMEMBER_MEMBER;
+                return false;
+            }
+
+            string kind = ReadInput(inputs, "kind").Trim().ToLowerInvariant();
+            string value = ReadInput(inputs, "value").Trim();
+            string fact = "";
+            if (kind == "genre")
+            {
+                string genre = RealGenre(value);
+                if (genre != "")
+                {
+                    fact = "likes genre " + genre;
+                }
+            }
+            else if (kind == "screen" && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int screen_number)
+                && screen_number >= 1 && screen_number <= MAX_REMEMBER_SCREEN)
+            {
+                fact = "usual screen " + screen_number;
+            }
+
+            if (fact == "" || !IsSafeFact(fact))
+            {
+                result = BAD_REMEMBER;
+                return false;
+            }
+
+            int member_id = session.MemberId.Value;
+            string[] last_facts = _database.GetLastAgentFacts(member_id, MEMORY_FACTS);
+            for (int index = 0; index < last_facts.Length; index++)
+            {
+                if (string.Equals(last_facts[index], fact, StringComparison.OrdinalIgnoreCase))
+                {
+                    audit_note = "already noted";
+                    result = "already noted: " + fact;
+                    return true;
+                }
+            }
+
+            _database.SaveAgentFact(member_id, fact, DateTime.Now);
+            audit_note = "fact saved";
+            result = "noted for next time: " + fact;
+            return true;
+        }
+
+        // the genre as the films spell it, or "" when no film has this genre (any case)
+        private string RealGenre(string value)
+        {
+            string[] genres = _film_service.ListGenres();
+            for (int index = 0; index < genres.Length; index++)
+            {
+                if (string.Equals(genres[index], value, StringComparison.OrdinalIgnoreCase))
+                {
+                    return genres[index];
+                }
+            }
+            return "";
+        }
+
+        // a short text of letters, digits, spaces and , . - ' with none of the words password, key or card
+        private static bool IsSafeFact(string fact)
+        {
+            if (fact.Length == 0 || fact.Length > MAX_FACT_LENGTH)
+            {
+                return false;
+            }
+
+            string word = "";
+            for (int index = 0; index <= fact.Length; index++)
+            {
+                char letter = index < fact.Length ? fact[index] : ' ';
+                if (char.IsLetterOrDigit(letter))
+                {
+                    word += char.ToLowerInvariant(letter);
+                    continue;
+                }
+                if (letter != ' ' && letter != ',' && letter != '.' && letter != '-' && letter != '\'')
+                {
+                    return false;
+                }
+                if (IsBlockedWord(word))
+                {
+                    return false;
+                }
+                word = "";
+            }
+            return true;
+        }
+
+        // whole words only, so "monkey" and "cardigan" are fine
+        private static bool IsBlockedWord(string word)
+        {
+            return word == "password" || word == "passwords" || word == "key" || word == "keys"
+                || word == "card" || word == "cards";
+        }
+
+        // card 501: the last facts of a signed in member, newest first, for the loop. a guest, staff and admin have none.
+        // the memory is a help, so a broken database never stops the chat
+        public string[] GetMemoryNotes(AgentSession session)
+        {
+            if (session.Role != Role.Customer || !session.MemberId.HasValue)
+            {
+                return new string[0];
+            }
+
+            try
+            {
+                return _database.GetLastAgentFacts(session.MemberId.Value, MEMORY_FACTS);
+            }
+            catch (Exception)
+            {
+                return new string[0];
+            }
+        }
+
+        // find_options (card 470): genre, day and price in one call, so one request is one step. it only reads
+        private bool FindOptions(AgentInput[] inputs, AgentSession session, out string result, out string audit_note)
+        {
+            audit_note = "";
+            string genre = ReadInput(inputs, "genre").Trim();
+            string date_text = ReadInput(inputs, "date");
+            string days_text = ReadInput(inputs, "days");
+            string price_text = ReadInput(inputs, "max_price");
+            DateTime first_day = DateTime.Today;
+            int day_count = 1;
+            decimal max_price = decimal.MaxValue;
+
+            // the same date and days rules as whats_on
+            if ((date_text != "" && (!TryReadDay(date_text, out first_day) || first_day < DateTime.Today
+                    || (first_day - DateTime.Today).TotalDays > MAX_RANGE_DAYS))
+                || (days_text != "" && (!int.TryParse(days_text, out day_count) || day_count < 1 || day_count > MAX_WHATS_ON_DAYS))
+                || (price_text != "" && (!decimal.TryParse(price_text, NumberStyles.Number, CultureInfo.InvariantCulture, out max_price)
+                    || max_price <= 0)))
+            {
+                result = BAD_FIND_OPTIONS;
+                return false;
+            }
+
+            FindOptionsTool finder = new FindOptionsTool(_showing_service);
+            Showing[] found = finder.Find(AllFilms(), genre, first_day, day_count, max_price);
+            audit_note = found.Length + " options";
+            if (found.Length == 0)
+            {
+                result = NO_OPTIONS;
+                return true;
+            }
+
+            int shown_count = found.Length < MAX_FIND_OPTIONS_LINES ? found.Length : MAX_FIND_OPTIONS_LINES;
+            result = "";
+            for (int index = 0; index < shown_count; index++)
+            {
+                result += (index == 0 ? "" : "\n") + found[index].StartsAt.ToString(DAY_FORMAT, CultureInfo.InvariantCulture)
+                    + " | " + DescribeOnLine(found[index]);
+            }
+            if (found.Length > shown_count)
+            {
+                result += "\nand " + (found.Length - shown_count) + " more";
             }
             return true;
         }
