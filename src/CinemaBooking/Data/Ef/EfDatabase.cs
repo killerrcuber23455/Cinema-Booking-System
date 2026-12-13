@@ -27,6 +27,17 @@ namespace CinemaBooking.Data.Ef
             _ado = new Database(connection_string);
         }
 
+        // card 501: the agent facts are not written for EF Core yet, the ADO.NET class does them
+        public void SaveAgentFact(int member_id, string fact, DateTime created_at)
+        {
+            _ado.SaveAgentFact(member_id, fact, created_at);
+        }
+
+        public string[] GetLastAgentFacts(int member_id, int count)
+        {
+            return _ado.GetLastAgentFacts(member_id, count);
+        }
+
         // reads every film into the hash table, returns how many were added
         public int LoadFilms(HashTable<int, Film> film_table)
         {

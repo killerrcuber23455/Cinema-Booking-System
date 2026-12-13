@@ -128,5 +128,13 @@ namespace CinemaBooking.Data
 
         Task<Booking[]> GetBookingsForMemberAsync(int member_id) => Task.FromResult(GetBookingsForMember(member_id));
 
+        // card 501: what the ai agent remembers about a member. an implementation that keeps no facts uses these:
+        // saving does nothing and reading gives nothing
+        void SaveAgentFact(int member_id, string fact, DateTime created_at)
+        {
+        }
+
+        string[] GetLastAgentFacts(int member_id, int count) => new string[0];
+
     }
 }
