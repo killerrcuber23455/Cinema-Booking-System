@@ -653,4 +653,27 @@ public class FakeDatabase : IDatabase
             booking.GuestName, booking.GuestEmail, booking.GuestPhone, booking.Seats,
             booking.Total, booking.PointsEarned, booking.PointsUsed, booking.Status, booking.CreatedAt);
     }
+
+
+    // card 501: the facts the agent remembers, kept in the order they were saved
+    private readonly List<(int member_id, string fact)> _agent_facts = new List<(int member_id, string fact)>();
+
+    public void SaveAgentFact(int member_id, string fact, DateTime created_at)
+    {
+        _agent_facts.Add((member_id, fact));
+    }
+
+    // the newest first, at most count
+    public string[] GetLastAgentFacts(int member_id, int count)
+    {
+        List<string> found = new List<string>();
+        for (int index = _agent_facts.Count - 1; index >= 0 && found.Count < count; index--)
+        {
+            if (_agent_facts[index].member_id == member_id)
+            {
+                found.Add(_agent_facts[index].fact);
+            }
+        }
+        return found.ToArray();
+    }
 }
