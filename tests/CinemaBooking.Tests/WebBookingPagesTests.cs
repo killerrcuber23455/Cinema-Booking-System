@@ -69,6 +69,19 @@ namespace CinemaBooking.Tests
         }
 
         [TestMethod]
+        public async Task DetailsScript_GivesTheUsePointsListOurOwnStyle()
+        {
+            using (WebApplicationFactory<WebProgram> app = StartWebApp())
+            using (HttpClient client = app.CreateClient())
+            {
+                string script = await GetText(client, "/js/details.js");
+
+                // the plain windows list does not fit the page, enhanceAllSelects (site.js) swaps it for our own list
+                Assert.IsTrue(script.Contains("enhanceAllSelects()"), "the details page must style its drop down lists");
+            }
+        }
+
+        [TestMethod]
         public async Task DetailsScript_AsksTheControllerForThePriceAndTheBooking()
         {
             using (WebApplicationFactory<WebProgram> app = StartWebApp())
