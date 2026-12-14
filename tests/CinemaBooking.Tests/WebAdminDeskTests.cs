@@ -262,6 +262,19 @@ namespace CinemaBooking.Tests
             }
         }
 
+        // BUG-19: a name typed in the member box must go through the name search, never through find by email
+        [TestMethod]
+        public async Task AdminScript_MemberNameUsesTheSearchBeforeFindByEmail()
+        {
+            using (WebApplicationFactory<WebProgram> app = StartWebApp())
+            {
+                string script = await GetText(app.CreateClient(), "/js/admin.js");
+                StringAssert.Contains(script, "async function memberEmailForTyped(typed)");
+                StringAssert.Contains(script, "await memberEmailForTyped(typed)");
+                Assert.IsFalse(script.Contains("listed[0].email"), "the old way used the list only if it had already loaded");
+            }
+        }
+
         [TestMethod]
         public async Task LandingScript_SendsStaffToTheAdminDesk()
         {

@@ -368,3 +368,7 @@ Tests that are already in ToolsTests.cs (card 373) and are not repeated here: ea
 - A guest's age comes from the date of birth the guest already gave on the website (Continue as guest and the details page), never from the chat text, because chat text goes to the AI provider. The controller puts it into AgentSession (DateOfBirth), like the member id, so the AI cannot set it. A guest with no date of birth gets only all-ages films. A member's age comes from the account, the same as AgeRule.CanBook, so the agent and the real booking agree.
 - An email the user types into the chat goes to the AI provider (Groq). We cannot stop that, so the chat box tells the user.
 - The key is only in appsettings.json (git-ignored), and the tests never need it.
+
+### Booking card text (BUG-20)
+
+When `prepare_booking` makes a proposal, the person no longer sees the tool text (`proposal, not booked yet: ... | ...`). `AgentLoop` shows one sentence that nothing is booked until Confirm, the price line, and any clash or cheaper-showing warning. The card shows the film, time, seats and price. The tool text the model reads did not change.

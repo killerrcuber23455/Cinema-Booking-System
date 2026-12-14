@@ -154,11 +154,12 @@ namespace CinemaBooking.Tests
         // what must stay as it is (guards)
 
         [TestMethod]
-        public async Task RunAsync_Proposal_StillStartsWithTheToolTextAndKeepsTheProposal()
+        public async Task RunAsync_Proposal_KeepsTheProposal()
         {
             AgentResult result = await PrepareAsAMember(Tier.Gold);
 
-            Assert.IsTrue(result.Text.StartsWith("proposal, not booked yet: Jaws"), result.Text);
+            // BUG-20: the raw tool text is no longer shown, the card carries the details
+            Assert.AreEqual("Jaws", result.Proposal!.FilmTitle);
             Assert.IsNotNull(result.Proposal);
         }
 
