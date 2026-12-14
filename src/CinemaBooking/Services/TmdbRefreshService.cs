@@ -36,7 +36,8 @@ namespace CinemaBooking.Services
 
         // the reading from TMDB and the poster download are given as functions, so the tests use fakes
         public TmdbRefreshService(Func<int, CancellationToken, Task<TmdbResult>> read_films,
-            Func<string, CancellationToken, Task<byte[]?>> download_poster, IDatabase database, FilmService film_service, string posters_folder)
+            Func<string, CancellationToken, Task<byte[]?>> download_poster, IDatabase database, FilmService film_service, string posters_folder,
+            Func<string, int, CancellationToken, Task<TmdbPosterHit?>>? find_poster = null)
         {
             _read_films = read_films;
             _download_poster = download_poster;

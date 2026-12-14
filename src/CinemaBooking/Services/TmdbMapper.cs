@@ -46,6 +46,13 @@ namespace CinemaBooking.Services
             return POSTER_BASE + (poster_path.StartsWith("/") ? "" : "/") + poster_path;
         }
 
+        // stub for the red step of card 456, the real reading comes with the green step
+        public static bool TryReadPosterHit(string json, string title, int year, out TmdbPosterHit hit)
+        {
+            hit = null!;
+            return false;
+        }
+
         // the US certification as our age rating: 0, 12, 15 or 18, and 12 when there is none
         public static int AgeRatingFromCertification(string certification)
         {
