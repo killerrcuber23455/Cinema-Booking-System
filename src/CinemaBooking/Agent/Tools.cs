@@ -171,6 +171,9 @@ namespace CinemaBooking.Agent
 
         // set by prepare_booking so the person can check it and confirm
         public BookingProposal? LastProposal { get; private set; }
+        // BUG-20: the warnings that go with the proposal (a clash, a cheaper or quieter showing), "" when there is none.
+        // the person sees these and the price line, never the raw tool text
+        public string LastProposalNotes { get; private set; } = "";
 
         // set by prepare_showing so the admin can check it and confirm
         public ShowingProposal? LastShowingProposal { get; private set; }
@@ -803,6 +806,7 @@ namespace CinemaBooking.Agent
         public string Run(string arm_name, AgentInput[] inputs, AgentSession session)
         {
             LastProposal = null;
+            LastProposalNotes = "";
             LastShowingProposal = null;
             LastPriceProposal = null;
             LastPage = null;
@@ -1121,8 +1125,10 @@ namespace CinemaBooking.Agent
             }
 
             audit_note = seat_codes.Length + " seats";
-            result = result + ClashWarning(session, showing_id, priced.StartTime, film);
-            result = result + CheaperOrQuieter(session, showing_id, seat_codes.Length);
+            string notes = ClashWarning(session, showing_id, priced.StartTime, film)
+                + CheaperOrQuieter(session, showing_id, seat_codes.Length);
+            LastProposalNotes = notes.Trim();
+            result = result + notes;
             return true;
         }
 

@@ -19,6 +19,7 @@ namespace CinemaBooking.Agent
         private const string USER_ROLE = "user";
         private const string ASSISTANT_ROLE = "assistant";
         private const string TOOL_ROLE = "tool";
+        private const string PROPOSAL_INTRO = "Here are your seats to check on the card, nothing is booked until you press Confirm: ";
         private const string STOPPED_TEXT = "stopped";
         private const string SYSTEM_ROLE = "system";
         private const string SEARCH_FILMS_ARM = "search_films";
@@ -176,8 +177,8 @@ namespace CinemaBooking.Agent
                     // a proposal goes to the window: only Confirm there books, so the loop stops here
                     if (_tools.LastProposal != null)
                     {
-                        return new AgentResult(result + "\n" + PriceLine(_tools.LastProposal.TotalPrice,
-                            _tools.LastProposal.DiscountAmount, _tools.LastProposal.PointsEarned), _tools.LastProposal);
+                        // BUG-20: the card shows the details, so the person gets a plain sentence and not the tool text
+                        return new AgentResult(ProposalText(_tools.LastProposal, _tools.LastProposalNotes), _tools.LastProposal);
                     }
 
                     // the same for the admin: a new showing or a new price waits for Confirm in the chat (card 510)
@@ -238,6 +239,17 @@ namespace CinemaBooking.Agent
             }
             string detail = reply.Detail.ToLowerInvariant();
             return detail.Contains("tool call validation failed") || detail.Contains("tool choice is none");
+        }
+
+        // BUG-20: what the person reads above the booking card, the price line and any warning, never the raw tool text
+        private static string ProposalText(BookingProposal proposal, string notes)
+        {
+            string text = PROPOSAL_INTRO + PriceLine(proposal.TotalPrice, proposal.DiscountAmount, proposal.PointsEarned) + ".";
+            if (notes != "")
+            {
+                text += "\n" + notes;
+            }
+            return text;
         }
 
         // card 512: the price in plain words, only from the numbers of the proposal (English only, a known limit)

@@ -1,4 +1,4 @@
-// the admin desk: overview, check a booking, films, showings, members, tier rules and staff accounts (card 453) (owner: divyesh)
+﻿// the admin desk: overview, check a booking, films, showings, members, tier rules and staff accounts (card 453) (owner: divyesh)
 // the page holds no rules. every number and every change goes through /api/admin and the C# services decide
 // who may do what, so the page only shows their answers. text from the api always goes in with textContent
 
@@ -1264,24 +1264,37 @@ function setUpMemberMatches() {
     input.addEventListener("blur", () => setTimeout(closeMatches, 120));
 }
 
+// BUG-19: an email is used as it is. a name asks the server now, even when Enter comes before the list has loaded,
+// and gives the email of the first match, or "" when no member matches
+async function memberEmailForTyped(typed) {
+    if (typed.indexOf("@") !== -1) {
+        return typed;
+    }
+    const answer = await callApi("/api/admin/members/search?text=" + encodeURIComponent(typed));
+    const matches = answer.ok && Array.isArray(answer.body) ? answer.body : [];
+    return matches.length > 0 ? matches[0].email : "";
+}
+
 // staff at the desk: one member by email, shown as a small card
 async function findMember(event) {
     if (event) {
         event.preventDefault();
     }
-    // a name typed without picking from the list opens the first match
     const typed = document.getElementById("member-find-email").value.trim();
-    const listed = matchesBox()._matches || [];
-    if (typed.indexOf("@") === -1 && listed.length > 0) {
-        document.getElementById("member-find-email").value = listed[0].email;
-    }
-    closeMatches();
-    const email = document.getElementById("member-find-email").value.trim();
     const box = document.getElementById("member-found");
-    if (email === "") {
+    if (typed === "") {
         document.getElementById("member-find-email").focus();
         return;
     }
+    // BUG-19: a name is never sent as an email, so the page cannot show a list and a not-found line together
+    const email = await memberEmailForTyped(typed);
+    closeMatches();
+    if (email === "") {
+        box.textContent = "";
+        box.appendChild(makeEmptyMoon("No member matches " + typed + ". Check the spelling with the customer."));
+        return;
+    }
+    document.getElementById("member-find-email").value = email;
     box.textContent = "";
     box.appendChild(makeLoader("Looking for " + email + "…"));
     const answer = await whileBusy(document.getElementById("member-find-button"), "Finding…",
