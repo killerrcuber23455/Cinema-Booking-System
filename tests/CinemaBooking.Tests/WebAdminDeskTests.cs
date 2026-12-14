@@ -1,4 +1,4 @@
-// the admin desk on the website: overview, the staff desk's booking check and the staff list (card 453) (owner: divyesh)
+﻿// the admin desk on the website: overview, the staff desk's booking check and the staff list (card 453) (owner: divyesh)
 // the numbers come from AdminOverviewService and the accounts from AuthService, the controller only passes them on
 using System.Net;
 using System.Net.Http.Json;
@@ -259,6 +259,19 @@ namespace CinemaBooking.Tests
                 StringAssert.Contains(script, "/api/admin/bookings/");
                 StringAssert.Contains(script, "loadStaff");
                 StringAssert.Contains(script, "prefers-reduced-motion");
+            }
+        }
+
+        // BUG-19: a name typed in the member box must go through the name search, never through find by email
+        [TestMethod]
+        public async Task AdminScript_MemberNameUsesTheSearchBeforeFindByEmail()
+        {
+            using (WebApplicationFactory<WebProgram> app = StartWebApp())
+            {
+                string script = await GetText(app.CreateClient(), "/js/admin.js");
+                StringAssert.Contains(script, "async function memberEmailForTyped(typed)");
+                StringAssert.Contains(script, "await memberEmailForTyped(typed)");
+                Assert.IsFalse(script.Contains("listed[0].email"), "the old way used the list only if it had already loaded");
             }
         }
 
