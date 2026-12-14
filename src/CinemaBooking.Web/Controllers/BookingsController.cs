@@ -173,6 +173,7 @@ namespace CinemaBooking.Web.Controllers
                 Reference = booking.Reference,
                 FilmId = film.Id,
                 FilmTitle = film.Title,
+                PosterFile = film.PosterFile,
                 StartsAt = found_showing.StartsAt,
                 ScreenId = found_showing.ScreenId,
                 Seats = booking.Seats,
@@ -505,6 +506,8 @@ namespace CinemaBooking.Web.Controllers
             public string Reference { get; set; } = "";
             public int FilmId { get; set; }
             public string FilmTitle { get; set; } = "";
+            // the poster picture of the film, empty when it has none (card 456)
+            public string PosterFile { get; set; } = "";
             public DateTime StartsAt { get; set; }
             public int ScreenId { get; set; }
             public string[] Seats { get; set; } = new string[0];

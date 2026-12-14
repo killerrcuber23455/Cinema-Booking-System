@@ -41,7 +41,7 @@ async function pageForSignedIn() {
 // the guest's date of birth is kept only in this browser tab, until it is closed
 const GUEST_DOB_KEY = "guest_date_of_birth";
 
-// art for the film strips until the real posters are in: plain gradients from the design
+// art under the film strips, shown while a poster loads or when a film has none: plain gradients from the design
 const STRIP_ART = [
     "radial-gradient(circle at 72% 30%,#ffd9a0 0 4%,rgba(255,170,90,.35) 10%,transparent 30%),linear-gradient(175deg,#3b2468,#120d29 70%)",
     "radial-gradient(ellipse at 30% 100%,rgba(255,80,60,.45),transparent 55%),linear-gradient(175deg,#2a0a10,#0c0306)",
@@ -183,7 +183,7 @@ async function submitGuest(event) {
 function makeFrame(film, index) {
     const frame = makeElement("div", "frame-box");
     const picture = makeElement("div", "frame");
-    picture.style.background = STRIP_ART[index % STRIP_ART.length];
+    picture.style.background = posterBackground(film.posterFile, STRIP_ART[index % STRIP_ART.length]);
 
     const caption = makeElement("div", "frame-caption");
     caption.appendChild(makeElement("span", "frame-title", film.title));

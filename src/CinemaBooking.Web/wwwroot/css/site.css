@@ -115,6 +115,16 @@ select:focus-visible {
     letter-spacing: .5px;
 }
 
+/* the logo with the two neon lights running round the letters, on every page except the landing page (card 456) */
+.logo-snake { display: block; width: 132px; }
+.logo-snake svg { display: block; width: 100%; overflow: visible; font: 800 84px var(--font-title); }
+.logo-fill { fill: #CFC8E0; }
+.logo-run { fill: none; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 140 860; animation: logo-run 13s linear infinite; }
+.logo-run.red { stroke: #fff; filter: drop-shadow(0 0 3px #C9364E) drop-shadow(0 0 10px #9E1B32); }
+.logo-run.purple { stroke: #efe9ff; animation-delay: -6.5s; filter: drop-shadow(0 0 3px #A48DE3) drop-shadow(0 0 10px #8E72D8); }
+@keyframes logo-run { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -1000; } }
+@media (prefers-reduced-motion: reduce) { .logo-run { animation: none; stroke-dasharray: none; stroke: none; } }
+
 .top-nav {
     display: flex;
     align-items: center;

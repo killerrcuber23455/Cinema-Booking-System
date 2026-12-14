@@ -50,6 +50,7 @@ namespace CinemaBooking.Web.Controllers
                 ShowingId = showing.Id,
                 FilmId = film.Id,
                 FilmTitle = film.Title,
+                PosterFile = film.PosterFile,
                 AgeRating = film.AgeRating,
                 ScreenId = showing.ScreenId,
                 StartsAt = showing.StartsAt,
@@ -127,6 +128,8 @@ namespace CinemaBooking.Web.Controllers
             public int ShowingId { get; set; }
             public int FilmId { get; set; }
             public string FilmTitle { get; set; } = "";
+            // the poster picture of the film, empty when it has none (card 456)
+            public string PosterFile { get; set; } = "";
             public int AgeRating { get; set; }
             public int ScreenId { get; set; }
             public DateTime StartsAt { get; set; }

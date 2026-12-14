@@ -3,7 +3,7 @@
 
 const GUEST_DOB_KEY = "guest_date_of_birth";
 
-// art for the posters until the real ones are in: the same gradients as the landing page
+// art under the posters, shown while a poster loads or when a film has none: the same gradients as the landing page
 const POSTER_ART = [
     "radial-gradient(circle at 72% 30%,#ffd9a0 0 4%,rgba(255,170,90,.35) 10%,transparent 30%),linear-gradient(175deg,#3b2468,#120d29 70%)",
     "radial-gradient(ellipse at 30% 100%,rgba(255,80,60,.45),transparent 55%),linear-gradient(175deg,#2a0a10,#0c0306)",
@@ -48,7 +48,7 @@ function makeFilmCard(film) {
     }
 
     const poster = makeElement("div", "film-poster");
-    poster.style.background = POSTER_ART[film.id % POSTER_ART.length];
+    poster.style.background = posterBackground(film.posterFile, POSTER_ART[film.id % POSTER_ART.length]);
     const badge = makeElement("span", "rating-badge", ratingText(film.ageRating));
     badge.setAttribute("aria-label", film.ageRating === 0 ? "for all ages" : "rated " + film.ageRating);
     poster.appendChild(badge);

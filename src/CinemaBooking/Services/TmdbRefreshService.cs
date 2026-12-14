@@ -1,4 +1,5 @@
 // adds the films TMDB sends to SQL first and then to the films in memory, and never changes the others (owner: kushal, card 485)
+// card 456 (owner: divyesh): a film with no poster picture, like the seeded films, also gets one when TMDB has the same title and year
 using CinemaBooking.Data;
 using CinemaBooking.Models;
 using System;
@@ -25,21 +26,27 @@ namespace CinemaBooking.Services
     public class TmdbRefreshService
     {
         public const int MAX_FILMS = 20;
+        // at most this many searches for missing posters in one refresh, so one press never floods TMDB
+        public const int MAX_POSTER_SEARCHES = 40;
         private const int MAX_PICTURE_BYTES = 5 * 1024 * 1024;
         private const string REFUSED_TEXT = "only an admin can refresh the films from TMDB";
 
         private readonly Func<int, CancellationToken, Task<TmdbResult>> _read_films;
         private readonly Func<string, CancellationToken, Task<byte[]?>> _download_poster;
+        private readonly Func<string, int, CancellationToken, Task<TmdbPosterHit?>>? _find_poster;
         private readonly IDatabase _database;
         private readonly FilmService _film_service;
         private readonly string _posters_folder;
 
         // the reading from TMDB and the poster download are given as functions, so the tests use fakes
+        // find_poster is optional (card 456): with none, films without a poster picture are left as they are
         public TmdbRefreshService(Func<int, CancellationToken, Task<TmdbResult>> read_films,
-            Func<string, CancellationToken, Task<byte[]?>> download_poster, IDatabase database, FilmService film_service, string posters_folder)
+            Func<string, CancellationToken, Task<byte[]?>> download_poster, IDatabase database, FilmService film_service, string posters_folder,
+            Func<string, int, CancellationToken, Task<TmdbPosterHit?>>? find_poster = null)
         {
             _read_films = read_films;
             _download_poster = download_poster;
+            _find_poster = find_poster;
             _database = database;
             _film_service = film_service;
             _posters_folder = posters_folder;
@@ -56,6 +63,7 @@ namespace CinemaBooking.Services
 
             int added = 0;
             int already_there = 0;
+            int posters_found = 0;
             try
             {
                 cancel.ThrowIfCancellationRequested();
@@ -94,13 +102,19 @@ namespace CinemaBooking.Services
                         added++;
                     }
                 }
+
+                if (_find_poster != null)
+                {
+                    posters_found = await AddMissingPostersAsync(_find_poster, cancel);
+                }
             }
             catch (OperationCanceledException)
             {
                 return new TmdbRefreshResult(false, "the refresh was cancelled, " + added + " films were added before it stopped", added);
             }
 
-            return new TmdbRefreshResult(true, "added " + added + " films, " + already_there + " already there", added);
+            string posters_text = posters_found > 0 ? ", " + posters_found + " posters found" : "";
+            return new TmdbRefreshResult(true, "added " + added + " films, " + already_there + " already there" + posters_text, added);
         }
 
         // one more than the biggest film id
@@ -140,22 +154,85 @@ namespace CinemaBooking.Services
             return false;
         }
 
-        // downloads the poster into the posters folder and gives the file name, empty when there is none
-        private async Task<string> SavePosterAsync(TmdbMovie movie, CancellationToken cancel)
+        // card 456: every film whose poster picture is missing is searched on TMDB by its title and year
+        // SQL first, and the film in memory gets the new poster file only when SQL has it
+        private async Task<int> AddMissingPostersAsync(Func<string, int, CancellationToken, Task<TmdbPosterHit?>> find_poster, CancellationToken cancel)
         {
-            if (movie.PosterPath == "")
+            int found = 0;
+            int searches = 0;
+            Film[] films = _film_service.SortFilms("title");
+            for (int index = 0; index < films.Length; index++)
+            {
+                cancel.ThrowIfCancellationRequested();
+                Film film = films[index];
+                if (HasPosterPicture(film))
+                {
+                    continue;
+                }
+                if (searches == MAX_POSTER_SEARCHES)
+                {
+                    break;
+                }
+
+                searches++;
+                TmdbPosterHit? hit = await find_poster(film.Title, film.Year, cancel);
+                if (hit == null)
+                {
+                    continue;
+                }
+
+                string poster_file = await SavePictureAsync(hit.TmdbId, hit.PosterPath, cancel);
+                if (poster_file == "")
+                {
+                    continue;
+                }
+
+                // the film keeps its own tmdb id (none for a seeded film), only the poster file changes
+                Film changed = new Film(film.Id, film.Title, film.Genre, film.Year, film.DurationMinutes,
+                    film.AgeRating, film.Description, poster_file);
+                changed.TrailerUrl = film.TrailerUrl;
+                changed.TmdbId = film.TmdbId;
+                if (_database.UpdateFilm(changed))
+                {
+                    film.PosterFile = poster_file;
+                    found++;
+                }
+            }
+            return found;
+        }
+
+        // true when the poster file is a plain file name and the picture is in the posters folder
+        private bool HasPosterPicture(Film film)
+        {
+            string file_name = film.PosterFile ?? "";
+            if (file_name == "" || Path.GetFileName(file_name) != file_name)
+            {
+                return false;
+            }
+            return File.Exists(Path.Combine(_posters_folder, file_name));
+        }
+
+        // downloads the poster into the posters folder and gives the file name, empty when there is none
+        private Task<string> SavePosterAsync(TmdbMovie movie, CancellationToken cancel)
+        {
+            return SavePictureAsync(movie.TmdbId, movie.PosterPath, cancel);
+        }
+
+        private async Task<string> SavePictureAsync(int tmdb_id, string poster_path, CancellationToken cancel)
+        {
+            if (poster_path == "")
             {
                 return "";
             }
 
-            byte[]? picture = await _download_poster(TmdbMapper.PosterUrl(movie.PosterPath), cancel);
+            byte[]? picture = await _download_poster(TmdbMapper.PosterUrl(poster_path), cancel);
             if (picture == null || picture.Length == 0 || picture.Length > MAX_PICTURE_BYTES)
             {
                 return "";
             }
 
-            string extension = movie.PosterPath.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? ".png" : ".jpg";
-            string file_name = "tmdb-" + movie.TmdbId + extension;
+            string extension = poster_path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? ".png" : ".jpg";
+            string file_name = "tmdb-" + tmdb_id + extension;
             try
             {
                 Directory.CreateDirectory(_posters_folder);
