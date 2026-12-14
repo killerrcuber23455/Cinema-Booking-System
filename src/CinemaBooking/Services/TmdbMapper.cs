@@ -46,11 +46,52 @@ namespace CinemaBooking.Services
             return POSTER_BASE + (poster_path.StartsWith("/") ? "" : "/") + poster_path;
         }
 
-        // stub for the red step of card 456, the real reading comes with the green step
+        // reads a TMDB search answer for one film we already have (card 456)
+        // only a result with the same title (any case) and the same year and a poster is taken, a film that only
+        // looks similar is never used, so a film never gets the poster of another film
         public static bool TryReadPosterHit(string json, string title, int year, out TmdbPosterHit hit)
         {
             hit = null!;
-            return false;
+            if (string.IsNullOrWhiteSpace(json) || string.IsNullOrWhiteSpace(title))
+            {
+                return false;
+            }
+
+            try
+            {
+                using (JsonDocument document = JsonDocument.Parse(json))
+                {
+                    JsonElement root = document.RootElement;
+                    if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("results", out JsonElement results)
+                        || results.ValueKind != JsonValueKind.Array)
+                    {
+                        return false;
+                    }
+
+                    foreach (JsonElement item in results.EnumerateArray())
+                    {
+                        if (item.ValueKind != JsonValueKind.Object)
+                        {
+                            continue;
+                        }
+
+                        int tmdb_id = ReadNumber(item, "id");
+                        string poster_path = ReadText(item, "poster_path");
+                        if (tmdb_id > 0 && poster_path != ""
+                            && string.Equals(ReadText(item, "title").Trim(), title.Trim(), StringComparison.OrdinalIgnoreCase)
+                            && TryReadYear(ReadText(item, "release_date"), out int found_year) && found_year == year)
+                        {
+                            hit = new TmdbPosterHit(tmdb_id, poster_path);
+                            return true;
+                        }
+                    }
+                    return false;
+                }
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
         }
 
         // the US certification as our age rating: 0, 12, 15 or 18, and 12 when there is none

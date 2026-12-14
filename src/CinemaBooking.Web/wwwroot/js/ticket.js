@@ -38,7 +38,7 @@ function drawTicket(ticket) {
     document.getElementById("ticket-reference").textContent = ticket.reference;
     // the find page opens with this reference already typed in (card 452)
     document.getElementById("ticket-manage").href = "/bookings.html?reference=" + encodeURIComponent(ticket.reference);
-    document.getElementById("ticket-art").style.background = POSTER_ART[ticket.filmId % POSTER_ART.length];
+    document.getElementById("ticket-art").style.background = posterBackground(ticket.posterFile, POSTER_ART[ticket.filmId % POSTER_ART.length]);
 
     // a guest earns no points, so the box is only shown when there are some
     if (ticket.pointsEarned > 0) {

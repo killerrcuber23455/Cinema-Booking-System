@@ -55,6 +55,37 @@ function makeAvatar(name, is_staff) {
     return link;
 }
 
+// the background of a poster box: the real poster picture from /posters when the film has one, with the gradient under it
+// so a missing or slow picture still looks right. only a plain file name is used, never a path (card 456)
+function posterBackground(poster_file, art) {
+    if (typeof poster_file !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(poster_file) || poster_file.indexOf("..") !== -1) {
+        return art;
+    }
+    return 'url("/posters/' + encodeURIComponent(poster_file) + '") center / cover no-repeat, ' + art;
+}
+
+// the logo with the two neon lights that run round the letters, the same as on the admin desk (card 456)
+function makeLogo() {
+    const svg_space = "http://www.w3.org/2000/svg";
+    const link = makeElement("a", "logo logo-snake");
+    link.href = "/";
+    link.setAttribute("aria-label", "Île Cinema, home");
+
+    const svg = document.createElementNS(svg_space, "svg");
+    svg.setAttribute("viewBox", "0 0 300 100");
+    svg.setAttribute("aria-hidden", "true");
+    for (const class_name of ["logo-fill", "logo-run red", "logo-run purple"]) {
+        const text = document.createElementNS(svg_space, "text");
+        text.setAttribute("x", "0");
+        text.setAttribute("y", "80");
+        text.setAttribute("class", class_name);
+        text.textContent = "Île Cinema";
+        svg.appendChild(text);
+    }
+    link.appendChild(svg);
+    return link;
+}
+
 // draws the top bar into <header id="top-bar">
 // current is the page name ("films", "bookings"), user is null for a visitor who has not signed in
 function drawHeader(current, user) {
@@ -65,9 +96,7 @@ function drawHeader(current, user) {
     header.className = "top-bar";
     header.textContent = "";
 
-    const logo = makeElement("a", "logo", "Île Cinema");
-    logo.href = "/";
-    header.appendChild(logo);
+    header.appendChild(makeLogo());
 
     const nav = makeElement("nav", "top-nav");
     nav.setAttribute("aria-label", "Main");

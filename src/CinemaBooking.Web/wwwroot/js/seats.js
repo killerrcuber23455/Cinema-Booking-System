@@ -1,6 +1,6 @@
 // seat map page: asks the controller for one showing's seats, lets the visitor pick them, then goes to the details step (owner: divyesh)
 // nothing is booked here. the booking and all its rules (seat still free, age, points) happen in BookingService at the confirm step.
-// the seats are placed at fixed spots, the same sizes as the approved design, so the neon light can run along each row
+// the seats are placed at fixed spots, the same sizes as the approved design, so the glow frame sits right round the seat block
 
 const GUEST_DOB_KEY = "guest_date_of_birth";
 
@@ -47,7 +47,7 @@ function drawHead(map) {
     document.getElementById("showing-title").textContent = map.filmTitle;
     document.getElementById("showing-when").textContent = when + ", Screen " + map.screenId + ", " + money(map.price) + " a seat";
     document.getElementById("hall-when").textContent = "Screen " + map.screenId + ", " + when;
-    document.getElementById("summary-art").style.background = POSTER_ART[map.filmId % POSTER_ART.length];
+    document.getElementById("summary-art").style.background = posterBackground(map.posterFile, POSTER_ART[map.filmId % POSTER_ART.length]);
     document.getElementById("seat-back").href = "/film.html?id=" + encodeURIComponent(map.filmId);
     document.getElementById("seat-back-text").textContent = "Back to " + map.filmTitle;
 }
@@ -139,39 +139,6 @@ function drawSeats(map) {
         }
     }
 
-    drawRowLights(map, width, height);
-}
-
-// one path per row that goes round every seat in turn; only one row shows its light at a time
-function drawRowLights(map, width, height) {
-    const svg = document.getElementById("row-lights");
-    const svg_space = "http://www.w3.org/2000/svg";
-    svg.setAttribute("width", width);
-    svg.setAttribute("height", height);
-    svg.textContent = "";
-
-    const pad = 4;
-    const corner = 9;
-    const box_w = SEAT_W + pad * 2;
-    const box_h = SEAT_H + pad * 2;
-
-    for (let r = 0; r < map.rows; r++) {
-        const y = TOP + r * ROW_STEP - pad;
-        let d = "";
-        for (let s = 0; s < map.seatsPerRow; s++) {
-            const x = seatX(s, map.seatsPerRow) - pad;
-            d += (s === 0 ? "M" : " L") + (x + corner) + " " + y;
-            d += " H" + (x + box_w - corner) + " Q" + (x + box_w) + " " + y + " " + (x + box_w) + " " + (y + corner)
-                + " V" + (y + box_h - corner) + " Q" + (x + box_w) + " " + (y + box_h) + " " + (x + box_w - corner) + " " + (y + box_h)
-                + " H" + (x + corner) + " Q" + x + " " + (y + box_h) + " " + x + " " + (y + box_h - corner)
-                + " V" + (y + corner) + " Q" + x + " " + y + " " + (x + corner) + " " + y;
-        }
-        const path = document.createElementNS(svg_space, "path");
-        path.setAttribute("d", d);
-        path.setAttribute("class", r % 2 === 0 ? "red" : "purple");
-        path.style.animationDelay = (r * 6) + "s"; // one row at a time, 6 seconds each
-        svg.appendChild(path);
-    }
 }
 
 function toggleSeat(seat) {

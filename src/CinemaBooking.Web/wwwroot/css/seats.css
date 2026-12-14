@@ -1,5 +1,5 @@
 /* seat map page only, following the approved design (Seats board): the steps, the screen, the chair seats
-   with a neon light running along each row, the key and the summary card (owner: divyesh).
+   with a slow glow breathing round the seat block, the key and the summary card (owner: divyesh).
    no starfield here, people are concentrating */
 
 /* ---------- the top: back button and the three steps ---------- */
@@ -56,7 +56,7 @@
 .seat-hall h1 { margin: 0 0 6px; text-align: center; font-size: 40px; }
 .hall-when { margin: 0 0 26px; text-align: center; font-size: 14px; color: var(--muted); }
 
-/* the seats are placed by seats.js at fixed spots, like the design, so the row lights can follow them */
+/* the seats are placed by seats.js at fixed spots, like the design, so the glow frame can sit round them */
 .hall-floor { position: relative; margin: 0 auto; }
 
 /* ---------- the screen: a slightly tilted picture, gently lighting the first rows ---------- */
@@ -133,20 +133,28 @@
 
 @keyframes seat-pop { 0% { transform: scale(.7); } 100% { transform: scale(1); } }
 
-/* ---------- one neon light at a time: it runs round one row, then the next row takes over ---------- */
-/* 8 rows x 6s = a 48s loop. each row waits its turn (seats.js sets the delay) and is hidden the rest of the time */
-.row-lights { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
-.row-lights path { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 80 6000; opacity: 0; animation: row-light 48s linear infinite; }
-.row-lights path.red { stroke: #fff; filter: drop-shadow(0 0 3px #C9364E) drop-shadow(0 0 8px #9E1B32); }
-.row-lights path.purple { stroke: #f0e9ff; filter: drop-shadow(0 0 3px #A48DE3) drop-shadow(0 0 8px #8E72D8); }
-
-@keyframes row-light {
-    0% { stroke-dashoffset: 80; opacity: 1; }
-    12.4% { stroke-dashoffset: -2297; opacity: 1; }
-    12.5%, 100% { stroke-dashoffset: -2297; opacity: 0; }
+/* ---------- a slow breathing glow round the seat block (card 456) ---------- */
+/* the seats start 120px down the floor (TOP in seats.js), so the frame starts a little above them and leaves the screen clear */
+.hall-floor::before {
+    content: "";
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    top: 106px;
+    bottom: 0;
+    border-radius: 22px;
+    border: 1px solid rgba(142, 114, 216, .35);
+    box-shadow: 0 0 12px rgba(158, 27, 50, .35), inset 0 0 14px rgba(142, 114, 216, .12);
+    pointer-events: none;
+    animation: hall-breathe 8s ease-in-out infinite;
 }
 
-@media (prefers-reduced-motion: reduce) { .row-lights path { animation: none; opacity: 0; } }
+@keyframes hall-breathe {
+    0%, 100% { opacity: .35; box-shadow: 0 0 10px rgba(158, 27, 50, .30), inset 0 0 12px rgba(142, 114, 216, .08); }
+    50% { opacity: 1; box-shadow: 0 0 26px rgba(158, 27, 50, .55), inset 0 0 22px rgba(142, 114, 216, .22); }
+}
+
+@media (prefers-reduced-motion: reduce) { .hall-floor::before { animation: none; opacity: .6; } }
 
 /* ---------- the key ---------- */
 

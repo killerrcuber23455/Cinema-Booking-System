@@ -96,6 +96,36 @@ namespace CinemaBooking.Services
             }
         }
 
+        // the poster of one film we already have, found by its title and year (card 456)
+        // null when TMDB has no film with the same title and year, or does not answer. nothing is changed then
+        public async Task<TmdbPosterHit?> FindPosterAsync(string title, int year, CancellationToken cancel)
+        {
+            if (_token == "" || string.IsNullOrWhiteSpace(title))
+            {
+                return null;
+            }
+
+            try
+            {
+                string path = "/3/search/movie?language=en-US&page=1&primary_release_year=" + year
+                    + "&query=" + Uri.EscapeDataString(title.Trim());
+                string? text = await GetTextAsync(path, cancel);
+                if (text != null && TmdbMapper.TryReadPosterHit(text, title, year, out TmdbPosterHit hit))
+                {
+                    return hit;
+                }
+                return null;
+            }
+            catch (HttpRequestException)
+            {
+                return null;
+            }
+            catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
+            {
+                return null;
+            }
+        }
+
         private static TmdbResult Fail(string message)
         {
             return new TmdbResult(false, message, new TmdbMovie[0]);

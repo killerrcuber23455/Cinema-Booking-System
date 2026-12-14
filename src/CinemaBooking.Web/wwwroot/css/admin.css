@@ -22,11 +22,6 @@
 
 .desk-logo { display: block; width: 160px; margin: 0 10px; }
 .desk-logo svg { display: block; width: 100%; overflow: visible; font: 800 84px var(--font-title); }
-.logo-fill { fill: #CFC8E0; }
-.logo-run { fill: none; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 140 860; animation: logo-run 13s linear infinite; }
-.logo-run.red { stroke: #fff; filter: drop-shadow(0 0 3px #C9364E) drop-shadow(0 0 10px #9E1B32); }
-.logo-run.purple { stroke: #efe9ff; animation-delay: -6.5s; filter: drop-shadow(0 0 3px #A48DE3) drop-shadow(0 0 10px #8E72D8); }
-@keyframes logo-run { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -1000; } }
 
 .desk-role { margin: 4px 10px 26px; font-size: 12px; color: #8f87ad; }
 

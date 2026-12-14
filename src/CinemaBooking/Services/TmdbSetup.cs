@@ -50,7 +50,8 @@ namespace CinemaBooking.Services
             return new TmdbRefreshService(
                 (max_films, cancel) => client.GetNowPlayingAsync(max_films, cancel),
                 (url, cancel) => DownloadPictureAsync(picture_client, url, cancel),
-                database, film_service, posters_folder);
+                database, film_service, posters_folder,
+                (title, year, cancel) => client.FindPosterAsync(title, year, cancel));
         }
 
         // the bytes of one picture, or null when the download fails or takes too long

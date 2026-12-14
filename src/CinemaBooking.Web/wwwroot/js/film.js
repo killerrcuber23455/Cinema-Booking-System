@@ -9,7 +9,7 @@ const EMBED_START = "https://www.youtube-nocookie.com/embed/";
 // fewer seats than this and the count turns amber
 const FEW_SEATS = 10;
 
-// the same art as the films list, until the real posters are in
+// the same art as the films list, under the poster
 const POSTER_ART = [
     "radial-gradient(circle at 72% 30%,#ffd9a0 0 4%,rgba(255,170,90,.35) 10%,transparent 30%),linear-gradient(175deg,#3b2468,#120d29 70%)",
     "radial-gradient(ellipse at 30% 100%,rgba(255,80,60,.45),transparent 55%),linear-gradient(175deg,#2a0a10,#0c0306)",
@@ -25,7 +25,7 @@ function drawFilm(film) {
     document.title = film.title + " · Île Cinema";
     document.getElementById("film-title").textContent = film.title;
     document.getElementById("film-description").textContent = film.description;
-    document.getElementById("film-art").style.background = POSTER_ART[film.id % POSTER_ART.length];
+    document.getElementById("film-art").style.background = posterBackground(film.posterFile, POSTER_ART[film.id % POSTER_ART.length]);
 
     const facts = document.getElementById("film-facts");
     facts.textContent = "";
@@ -52,7 +52,7 @@ function drawTrailer(film) {
 
     const cover = makeElement("button", "trailer-cover");
     cover.type = "button";
-    cover.style.background = POSTER_ART[film.id % POSTER_ART.length];
+    cover.style.background = posterBackground(film.posterFile, POSTER_ART[film.id % POSTER_ART.length]);
     cover.setAttribute("aria-label", "Play the trailer of " + film.title + " with sound");
     const ring = makeElement("span", "play-ring");
     const dot = makeElement("span", "dot");
