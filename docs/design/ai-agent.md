@@ -1,4 +1,4 @@
-﻿# AI agent plan (card 371, owner: shankar)
+# AI agent plan (card 371, owner: shankar)
  
 status: ready for team review, 23 Nov 2026. Pseudocode only, no C#.
 Divyesh confirmed the points marked (D) on 23 Nov.

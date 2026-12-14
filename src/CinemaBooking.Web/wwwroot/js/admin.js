@@ -1,4 +1,4 @@
-﻿// the admin desk: overview, check a booking, films, showings, members, tier rules and staff accounts (card 453) (owner: divyesh)
+// the admin desk: overview, check a booking, films, showings, members, tier rules and staff accounts (card 453) (owner: divyesh)
 // the page holds no rules. every number and every change goes through /api/admin and the C# services decide
 // who may do what, so the page only shows their answers. text from the api always goes in with textContent
 

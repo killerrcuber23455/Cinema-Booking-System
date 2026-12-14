@@ -1,4 +1,4 @@
-﻿// the admin desk on the website: overview, the staff desk's booking check and the staff list (card 453) (owner: divyesh)
+// the admin desk on the website: overview, the staff desk's booking check and the staff list (card 453) (owner: divyesh)
 // the numbers come from AdminOverviewService and the accounts from AuthService, the controller only passes them on
 using System.Net;
 using System.Net.Http.Json;
