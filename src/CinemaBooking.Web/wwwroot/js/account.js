@@ -100,6 +100,7 @@ async function changePassword(event) {
 }
 
 async function signOut() {
+    forgetChat();
     try {
         await fetch("/api/account/signout", { method: "POST" });
     } finally {

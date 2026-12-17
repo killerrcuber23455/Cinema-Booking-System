@@ -424,3 +424,15 @@ if (document.readyState === "loading") {
 } else {
     addStarfield();
 }
+
+// the chat is kept in the tab, so a new person on this browser must start with an empty, closed chat
+// (card 523 kept it per tab, but sign in and sign out never cleared it, so member b saw member a's chat)
+function forgetChat() {
+    for (const key of ["chat_log", "chat_open", "booking_draft", "guest_date_of_birth"]) {
+        try {
+            sessionStorage.removeItem(key);
+        } catch (error) {
+            // a browser that blocks storage has nothing kept to forget
+        }
+    }
+}

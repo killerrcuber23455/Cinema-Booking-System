@@ -134,6 +134,7 @@ async function submitSignIn(event) {
     showBoxMessages(SIGN_IN_BOXES, result.answer.boxes);
 
     if (result.ok) {
+        forgetChat();
         window.location.href = await pageForSignedIn();
     } else if (result.answer.message) {
         showFormMessage("signin-message", result.answer.message);
@@ -148,6 +149,7 @@ async function submitSignUp(event) {
     showBoxMessages(SIGN_UP_BOXES, result.answer.boxes);
 
     if (result.ok) {
+        forgetChat();
         window.location.href = afterSignIn();
     } else if (result.answer.message) {
         showFormMessage("signup-message", result.answer.message);
@@ -165,6 +167,7 @@ async function submitGuest(event) {
         return;
     }
 
+    forgetChat();
     try {
         sessionStorage.setItem(GUEST_DOB_KEY, date_of_birth);
     } catch (error) {

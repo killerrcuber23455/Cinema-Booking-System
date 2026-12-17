@@ -1354,6 +1354,7 @@ function drawMe(user) {
 }
 
 async function signOut() {
+    forgetChat();
     try {
         await fetch("/api/account/signout", { method: "POST" });
     } finally {
