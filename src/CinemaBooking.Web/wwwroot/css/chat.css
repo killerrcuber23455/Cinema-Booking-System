@@ -111,9 +111,6 @@
     box-shadow: 0 0 24px rgba(142, 114, 216, .18); animation: bubble-in .35s ease-out both;
     transition: opacity .3s, filter .3s;
 }
-.chat-proposal::after {
-    content: ""; position: absolute; left: 14px; right: 14px; bottom: 74px; border-top: 2px dashed rgba(175, 166, 204, .25);
-}
 .chat-proposal.dismissed { opacity: .45; filter: grayscale(.6); }
 .chat-proposal-kicker { margin: 0; font-size: 12px; color: var(--velvet); }
 .chat-proposal-film { margin: 4px 0 2px; font-size: 26px; }
@@ -128,7 +125,8 @@
 .chat-proposal-total strong { font: 800 28px/1 var(--font-title); font-variant-numeric: tabular-nums; }
 .chat-proposal-extra { margin: 4px 0 0; font-size: 13px; color: var(--success); }
 .chat-proposal-extra.points { color: var(--velvet); }
-.chat-proposal-actions { display: flex; gap: 8px; margin-top: 30px; }
+/* the torn edge sits on the button row itself, a fixed spot drew it through the buttons when the card grew */
+.chat-proposal-actions { display: flex; gap: 8px; margin-top: 14px; padding-top: 16px; border-top: 2px dashed rgba(175, 166, 204, .25); }
 .chat-proposal-actions .button { flex: 1; padding-left: 10px; padding-right: 10px; }
 .chat-proposal-small { margin: 8px 0 0; font-size: 12px; color: #7d749e; text-align: center; }
 
