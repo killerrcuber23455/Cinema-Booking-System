@@ -1,0 +1,267 @@
+/* landing page only: neon headline, running rail, film strips and the side panel (owner: divyesh)
+   the neon never flashes fast: one slow light travels round the letters, and everything stops for reduced motion */
+
+body.landing {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+}
+
+.landing-bar { border-bottom: 0; padding-top: 28px; padding-bottom: 28px; }
+
+/* ---------- running rail under the top bar ---------- */
+
+.neon-rail {
+    position: relative;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--line) 15%, var(--line) 85%, transparent);
+    overflow: visible;
+}
+
+.neon-rail i {
+    position: absolute;
+    top: -1px;
+    left: 0;
+    width: 30vw;
+    height: 3px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, transparent, var(--velvet) 30%, var(--marquee) 70%, #ffd6da 96%, transparent);
+    box-shadow: 0 0 8px var(--marquee-glow), 0 0 20px rgba(158, 27, 50, .7), 0 0 36px rgba(142, 114, 216, .4);
+    animation: rail-sweep 5s cubic-bezier(.6, 0, .4, 1) infinite;
+}
+
+@keyframes rail-sweep {
+    from { transform: translateX(-30vw); }
+    to { transform: translateX(100vw); }
+}
+
+/* ---------- headline with the two snake lights ---------- */
+
+.hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 32px;
+    padding: clamp(32px, 7vh, 88px) var(--page-side) 40px;
+}
+
+.hero-title {
+    /* the headline grows on wide screens so it fills the space next to the text */
+    flex: 1 1 760px;
+    max-width: 1040px;
+}
+
+.hero-title svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    font: 800 150px var(--font-title);
+    letter-spacing: 1px;
+}
+
+.hero-title .letters { fill: #CFC8E0; }
+
+.snake text {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-dasharray: 420 2340;
+    animation: snake-run 13s linear infinite;
+}
+
+.snake.red text {
+    filter: drop-shadow(0 0 4px var(--marquee-glow)) drop-shadow(0 0 12px #B8203A) drop-shadow(0 0 28px var(--marquee));
+}
+
+.snake.purple text {
+    stroke: #f0e6ff;
+    animation-delay: -6.5s;
+    filter: drop-shadow(0 0 4px #A48DE3) drop-shadow(0 0 14px var(--velvet)) drop-shadow(0 0 32px rgba(142, 114, 216, .95));
+}
+
+@keyframes snake-run {
+    from { stroke-dashoffset: 0; }
+    to { stroke-dashoffset: -2760; }
+}
+
+.hero-side {
+    max-width: 520px;
+    display: flex;
+    flex-direction: column;
+    gap: 30px;
+    padding-bottom: 0;
+}
+
+.hero-text { margin: 0; font-size: 24px; line-height: 37px; }
+
+.hero-actions .button { height: 60px; padding: 0 34px; font-size: 18px; }
+.hero-actions .text-button { font-size: 18px; }
+.hero-actions { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; }
+
+/* ---------- small buttons used on this page ---------- */
+
+.button.small { height: 40px; padding: 0 18px; font-size: 14px; }
+.button.wide { width: 100%; height: 50px; margin-top: 6px; }
+
+.text-button {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--muted);
+    font: 15px var(--font-body);
+    cursor: pointer;
+    transition: color .2s;
+}
+
+.text-button:hover { color: #fff; }
+
+/* in the top bar a text button sits on the same line as the links, which have room for their underline */
+.top-nav .text-button {
+    padding: 4px 0;
+    border-top: 2px solid transparent;
+    border-bottom: 2px solid transparent;
+    line-height: 20px;
+}
+
+.text-button.underline {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 5px;
+    text-decoration-color: var(--line);
+}
+
+.small-text { margin: 0; font-size: 14px; }
+.small-text .text-button { font-size: 14px; }
+.velvet-text { color: #B8A8E6; }
+
+/* ---------- film strips along the bottom ---------- */
+
+.strips {
+    margin-top: auto;
+    padding-bottom: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.strip { overflow: hidden; background: #06040d; padding: 16px 0; }
+.strip:hover .run { animation-play-state: paused; }
+
+.run { display: flex; width: max-content; }
+.run.left { animation: strip-left 90s linear infinite; }
+.run.right { animation: strip-right 110s linear infinite; }
+
+@keyframes strip-left { to { transform: translateX(-50%); } }
+@keyframes strip-right { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+
+.frame-box {
+    position: relative;
+    flex: none;
+    width: 260px;
+    padding: 0 10px;
+}
+
+/* the holes along the edge of the film */
+.frame-box::before,
+.frame-box::after {
+    content: "";
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    height: 8px;
+    background: repeating-linear-gradient(90deg, #1a1430 0 8px, transparent 8px 18px);
+}
+
+.frame-box::before { top: -12px; }
+.frame-box::after { bottom: -12px; }
+
+.frame {
+    height: 140px;
+    border-radius: 3px;
+    filter: grayscale(.55) brightness(.8);
+    transition: filter .35s;
+}
+
+.frame-box:hover .frame { filter: none; }
+
+.frame-caption {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: 12px;
+    color: #8f87ad;
+}
+
+.frame-title { color: var(--ink); font-weight: 500; }
+
+/* ---------- side panel ---------- */
+
+.sheet-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    justify-content: flex-end;
+}
+
+.sheet-layer[hidden] { display: none; }
+
+.sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    background: rgba(6, 4, 13, .7);
+    cursor: pointer;
+    animation: fade-in .25s;
+}
+
+.sheet {
+    position: relative;
+    width: min(460px, 100%);
+    height: 100%;
+    padding: 40px clamp(24px, 4vw, 48px);
+    background: var(--night);
+    border-left: 1px solid #241d45;
+    overflow-y: auto;
+    animation: sheet-in .35s cubic-bezier(.2, .8, .2, 1);
+}
+
+.sheet-close { cursor: pointer; margin-bottom: 8px; }
+
+.panel {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 24px 0;
+}
+
+.panel[hidden] { display: none; }
+.panel h2 { font-size: 52px; line-height: .95; }
+
+.form-message:empty { display: none; }
+
+.form-message {
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #2a0f1a;
+    border: 1px solid var(--marquee);
+    color: #fff;
+    font-size: 14px;
+    animation: drop-in .3s ease-out, shake .45s .3s ease-in-out;
+}
+
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheet-in { from { transform: translateX(100%); } to { transform: none; } }
+
+/* small screens: the headline and text stack, the strips get shorter */
+@media (max-width: 700px) {
+    .hero-side { max-width: none; }
+    .frame-box { width: 200px; }
+    .frame { height: 110px; }
+}
